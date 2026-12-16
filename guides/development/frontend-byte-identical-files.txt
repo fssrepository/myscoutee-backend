@@ -1,24 +1,24 @@
-MyScoutee frontendek — byte-ra azonos fájlok (frissítve: 2026-10-24)
+MyScoutee frontends — byte-for-byte matches (updated 2026-10-24)
 
 A: /home/raxim/workspace/myscoutee-backend/myscoutee-frontend
 B: /home/raxim/workspace/myscoutee-template/frontend
 
-Hatókör: az aktuális munkapéldány Gitben követett és nem ignorált helyi fájljai.
-A törölt fájlok, ignorált függőségek és cache-ek nem szerepelnek.
-Ellenőrzés: méret és SHA-256 szerinti keresés, majd teljes bájtsorozat-egyezés.
+The comparison covers tracked files and untracked files that Git does not ignore
+in the current working trees. It excludes deleted files, ignored dependencies and caches.
+The comparison first matched files by size and SHA-256, then checked every byte.
 
-A WOFF/WOFF2 fontok a @fssrepository/myscoutee-components@1.5.0 csomagból érkeznek.
-A Pages build publikáláskor állítja elő őket; a telepített oldal helyben szolgálja ki őket.
+The WOFF/WOFF2 fonts come from @fssrepository/myscoutee-components@1.5.0.
+The Pages build generates the font files at publication time. The deployed site serves them locally.
 
-Vizsgált fájlok: A=1627, B=447
-Közös relatív útvonalak: 309
-Azonos útvonalon byte-ra azonos: 122 fájlpár
-Azonos útvonalon eltérő: 187 fájlpár
-Összes tartalmi egyezés útvonaltól függetlenül: 138 fájlpár
-Ebből eltérő útvonalon: 16 fájlpár
-Legalább egy egyező párja van: A=124, B=122 fájl
+Files examined: A=1627, B=447
+Shared relative paths: 309
+Identical content at the same path: 122 file pairs
+Different content at the same path: 187 file pairs
+All content matches across paths: 138 file pairs
+Of those, matches at different paths: 16 file pairs
+Files with at least one match: A=124, B=122
 
-AZONOS RELATÍV ÚTVONAL ÉS TARTALOM (az útvonal mindkét frontendben megtalálható)
+IDENTICAL RELATIVE PATH AND CONTENT (path present in both frontends)
 
 .dockerignore
 .github/workflows/pages.yml
@@ -143,7 +143,7 @@ tsconfig.json
 tsconfig.spec.json
 vitest.config.ts
 
-ELTÉRŐ RELATÍV ÚTVONAL, AZONOS TARTALOM (A -> B)
+DIFFERENT RELATIVE PATHS, IDENTICAL CONTENT (A -> B)
 
 docs/assets/icon/android-chrome-192x192.png -> src/assets/icon/android-chrome-192x192.png
 docs/assets/icon/android-chrome-512x512.png -> src/assets/icon/android-chrome-512x512.png

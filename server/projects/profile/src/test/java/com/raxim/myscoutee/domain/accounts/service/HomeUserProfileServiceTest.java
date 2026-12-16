@@ -195,6 +195,35 @@ class HomeUserProfileServiceTest {
     }
 
     @Test
+    void avatarProfileCarriesTheSavedModeAndOldProfilesStartInLite() {
+        Users member = user("active", 0d);
+        assertThat(new Users().getInterfaceMode()).isEqualTo("lite");
+        member.setInterfaceMode(null);
+        when(usersRepository.findByUserId("active")).thenReturn(Optional.of(member));
+        when(usersRepository.updateInterfaceMode(anyString(), anyString())).thenAnswer(call -> {
+            member.setInterfaceMode(call.getArgument(1));
+            return 1L;
+        });
+        assertThat(service.loadProfileExtById("active").profileExt().profile().interfaceMode()).isEqualTo("lite");
+        for (String mode : java.util.List.of("advanced", "lite")) {
+            service.saveInterfaceMode("active", mode);
+            assertThat(service.loadProfileExtById("active").profileExt().profile().interfaceMode()).isEqualTo(mode);
+        }
+        verify(usersRepository, never()).save(any());
+    }
+
+    @Test
+    void invalidOrUnauthorizedModeCannotBeStored() {
+        assertThatThrownBy(() -> service.saveInterfaceMode("active", "invalid"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("400");
+        when(usersRepository.findByUserId("active")).thenReturn(Optional.of(user("active", 0d)));
+        when(accessControlService.canCurrentActorEditProfile("active")).thenReturn(false);
+        assertThatThrownBy(() -> service.saveInterfaceMode("active", "advanced"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("403");
+        verify(usersRepository, never()).updateInterfaceMode(anyString(), anyString());
+    }
+
+    @Test
     void gameStackCacheSeparatesModesAndRejectsAnInvalidatedLoad() {
         var calls = new java.util.concurrent.atomic.AtomicInteger();
         when(usersRepository.findByProfileStatusIn(any())).thenAnswer(invocation -> {
@@ -1193,6 +1222,8 @@ class HomeUserProfileServiceTest {
         active.setContactRequestsPending(1);
         var after = service.queryRealtimeSnapshot(new UserRealtimeLongPollRequestDto("contact-counters", before.cursor()));
         assertThat(after.counters().contactRequestsPending()).isEqualTo(1);
+        assertThat(after.counters().menuCounters().get("datingAdvanced"))
+                .isEqualTo(before.counters().menuCounters().get("datingAdvanced"));
         assertThat(after.counters().contacts()).isEqualTo(before.counters().contacts());
         assertThat(after.cursor()).isNotEqualTo(before.cursor());
         assertThat(after.counters().impressionsHostChanged()).isFalse();
@@ -1533,7 +1564,7 @@ class HomeUserProfileServiceTest {
                 false,
                 false,
                 null,
-                null);
+                null, "lite");
     }
 
     private UserDto withLocation(UserDto user, LocationCoordinatesDto location) {
@@ -1568,6 +1599,6 @@ class HomeUserProfileServiceTest {
                 user.admin(),
                 user.operator(),
                 user.activities(),
-                user.notificationPreferences());
+                user.notificationPreferences(), "lite");
     }
 }

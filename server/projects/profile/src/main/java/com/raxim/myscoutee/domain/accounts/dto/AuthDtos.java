@@ -472,6 +472,8 @@ public final class AuthDtos {
             List<ProfileDetailRowDto> rows) {
     }
 
+    public record InterfaceModeRequest(String id, String interfaceMode) {}
+
     public record UserDto(
             String id,
             String name,
@@ -503,7 +505,8 @@ public final class AuthDtos {
             Boolean admin,
             Boolean operator,
             UserActivitiesDto activities,
-            UserNotificationPreferencesDto notificationPreferences) {
+            UserNotificationPreferencesDto notificationPreferences,
+            String interfaceMode) {
     }
 
     public record ProfileExtDto(
@@ -560,6 +563,7 @@ public final class AuthDtos {
             Boolean operator,
             UserActivitiesDto activities,
             UserNotificationPreferencesDto notificationPreferences,
+            String interfaceMode,
             Integer filterCount,
             UserGameFilterPreferencesDto filterPreferences,
             UserMenuCountersDto counterOverrides) {

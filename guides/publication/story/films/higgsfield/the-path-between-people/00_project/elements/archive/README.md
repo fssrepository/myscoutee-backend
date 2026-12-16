@@ -1,7 +1,7 @@
-# Korábbi importállapotok
+# Previous imports
 
-- `pilot/`: korábbi pilot- és tesztelemek.
-- `film/`: a korábbi 01–07 filmblokk szerinti listák.
-- `batches/`: a korábbi 08–13 kiegészítő listák.
+- `pilot/` contains earlier pilot and test Elements.
+- `film/` contains the original lists for film blocks 01–07.
+- `batches/` contains the earlier supplementary lists 08–13.
 
-Ezek megőrzött történeti fájlok. Az aktuális importot a [full](../full/FULL_PROJECT_IMPORT.md) és [categories](../categories/README.md) adja. A régi listák importálása az aktuálisak mellé duplikációt okozhat.
+These files are kept for reference. Use the current [full import](../full/FULL_PROJECT_IMPORT.md) or [category imports](../categories/README.md). Importing the archived lists alongside the current ones may create duplicates.

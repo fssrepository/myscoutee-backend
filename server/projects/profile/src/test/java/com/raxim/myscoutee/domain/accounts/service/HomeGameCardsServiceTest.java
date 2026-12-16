@@ -300,6 +300,6 @@ class HomeGameCardsServiceTest {
                 false,
                 false,
                 null,
-                null);
+                null, "lite");
     }
 }

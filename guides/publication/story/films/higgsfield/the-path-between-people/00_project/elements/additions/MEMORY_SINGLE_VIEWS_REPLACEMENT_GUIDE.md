@@ -1,16 +1,16 @@
-# Memory Elementek cseréje — 28 külön 2K-s kép
+# Replacing memory Elements with 28 individual 2K images
 
-## Importálandó fájl
+## Which file to import
 
-[MEMORY_SINGLE_VIEWS_IMPORT.md](MEMORY_SINGLE_VIEWS_IMPORT.md) — 28 új Location Element, a hét régi grid helyett. Csak ezt az importot használd ehhez a cseréhez; a teljes projektet és a WORLDS_IMPORT-ot nem kell újraimportálni.
+[MEMORY_SINGLE_VIEWS_IMPORT.md](MEMORY_SINGLE_VIEWS_IMPORT.md) defines 28 new Location Elements to replace the seven old grids. This file alone covers the replacement. You can skip the full project import and WORLDS_IMPORT.
 
-Ha az első 24 új Elementet már importáltad, csak a [négy 05-ös kiegészítést](MEMORY_05_SINGLE_VIEWS_IMPORT.md) importáld. A két fájlt ne importáld egymás után, mert a 28-as már tartalmazza a négy 05-öst.
+If you already imported the first 24 Elements, import only the [four additions for 05](MEMORY_05_SINGLE_VIEWS_IMPORT.md). The 28-Element file includes all four, so importing both files would duplicate them.
 
-## Törlendő régi grid Elementek
+## Old grid Elements to remove
 
-Az új Elementek importja után ezt a hét régi, négyképes Location Elementet törölheted az Elements könyvtárból. A teljes régi nevet vagy a canonical key mezőt egyeztesd; az új `_01`–`_04` végű Elementeket tartsd meg. Régebbi importban a B/C nevek `Reference Page` végűek is lehetnek; a canonical key ugyanaz.
+Once the new Elements are in place, you can remove the seven four-image Location Elements below from the Elements library. Match each entry by its full old name or canonical key. Keep the new Elements ending in `_01` through `_04`. In older imports, B/C names may end in `Reference Page`, but the canonical keys are the same.
 
-| Régi Element neve | Régi canonical key | Helyette az új Elementek |
+| Old Element name | Old canonical key | Replacement Elements |
 | --- | --- | --- |
 | MYS MW01_B London Social | `MW01_B` | `MW01_B_01`, `MW01_B_02`, `MW01_B_03`, `MW01_B_04` |
 | MYS MW01_C London Social | `MW01_C` | `MW01_C_01`, `MW01_C_02`, `MW01_C_03`, `MW01_C_04` |
@@ -20,25 +20,25 @@ Az új Elementek importja után ezt a hét régi, négyképes Location Elementet
 | MYS MW06_B Human Countermemories | `MW06_B` | `MW06_B_01`, `MW06_B_02`, `MW06_B_03`, `MW06_B_04` |
 | MYS MW06_C Human Countermemories | `MW06_C` | `MW06_C_01`, `MW06_C_02`, `MW06_C_03`, `MW06_C_04` |
 
-Ez a lista az Element-bejegyzések cseréjéről szól, nem a letöltött képfájlok vagy a generálási előzmények törléséről. A hét régi gridhez nincs mentett, felhasználó által megadott végleges Element ID. A külső könyvtár aktuális tartalmát ez az ellenőrzés nem látta.
+Replace only the Element entries. Keep the downloaded images and generation history. No final user-supplied Element IDs were recorded for the seven old grids. The review did not cover the current contents of the external library.
 
-## Megtartandó Elementek
+## Elements to keep
 
-- `MYS MW01_A London Social`: az elkészült 04-es lap, mentett ID: `loc_MYS_mys-mw01-a-london-social_s0_v1`.
-- `MW02_B`: a 08-as, továbbra is 4K-s lap.
-- Minden MW03, MW04, MW05, MWP01 és MWP02 lap.
-- Mindhárom T01 étteremlap és mindhárom HRW07 klinikai lap.
-- Az összes real world, karakter, karakter-morph, egyéb morph és typography Element.
+- `MYS MW01_A London Social` is the completed sheet 04, saved as `loc_MYS_mys-mw01-a-london-social_s0_v1`.
+- `MW02_B` is sheet 08, which stays in 4K.
+- All MW03, MW04, MW05, MWP01 and MWP02 sheets.
+- All three T01 restaurant sheets and all three HRW07 clinic sheets.
+- All real-world, character, character morph, other morph and typography Elements.
 
-A csere után a memory terv 51 Element: 23 megtartott 4K-s lap és 28 külön 2K-s kép. Ez terv szerinti darabszám, nem a felület jelenlegi darabszámának igazolása.
+After replacement, the plan calls for 51 memory Elements across 23 retained 4K sheets and 28 individual 2K images. The current count in the interface remains unverified.
 
-## Generálási sorrend
+## Generation order
 
-A promptkönyvtár számozását kövesd. [Részletes sorrend és hiányzó bemenetek](../../../02_library/worlds/memories/SINGLE_VIEWS.md). A hiányzó hivatkozást a prompt eleji `REFERENCE SETUP INCOMPLETE` sor is jelzi.
+Follow the numbering in the prompt library. See the [full sequence and missing inputs](../../../02_library/worlds/memories/SINGLE_VIEWS.md). A `REFERENCE SETUP INCOMPLETE` line at the start of a prompt also flags a missing reference.
 
-- `05_01`: indítható, nincs képreferencia.
-- `05_02`: indítható; az `05_01` képének Element ID-ja be van kötve.
-- `05_03`: indítható; az `05_02` képének Element ID-ja be van kötve.
-- `05_04`: indítható, a főhős referenciája már be van kötve.
+- `05_01` is ready and needs no image reference.
+- `05_02` is ready with the Element ID of the `05_01` image linked.
+- `05_03` is ready with the Element ID of the `05_02` image linked.
+- `05_04` is ready with the protagonist reference linked.
 
-Az új Elementek tényleges Higgsfield ID-jait a létrehozás után kell bemásolni és bekötni; az importnév és a canonical key nem kitalált működő @-azonosító.
+After creating each new Element, copy its actual Higgsfield ID into the prompts that use it. Neither the import name nor the canonical key provides a working @handle.

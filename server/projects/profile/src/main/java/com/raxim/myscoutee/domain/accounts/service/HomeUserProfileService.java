@@ -368,6 +368,7 @@ public class HomeUserProfileService implements com.raxim.myscoutee.domain.accoun
                 isCurrentRequestOperator(),
                 userDto.activities(),
                 userDto.notificationPreferences(),
+                userDto.interfaceMode(),
                 filterCount,
                 filterPreferences,
                 menuCounters);
@@ -442,6 +443,7 @@ public class HomeUserProfileService implements com.raxim.myscoutee.domain.accoun
                 operator,
                 activities,
                 new UserNotificationPreferencesDto(false),
+                "lite",
                 0,
                 null,
                 menuCounters);
@@ -479,7 +481,8 @@ public class HomeUserProfileService implements com.raxim.myscoutee.domain.accoun
                 response.admin(),
                 response.operator(),
                 response.activities(),
-                response.notificationPreferences());
+                response.notificationPreferences(),
+                response.interfaceMode());
     }
 
     private List<ExperienceEntryDto> queryUserExperienceEntries(String userId) {
@@ -592,6 +595,18 @@ public class HomeUserProfileService implements com.raxim.myscoutee.domain.accoun
         document.setUpdatedDate(nowIso);
         document.setUpdatedUser(resolvedUserId);
         userFilterPreferencesRepository.save(document);
+    }
+
+    // A display preference must not replace the rest of the profile or rerun registration.
+    public void saveInterfaceMode(String id, String mode) {
+        if (!StringUtils.hasText(id) || !("lite".equals(mode) || "advanced".equals(mode))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid interface mode or profile.");
+        }
+        String selected = resolveSelectedUserId(id);
+        if (!id.equals(selected) || !accessControlService.canCurrentActorEditProfile(selected)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot change this profile.");
+        }
+        usersRepository.updateInterfaceMode(selected, mode);
     }
 
     @CacheEvict(value = "demo_users", allEntries = true)
@@ -1166,7 +1181,8 @@ public class HomeUserProfileService implements com.raxim.myscoutee.domain.accoun
                         ? new UserNotificationPreferencesDto(
                                 user.getNotificationPreferences() != null
                                         && Boolean.TRUE.equals(user.getNotificationPreferences().muted()))
-                        : null);
+                        : null,
+                includeImpressions ? user.getInterfaceMode() : null);
     }
 
     private boolean isCurrentRequestAdmin() {

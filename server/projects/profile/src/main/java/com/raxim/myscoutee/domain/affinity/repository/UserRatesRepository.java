@@ -13,14 +13,23 @@ public interface UserRatesRepository extends MongoRepository<UserRate, String> {
     List<UserRate> findByOwnerUserIdIn(java.util.Collection<String> ownerIds);
     @Query("{'campaignId': ?1, '$or': [{'ownerUserId': ?0}, {'relatedUserId': ?0}, {'secondaryRelatedUserId': ?0}]}")
     List<UserRate> findRelevantInCampaign(String userId, String campaignId);
+    @Override
+    @Query("{'aggregated': {'$ne': true}}")
+    List<UserRate> findAll();
+
+    @Query("{'campaignId': null, '$or': [{'mode': 'single', '$or': [{'ownerUserId': ?0}, {'relatedUserId': ?0}]},"
+            + " {'mode': 'pair', 'aggregated': {'$ne': true}, 'ownerUserId': ?0, 'scoreGiven': {'$gt': 0}},"
+            + " {'mode': 'pair', 'aggregated': true, 'ratedUserIds': {'$ne': ?0},"
+            + " '$or': [{'relatedUserId': ?0}, {'secondaryRelatedUserId': ?0}]}]}")
+    List<UserRate> findActivityRates(String userId);
     List<UserRate> findByCampaignIdIn(Collection<String> campaignIds);
 
     Optional<UserRate> findBySyncKey(String syncKey);
 
-    @Query("{'$or': [ {'ownerUserId': {'$in': ?0}}, {'relatedUserId': {'$in': ?0}}, {'secondaryRelatedUserId': {'$in': ?0}} ]}")
+    @Query("{'aggregated': {'$ne': true}, '$or': [ {'ownerUserId': {'$in': ?0}}, {'relatedUserId': {'$in': ?0}}, {'secondaryRelatedUserId': {'$in': ?0}} ]}")
     List<UserRate> findRelevantByUserIds(List<String> userIds);
 
-    @Query("{'$or': ["
+    @Query("{'aggregated': {'$ne': true}, '$or': ["
             + " {'mode': 'single', 'ownerUserId': ?0, 'relatedUserId': ?1},"
             + " {'mode': 'single', 'ownerUserId': ?1, 'relatedUserId': ?0},"
             + " {'mode': 'pair', 'relatedUserId': ?0, 'secondaryRelatedUserId': ?1},"

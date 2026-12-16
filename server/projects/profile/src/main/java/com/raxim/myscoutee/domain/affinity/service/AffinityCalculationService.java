@@ -48,17 +48,18 @@ public class AffinityCalculationService {
         this.userExperienceProfilesRepository = userExperienceProfilesRepository;
     }
 
-    public void applyAffinity(List<UserRate> rates) {
-        applyAffinity(rates, false);
+    /** Return the already loaded evidence (including this batch) for write-side projections. */
+    public List<UserRate> applyAffinity(List<UserRate> rates) {
+        return applyAffinity(rates, false);
     }
 
     public void applyAggregatedAffinity(List<UserRate> rates) {
         applyAffinity(rates, true);
     }
 
-    private void applyAffinity(List<UserRate> rates, boolean aggregated) {
+    private List<UserRate> applyAffinity(List<UserRate> rates, boolean aggregated) {
         if (rates == null || rates.isEmpty()) {
-            return;
+            return List.of();
         }
 
         AffinityConfig config = activeConfig();
@@ -77,6 +78,7 @@ public class AffinityCalculationService {
             String key = owner == null || owner.getWorkspaceGroupId() == null ? "default" : baseByWorkspace.getOrDefault(owner.getWorkspaceGroupId(), "default");
             applyAffinity(rate, usersById, experiencesByUserId, contextRates, configs.get(key));
         }
+        return contextRates;
     }
 
     private void applyAffinity(

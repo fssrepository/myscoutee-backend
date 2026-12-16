@@ -212,3 +212,10 @@ interruption and retained controls on an isolated database in the existing
 Mongo service. The package preflight also compares pinned inputs with the current
 selected production seeds. A later catalog change needs its own reviewed upgrade
 and updated current-release check; do not edit these recorded migration inputs.
+
+## 026 — profile interface mode
+
+The package and partial updater initialize `users.interfaceMode` to `lite`
+where the field is absent or null. The update preserves explicit choices,
+including `advanced`, even when retried. Older profiles also read as Lite
+before migration. New accounts and demo profiles start in Lite.

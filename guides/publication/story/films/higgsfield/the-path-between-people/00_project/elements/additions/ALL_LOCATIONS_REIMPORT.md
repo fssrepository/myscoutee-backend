@@ -2,7 +2,7 @@
 
 > For the latest MW03 B/C split, import only [the twelve new definitions](MW03_BC_MW05_C_SINGLE_VIEWS_IMPORT.md).
 
-> Teljes katalógus, nem inkrementális import. A meglévő Higgsfield-projekt mostani 12 új Elementjéhez használd a [hiányzó elemek importját](MW04_BC_MW05_B_MISSING_ONLY_IMPORT.md) és a [pontos törlési / hozzárendelési listát](MW04_BC_MW05_B_IMPORT_AND_CLEANUP.md).
+> This file contains the full catalogue. To add the 12 new Elements to the existing Higgsfield project, use the [incremental import](MW04_BC_MW05_B_MISSING_ONLY_IMPORT.md) and the [list of Elements to remove and images to assign](MW04_BC_MW05_B_IMPORT_AND_CLEANUP.md).
 
 190 Elements. One definition per canonical key.
 

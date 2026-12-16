@@ -77,7 +77,7 @@ class UserAffinityScoresHttpTest {
         var dto=new UserDto(input.id(),"not-sent",input.age(),"not-sent",input.city(),input.height(),input.physique(),input.languages(),
                 input.horoscope(),"not-sent",input.gender(),"not-sent",input.hostTier(),input.traitLabel(),input.completion(),999,
                 input.headline(),input.about(),999999d,null,"not-sent",List.of("not-sent"),input.profileDetails(),input.impressions(),
-                "not-sent","not-sent","not-sent",true,true,null,null);
+                "not-sent","not-sent","not-sent",true,true,null,null, "lite");
         var profile=mock(WorkspaceProfile.class);when(profile.getWorkspaceGroupId()).thenReturn("workspace&é/?");
         var principal=mock(AccountIdentity.class);when(principal.getUser()).thenReturn(profile);
         when(principal.getProfileIdentity()).thenCallRealMethod();

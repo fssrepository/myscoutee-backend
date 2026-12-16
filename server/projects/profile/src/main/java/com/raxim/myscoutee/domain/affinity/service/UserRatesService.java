@@ -67,6 +67,7 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
     void setCampaignCatalog(com.raxim.myscoutee.domain.campaigns.api.CampaignCatalog campaignCatalog) {
         this.campaignCatalog = campaignCatalog;
     }
+    static final Set<String> PAIR_CRITERIA = Set.of("chemistry", "interests", "values", "compatibility");
     private static final RateDistance ZERO_DISTANCE = new RateDistance(0);
 
     private com.raxim.myscoutee.domain.accounts.api.AccountAffinityProjections accountProjections;
@@ -246,6 +247,12 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
         return new ActivityRatePageResponseDto(pageItems, items.size(), nextCursor, users, gameCounter);
     }
 
+    // Keep the read/merge/write for concurrent pair votes together, like edge recomputation.
+    private synchronized void persistRatings(List<UserRate> rates) {
+        var evidence = affinityCalculationService.applyAffinity(rates);
+        PairRatingProjectionService.saveBatch(mongoTemplate, rates, evidence);
+    }
+
     public UserRatesSyncResponseDto sync(UserRatesSyncRequestDto request) {
         if (request == null || request.rates() == null || request.rates().isEmpty()) {
             return new UserRatesSyncResponseDto(List.of(), List.of());
@@ -300,15 +307,12 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
 
         List<UserRate> normalizedRates = new ArrayList<>(normalizedRatesByNaturalKey.values());
         if (!normalizedRates.isEmpty()) {
-            affinityCalculationService.applyAffinity(normalizedRates);
-            List<UserRate> savedRates = new ArrayList<>();
-            userRatesRepository.saveAll(normalizedRates).forEach(savedRates::add);
-            List<UserRate> persistedRates = savedRates.isEmpty() ? normalizedRates : savedRates;
-            enqueueRateRecomputeTasks(persistedRates);
-            projectMutualMetFriendships(persistedRates);
-            enqueueRatingNotifications(persistedRates, previousScoresByNaturalKey);
-            userAffinityEdgeService.recomputeForRates(persistedRates);
-            refreshHomeGameRateProjections(affectedHomeProjectionOwnerIds, persistedRates);
+            persistRatings(normalizedRates);
+            enqueueRateRecomputeTasks(normalizedRates);
+            projectMutualMetFriendships(normalizedRates);
+            enqueueRatingNotifications(normalizedRates, previousScoresByNaturalKey);
+            userAffinityEdgeService.recomputeForRates(normalizedRates);
+            refreshHomeGameRateProjections(affectedHomeProjectionOwnerIds, normalizedRates);
             adminTelemetryService.record("rates.synced", "matching", "", normalizedRates.get(0).getOwnerUserId(), normalizedRates.size());
         }
         return new UserRatesSyncResponseDto(syncedRateIds, failedRateIds);
@@ -655,12 +659,12 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
         return queryNormalizedRateItems(currentUser, ownerUserId, null);
     }
     private List<RateMenuItemDto> queryNormalizedRateItems(RatingSessionDto currentUser, String ownerUserId, String campaignId) {
-        List<UserRate> records = userRatesRepository.findRelevantInCampaign(ownerUserId,
-                StringUtils.hasText(campaignId) ? campaignId : null);
         if (StringUtils.hasText(campaignId)) {
+            var records = userRatesRepository.findRelevantInCampaign(ownerUserId, campaignId);
             return filterActivityRateVisibleItems(dedupeRateItems(aggregateCampaignRatings(records.stream()
                     .map(record -> toRateMenuItem(record, currentUser)).filter(Objects::nonNull).toList(), ownerUserId, campaignId)), ownerUserId);
         }
+        var records = userRatesRepository.findActivityRates(ownerUserId);
         var summaries = userAffinityEdgeService.ratingSummaries(ownerUserId);
         Set<String> summarizedPeople = summaries.stream().map(s -> ownerUserId.equals(s.leftUserId()) ? s.rightUserId() : s.leftUserId())
                 .collect(java.util.stream.Collectors.toSet());
@@ -681,7 +685,8 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
                 : "community".equals(group.effectiveType()) ? "service-interest" : "dating";
         return filterActivityRateVisibleItems(dedupeRateItems(items.stream().map(item -> item.withRatingDomain(
                 summarizedPeople.contains(item.userId()) && "individual".equals(item.mode()) ? "campaign"
-                : "pair".equals(item.mode()) ? "dating-pair" : defaultDomain)).toList()), ownerUserId);
+                : "pair".equals(item.mode()) || (item.ratingSnapshot() != null && "dating-pair".equals(item.ratingSnapshot().profileType()))
+                        ? "dating-pair" : defaultDomain)).toList()), ownerUserId);
     }
 
     private List<RateMenuItemDto> aggregateCampaignRatings(List<RateMenuItemDto> items, String viewerId, String campaignId) {
@@ -885,11 +890,11 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
         return normalized == null ? null : new NormalizedRate(normalized, previousScoreGiven);
     }
 
-    private boolean validRatingSnapshot(RatingSnapshotDto snapshot, double score) {
+    static boolean validRatingSnapshot(RatingSnapshotDto snapshot, double score) {
         if (snapshot == null) return true;
         Set<String> keys = switch (snapshot.profileType() == null ? "" : snapshot.profileType()) {
             case "dating" -> Set.of("attraction", "personality", "interests", "values");
-            case "dating-pair" -> Set.of("chemistry", "interests", "values", "compatibility");
+            case "dating-pair" -> PAIR_CRITERIA;
             case "campaign" -> Set.of("relevance", "appeal", "clarity", "collaboration");
             case "work" -> Set.of("fit", "interests", "communication", "collaboration");
             case "service-interest" -> Set.of("relevance", "clarity", "confidence", "value");
@@ -909,7 +914,10 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
     }
 
     private RatingSnapshotDto ratingSnapshotFor(UserRate record, String userId) {
-        UserRate.RatingSnapshot snapshot = record.getRatingSnapshots() == null ? null : record.getRatingSnapshots().get(userId);
+        return toRatingSnapshot(record.getRatingSnapshots() == null ? null : record.getRatingSnapshots().get(userId));
+    }
+
+    static RatingSnapshotDto toRatingSnapshot(UserRate.RatingSnapshot snapshot) {
         return snapshot == null ? null : new RatingSnapshotDto(snapshot.version(), snapshot.profileType(),
                 snapshot.criteria(), snapshot.average());
     }
@@ -1007,6 +1015,16 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
         if (record == null || currentUser == null) {
             return null;
         }
+        if (Boolean.TRUE.equals(record.getAggregated())) {
+            String viewer = currentUser.identity().userId();
+            String other = viewer.equals(record.getRelatedUserId()) ? record.getSecondaryRelatedUserId()
+                    : viewer.equals(record.getSecondaryRelatedUserId()) ? record.getRelatedUserId() : null;
+            if (other == null || (record.getRatedUserIds() != null && record.getRatedUserIds().contains(viewer))) return null;
+            return new RateMenuItemDto("pair-received:" + viewer + ":" + other, other, null, "pair",
+                    "received", record.getSocialContext(), record.getBridgeUserId(), record.getBridgeCount(),
+                    0d, record.getScoreReceived(), "Pair rate", record.getCreatedDate(), record.getDistanceMetersExact(),
+                    false, ratingSnapshotFor(record, "aggregate"), null, "dating-pair");
+        }
         return toActivityRateMenuItem(record, currentUser);
     }
 
@@ -1036,20 +1054,16 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
         if ("met".equals(direction) && isFutureActivityDate(happenedAt)) {
             return null;
         }
-        boolean isSingle = "single".equals(normalizeMode(record.getMode()));
         double scoreGiven = isOwnerView ? normalizeScore(record.getScoreGiven())
-                : isSingle ? normalizeScore(record.getScoreReceived()) : 0;
+                : normalizeScore(record.getScoreReceived());
         double scoreReceived = isOwnerView
                 ? normalizeScore(record.getScoreReceived())
-                : isSingle ? normalizeScore(record.getScoreGiven()) : resolveParticipantIncomingScore(record);
+                : normalizeScore(record.getScoreGiven());
         String eventName = StringUtils.hasText(normalizeOptionalText(record.getEventName()))
                 ? normalizeOptionalText(record.getEventName())
                 : ("met".equals(direction) ? "Met" : "Rate");
         RateDistance distance = resolveActivityDistance(currentUser, record);
         String socialContext = resolvePairSocialContext(normalizeMode(record.getMode()), record.getSocialContext());
-        String bridgeUserId = resolvePairBridgeUserId(record, resolvedCurrentUserId, socialContext);
-        Integer bridgeCount = resolvePairBridgeCount(socialContext);
-
         if ("pair".equals(normalizeMode(record.getMode()))) {
             String primaryUserId = normalizeOptionalId(record.getRelatedUserId());
             String secondaryUserId = normalizeOptionalId(record.getSecondaryRelatedUserId());
@@ -1058,18 +1072,9 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
                     || primaryUserId.equals(secondaryUserId)) {
                 return null;
             }
-            if (!isOwnerView) {
-                String participantOtherUserId = resolveParticipantOtherUserId(record, resolvedCurrentUserId);
-                if (!StringUtils.hasText(participantOtherUserId)) {
-                    return null;
-                }
-                return new RateMenuItemDto(displayId, participantOtherUserId, resolvedCurrentUserId, "pair", direction,
-                        socialContext, bridgeUserId, bridgeCount,
-                        scoreGiven, scoreReceived, eventName, happenedAt, distance.metersExact(),
-                        Boolean.TRUE.equals(record.getMet()), ratingSnapshotFor(record, resolvedCurrentUserId), record.getCampaignId());
-            }
+            if (!isOwnerView || "received".equals(direction)) return null;
             return new RateMenuItemDto(displayId, primaryUserId, secondaryUserId, "pair", direction,
-                    socialContext, bridgeUserId, bridgeCount,
+                    socialContext, null, socialContext == null ? null : 2,
                     scoreGiven, scoreReceived, eventName, happenedAt, distance.metersExact(),
                     Boolean.TRUE.equals(record.getMet()), ratingSnapshotFor(record, resolvedCurrentUserId), record.getCampaignId());
         }
@@ -1409,29 +1414,6 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
                 || currentUserId.equals(normalizeOptionalId(record.getSecondaryRelatedUserId()));
     }
 
-    private double resolveParticipantIncomingScore(UserRate record) {
-        double scoreGiven = normalizeScore(record == null ? null : record.getScoreGiven());
-        if (scoreGiven > 0) {
-            return scoreGiven;
-        }
-        return normalizeScore(record == null ? null : record.getScoreReceived());
-    }
-
-    private String resolveParticipantOtherUserId(UserRate record, String currentUserId) {
-        String primaryUserId = normalizeOptionalId(record == null ? null : record.getRelatedUserId());
-        String secondaryUserId = normalizeOptionalId(record == null ? null : record.getSecondaryRelatedUserId());
-        if (!StringUtils.hasText(currentUserId)) {
-            return null;
-        }
-        if (currentUserId.equals(primaryUserId)) {
-            return secondaryUserId;
-        }
-        if (currentUserId.equals(secondaryUserId)) {
-            return primaryUserId;
-        }
-        return null;
-    }
-
     private String resolvePairSocialContext(String mode, String storedSocialContext) {
         if (!"pair".equals(mode)) {
             return null;
@@ -1523,31 +1505,6 @@ public class UserRatesService implements com.raxim.myscoutee.domain.affinity.api
             return socialBadgeEnabled ? insideNetwork : !insideNetwork;
         }
         return true;
-    }
-
-    private String resolvePairBridgeUserId(UserRate record, String ownerUserId, String socialContext) {
-        if (!"friends-in-common".equals(socialContext) || record == null) {
-            return null;
-        }
-        String recordOwnerUserId = normalizeOptionalId(record.getOwnerUserId());
-        if (StringUtils.hasText(recordOwnerUserId) && !recordOwnerUserId.equals(ownerUserId)) {
-            return recordOwnerUserId;
-        }
-        String createdUserId = normalizeOptionalId(record.getCreatedUser());
-        if (StringUtils.hasText(createdUserId) && !createdUserId.equals(ownerUserId)) {
-            return createdUserId;
-        }
-        return null;
-    }
-
-    private Integer resolvePairBridgeCount(String socialContext) {
-        if ("friends-in-common".equals(socialContext)) {
-            return 1;
-        }
-        if ("separated-friends".equals(socialContext)) {
-            return 2;
-        }
-        return null;
     }
 
     private String resolveResponseId(UserRate record) {

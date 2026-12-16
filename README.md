@@ -11,15 +11,17 @@ Its goal is a **completed, mutually welcomed real-world meeting**.
 
 ## Downloads
 
+[1.5.1 partial update and mobile setup](guides/development/releases/v1.5.1.md)
+
 ### Installer
 
-The current installer release is **1.5.0**, with its Debian package, client tools,
-checksums, container references and signed metadata available from
-[GitHub Releases](https://github.com/fssrepository/myscoutee-frontend/releases/tag/v1.5.0).
+[Download the signed 1.5.0 Debian installer](https://github.com/fssrepository/myscoutee-backend/releases/tag/v1.5.0).
+It includes the client tools under `/usr/share/myscoutee/`. For installations
+using the former repository, set
+`MYSCOUTEE_UPDATE_GITHUB_REPOSITORY=fssrepository/myscoutee-backend`.
 
-See the [installation guide](guides/development/reference/packaging.md),
-[1.5.0 release record](guides/development/releases/v1.5.0.md) and
-[1.4.1 installer release notes](guides/development/releases/v1.4.1.md).
+See the [installation guide](guides/development/reference/packaging.md)
+and [release record](guides/development/releases/v1.5.0.md).
 
 ### Documentation PDFs
 
@@ -61,7 +63,7 @@ base images are pinned to the released 1.5.0 digests. Application installer
 releases have their own version history.
 
 Java dependencies come from
-[MyScoutee Base GitHub Packages](https://github.com/fssrepository/myscoutee-base/releases/tag/v1.5.0),
+[MyScoutee Base GitHub Packages](https://github.com/fssrepository/myscoutee-base/packages/3338318?version=1.5.0),
 including the compatible `com.raxim.myscoutee.base:platform:1.5.0` BOM. Put `gpr.user` and
 `gpr.key` in your private `~/.gradle/gradle.properties`; the token needs
 `read:packages`. CI can instead provide `GITHUB_ACTOR` and `GITHUB_TOKEN`.

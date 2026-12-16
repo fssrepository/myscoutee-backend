@@ -10,7 +10,6 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -32,6 +31,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.BulkOperations;
+import org.springframework.data.mongodb.core.FindAndReplaceOptions;
+import org.springframework.data.mongodb.core.query.Query;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.BulkWriteOptions;
@@ -68,6 +70,8 @@ class UserRatesServiceTest {
     private UserAffinityEdgeService userAffinityEdgeService;
     @Mock
     private MongoTemplate mongoTemplate;
+    @Mock
+    private BulkOperations rateWrites;
     @Mock
     private AdminTelemetryService adminTelemetryService;
     @Mock
@@ -124,8 +128,8 @@ class UserRatesServiceTest {
                 .containsEntry("mode", "single")
                 .containsEntry("senderUserId", "u1");
 
-        InOrder persistenceOrder = inOrder(userRatesRepository, notificationOutboxService);
-        persistenceOrder.verify(userRatesRepository).saveAll(anyList());
+        InOrder persistenceOrder = inOrder(rateWrites, notificationOutboxService);
+        persistenceOrder.verify(rateWrites).execute();
         persistenceOrder.verify(notificationOutboxService).enqueue(any(NotificationIntent.class));
     }
 
@@ -163,6 +167,13 @@ class UserRatesServiceTest {
         verify(notificationOutboxService).enqueue(intentCaptor.capture());
         assertThat(intentCaptor.getValue().recipientUserIds()).containsExactly("u1", "u2");
         assertThat(intentCaptor.getValue().recipientUserIds()).doesNotContain("owner");
+        assertThat(savedRates()).hasSize(2).last().satisfies(summary -> {
+            assertThat(summary.getAggregated()).isTrue();
+            assertThat(summary.getOwnerUserId()).isNull();
+            assertThat(summary.getScoreReceived()).isEqualTo(7);
+            assertThat(summary.getVoteCount()).isOne();
+        });
+        verify(userRatesRepository, never()).saveAll(anyList());
     }
 
     @Test
@@ -352,7 +363,9 @@ class UserRatesServiceTest {
                 homeUserProfileService, homeUserProfileService, profileReadState(), affinity, userAffinityEdgeService, mongoTemplate, adminTelemetryService, org.mockito.Mockito.mock(com.raxim.myscoutee.domain.accounts.service.OrganizerFollowingService.class)), mongoTemplate);
         when(mongoTemplate.getCollection("userFriendships")).thenReturn(friendshipCollection);
         service.projectRecordedMeetings(java.util.Set.of("u1", "u2"));
-        UserRate saved = singleSavedRate();
+        ArgumentCaptor<List<UserRate>> meetings = ArgumentCaptor.captor();
+        verify(userRatesRepository).saveAll(meetings.capture());
+        UserRate saved = meetings.getValue().getFirst();
         assertThat(saved.getScoreReceived()).isEqualTo(8);
         assertThat(saved.getMutuallyRated()).isTrue();
         verify(friendshipCollection).bulkWrite(anyList(), any(BulkWriteOptions.class));
@@ -691,6 +704,89 @@ class UserRatesServiceTest {
     }
 
     @Test
+    void pairBatchUsesEarlierSingleVotesAndReplacesOnlyTheEditedVotersScore() {
+        var earlier = singleRate("a-single", "a", "b", 9);
+        var previous = pairRate("first", "x", "a", "b", 4, null);
+        var changed = pairRate("first", "x", "a", "b", 8, null);
+        var second = pairRate("second", "y", "b", "a", 6, null);
+        when(mongoTemplate.bulkOps(BulkOperations.BulkMode.ORDERED, UserRate.class)).thenReturn(rateWrites);
+        PairRatingProjectionService.saveBatch(mongoTemplate, List.of(changed, second),
+                List.of(earlier, previous, changed, second));
+        assertThat(savedRates()).hasSize(3).last().satisfies(summary -> {
+            assertThat(summary.getId()).isEqualTo("pair-average:a:b");
+            assertThat(summary.getRatedUserIds()).containsExactly("a");
+            assertThat(summary.getVoteCount()).isEqualTo(2);
+            assertThat(summary.getScoreReceived()).isEqualTo(7);
+        });
+    }
+
+    @Test
+    void receivedSuggestionsAverageTheOriginalVotesBeforePagingAndDisappearOnlyForTheViewerWhoRated() {
+        var users = Map.of("a", user("a", "A", List.of()), "b", user("b", "B", List.of()),
+                "x", user("x", "X", List.of()), "y", user("y", "Y", List.of()));
+        var first = pairRate("first", "x", "a", "b", 6, "separated-friends");
+        var second = pairRate("second", "y", "b", "a", 8, "separated-friends");
+        first.setRatingSnapshots(Map.of("x", new UserRate.RatingSnapshot(1, "dating-pair",
+                Map.of("chemistry", 3d, "interests", 7d, "values", 8d, "compatibility", 6d), 6d)));
+        second.setRatingSnapshots(Map.of("y", new UserRate.RatingSnapshot(1, "dating-pair",
+                Map.of("chemistry", 8d, "interests", 8d, "values", 9d, "compatibility", 7d), 8d)));
+        var records = new ArrayList<>(List.of(first, second));
+        var service = queryService(users, records);
+        var summary = PairRatingProjectionService.aggregate("a:b", records);
+        records.add(summary);
+        var page = service.queryActivityRatePage("a", "pair", "received", "happenedAt", "desc", "recent",
+                true, null, 1, null, null);
+        assertThat(page.total()).isOne();
+        assertThat(page.nextCursor()).isNull();
+        var suggestion = page.items().getFirst();
+        assertThat(suggestion.userId()).isEqualTo("b");
+        assertThat(suggestion.secondaryUserId()).isNull();
+        assertThat(suggestion.bridgeUserId()).isEqualTo("x");
+        assertThat(suggestion.bridgeCount()).isEqualTo(2);
+        assertThat(suggestion.scoreGiven()).isZero();
+        assertThat(suggestion.scoreReceived()).isEqualTo(7d);
+        assertThat(suggestion.ratingSnapshot().criteria()).containsExactlyInAnyOrderEntriesOf(
+                Map.of("chemistry", 5.5d, "interests", 7.5d, "values", 8.5d, "compatibility", 6.5d));
+
+        // A later scalar-only vote changes the overall mean, without erasing any detail.
+        records.add(pairRate("third", "z", "a", "b", 10, null));
+        var written = PairRatingProjectionService.aggregate("a:b", records);
+        assertThat(written.getVoteCount()).isEqualTo(3);
+        assertThat(written.getDetailedVoteCount()).isEqualTo(2);
+        records.remove(summary);
+        records.add(written);
+        var updated = service.queryRateItemsByUser("a").getFirst();
+        assertThat(updated.id()).isEqualTo(suggestion.id());
+        assertThat(updated.scoreReceived()).isEqualTo(8d);
+        assertThat(updated.ratingSnapshot()).isEqualTo(suggestion.ratingSnapshot());
+        assertThat(first.getScoreGiven()).isEqualTo(6d);
+        assertThat(second.getScoreGiven()).isEqualTo(8d);
+
+        var own = singleRate("game-card:a:b", "a", "b", 9);
+        own.setRatingSnapshots(Map.of("a", new UserRate.RatingSnapshot(1, "dating-pair",
+                Map.of("chemistry", 9d, "interests", 9d, "values", 9d, "compatibility", 9d), 9d)));
+        records.add(own);
+        var answered = PairRatingProjectionService.aggregate("a:b", records);
+        assertThat(answered.getRatedUserIds()).containsExactly("a");
+        assertThat(answered.getScoreReceived()).isEqualTo(8d);
+        records.remove(written);
+        records.add(answered);
+        assertThat(service.queryRateItemsByUser("a")).singleElement().satisfies(item -> {
+            assertThat(item.mode()).isEqualTo("individual");
+            assertThat(item.direction()).isEqualTo("given");
+            assertThat(item.ratingDomain()).isEqualTo("dating-pair");
+            assertThat(item.ratingSnapshot().average()).isEqualTo(9d);
+        });
+        assertThat(service.queryRateItemsByUser("b")).anyMatch(item -> "pair".equals(item.mode())
+                && "a".equals(item.userId()) && item.scoreReceived() == 8d);
+        assertThat(service.queryRateItemsByUser("x")).singleElement().satisfies(item -> {
+            assertThat(item.mode()).isEqualTo("pair");
+            assertThat(item.direction()).isEqualTo("given");
+            assertThat(item.scoreGiven()).isEqualTo(6d);
+        });
+    }
+
+    @Test
     void activityRatePageHidesPairWhenAnyParticipantIsBlockedOrInactive() {
         Users owner = user("owner", "Owner", List.of("music"));
         Users visibleUser = user("u1", "Visible", List.of("music"));
@@ -825,7 +921,7 @@ class UserRatesServiceTest {
         when(affinityConfigsRepository.findFirstByKeyAndActiveTrueOrderByVersionDesc("default")).thenReturn(Optional.of(config));
         when(userRatesRepository.findRelevantByUserIds(anyList())).thenReturn(contextRates);
         when(userExperienceProfilesRepository.findByUserIdIn(anyCollection())).thenReturn(List.of());
-        when(userRatesRepository.saveAll(anyList())).thenAnswer(invocation -> List.copyOf(invocation.getArgument(0)));
+        when(mongoTemplate.bulkOps(BulkOperations.BulkMode.ORDERED, UserRate.class)).thenReturn(rateWrites);
         stubUsers(usersById);
         AffinityCalculationService affinityCalculationService = new AffinityCalculationService(
                 affinityConfigsRepository,
@@ -845,7 +941,7 @@ class UserRatesServiceTest {
     }
 
     private UserRatesService queryService(Map<String, Users> usersById, List<UserRate> records) {
-        when(userRatesRepository.findRelevantInCampaign(anyString(), isNull())).thenReturn(records);
+        when(userRatesRepository.findActivityRates(anyString())).thenReturn(records);
         when(homeUserProfileService.activityRateVisible(any(Users.class))).thenAnswer(invocation -> {
             Users user = invocation.getArgument(0);
             return user != null && !"blocked".equals(user.getProfileStatus()) && !"inactive".equals(user.getProfileStatus());
@@ -886,9 +982,10 @@ class UserRatesServiceTest {
 
     @SuppressWarnings("unchecked")
     private List<UserRate> savedRates() {
-        ArgumentCaptor<List<UserRate>> ratesCaptor = ArgumentCaptor.forClass(List.class);
-        verify(userRatesRepository).saveAll(ratesCaptor.capture());
-        return new ArrayList<>(ratesCaptor.getValue());
+        ArgumentCaptor<UserRate> ratesCaptor = ArgumentCaptor.forClass(UserRate.class);
+        verify(rateWrites, atLeastOnce()).replaceOne(any(Query.class), ratesCaptor.capture(), any(FindAndReplaceOptions.class));
+        verify(rateWrites).execute();
+        return ratesCaptor.getAllValues();
     }
 
     private UserRate bySyncKey(List<UserRate> rates, String syncKey) {

@@ -1,8 +1,8 @@
-# Shortened — P00–P05, a látott eredmény alapján
+# Shortened prompts for P00–P05 based on the finished clips
 
-A letöltött videók látható jeleneteit rövidebb promptokba írtuk vissza. A hat teljes prompt összesen **68 912 → 19 994 karakter: 71% rövidülés**, az összes eredeti referenciahandle megtartásával. Ez az elkészült képsor tömörebb leírása, nem bizonyíték arra, hogy a rövidebb prompt ugyanilyen videót generálna.
+We rewrote the scenes visible in the downloaded videos as shorter prompts. Across the six files, the total fell from **68,912 to 19,994 characters, a reduction of 71%**. The prompts retain every original reference handle. Whether these shorter descriptions would generate the same footage remains untested.
 
-| Változat | Karakter: production → shortened | Referencia-Element |
+| Clip | Characters (production → shortened) | Reference Elements |
 | --- | ---: | ---: |
 | [P00](P00/video.txt) | 5 670 → 906 | 1 |
 | [P01](P01/video.txt) | 12 232 → 3 255 | 22 |
@@ -11,49 +11,49 @@ A letöltött videók látható jeleneteit rövidebb promptokba írtuk vissza. A
 | [P04](P04/video.txt) | 12 174 → 4 168 | 29 |
 | [P05](P05/video.txt) | 13 157 → 3 995 | 27 |
 
-A rövid, publikálható táblázat: [STATISTICS.md](STATISTICS.md). Ugyanez a szakasz bekerült a [projektbriefbe](../../00_project/project_brief.txt). A `draft`, `prerelease` és `production` promptokhoz ez a kísérlet nem nyúlt. A draft 01–07 fejezetei más időfelosztást követnek, ezért a számszerű összehasonlítás alapja a videókhoz tartozó production P00–P05, nem a draft mappák sorszáma.
+[STATISTICS.md](STATISTICS.md) contains the summary table for publication. The same section appears in the [project brief](../../00_project/project_brief.txt). The experiment left the `draft`, `prerelease` and `production` prompts unchanged. Draft chapters 01–07 use different timings, so the comparison uses the production prompts for clips P00–P05.
 
-## Mit jelentenek a százalékok?
+## How to read the percentages
 
-- **Shorter text:** az új teljes fájl karakterhosszának csökkenése a production fájlhoz képest; szóközök, sortörések és referenciahandle-ek is beleszámítanak.
-- **Story match:** a külön felsorolt történeti események vizuális teljesülése. A felismerhető esemény 1 pont, a leegyszerűsített vagy részben hibás megvalósulás 0,5, a nem azonosítható esemény 0.
-- **Detail loss:** 100% mínusz a külön pontozott kivitelezési részletek megtartása. Ide tartozik a megszakítatlan kameraút, az anyagfolytonosság, a párhuzamos morphok, a jelen/emlék elkülönítése és a kártyaszabályok. Az egyszerűsítés, a kihagyás és a más megoldással helyettesítés együtt szerepel; nem kizárólag szándékos modell-egyszerűsítés.
-- **Reference match:** felismerhető képi megfelelés Elementenként: jellegzetes egyezés 1, részleges vagy más referenciákkal összemosódó egyezés 0,5, nem azonosítható egyezés 0. Ez nem a modell belső referenciahasználatának mérése. Egy részben átvett négypaneles lap is hordozhat felismerhető megfelelést; ettől a többi panel még hiányozhat.
+- **Shorter text** measures the reduction in character count from the production file to the shortened file, including spaces, line breaks and reference handles.
+- **Story match** measures how many listed story events appear on screen. Each recognisable event earns 1 point, a simplified or partly incorrect version earns 0.5 and an unrecognisable event earns 0.
+- **Detail loss** equals 100% minus the percentage of separately scored execution details retained. The criteria cover the uninterrupted camera path, material continuity, simultaneous morphs, separation of present and memory, and rating card rules. Loss includes simplifications, omissions and substitutions regardless of intent.
+- **Reference match** measures visible resemblance to each Element. A distinctive match earns 1 point, a partial match or one blended with other references earns 0.5 and an unrecognisable match earns 0. These scores cannot tell us how the model used the reference internally. One panel of a four-panel sheet may be recognisable even if the others are absent.
 
-A szemrevételezéses mutatók 5 százalékpontra kerekített, szubjektív becslések. A kiválasztott szempontok egyenlő súlyúak, nem fedik le a prompt minden mondatát; ezért a történet- és részletmutató nem egyetlen univerzális „promptkövetési pontszám”. A nem eldönthető részlet üres pontértéket kapott, és kimaradt a nevezőből. A nem felismerhető referencia nem bizonyítottan fel nem használt referencia. Egy jelenet és egy szereplő több referencia között is átfedhet.
+Visual scores are subjective estimates rounded to the nearest 5 percentage points. The selected criteria have equal weight and cover only part of each prompt. Keep the story and detail measures separate. Neither gives a universal score for prompt adherence. We left uncertain details unscored and excluded them from the denominator. A reference may have influenced the result even when it is hard to recognise. Several references can also depict the same scene or character.
 
-## Bizonyíték és korlát
+## Evidence and limitations
 
-A `/home/raxim/Downloads/p00.mp4`–`p05.mp4` önálló letöltéseit vizsgáltuk, nem az összeillesztett vagy térben javított preview-kat. P00 már a korábban javított feliratú ident; a helyes címet ezért nem tulajdonítjuk kizárólag a nyers generálásnak. P04 a nyitókép-szabály később visszavont, megengedőbb változatával készült; a jelenlegi szigorúbb nyitóutasítás teljesülését nem pontoztuk visszamenőleg P04-re.
+We reviewed the individual downloads `/home/raxim/Downloads/p00.mp4` through `p05.mp4`, excluding stitched or spatially corrected previews. P00 already contained the corrected ident, so the raw generation alone cannot take credit for the correct title. P04 used a more permissive opening-frame rule that was later withdrawn. We assessed P04 under the rule in effect at the time.
 
-Módszer: a teljes időtartamokon 2 kép/s mintavétel, a gyors változások egy részén 6 kép/s; a P02 telefonszámai és a végképek teljes felbontású ellenőrzése. Ez képsor-alapú vizuális elemzés, nem minden képkockát vagy minden hangot minősítő audit. A zenét és a hanghatásokat nem pontoztuk. A shortened promptok rövid hangbekezdése az eredeti alkotói szándékot őrzi, nem egy meghallgatással igazolt hangsáv-leirat.
+We sampled each video at 2 frames per second throughout and at 6 frames per second for selected fast changes. We checked the numbers on the phone in P02 and the end frames at full resolution. The review covered sampled images. We did not score music or sound effects. The brief audio paragraphs in the shortened prompts preserve the original creative intent. We did not verify them against the soundtrack.
 
-Az Elementek aktuális képeit is megvizsgáltuk: 134 klipenkénti hivatkozást. A több klipben ismételt Element minden klipnél külön sor; az R010 két csatolt képe egy Elementnek számít. A jelenlegi csatolmányok nem bizonyítják a korábbi generálás pontos bemeneti állapotát. A pontozás időpontjához tartozó Element- és médiaváltozatok az alábbi CSV-ben szerepelnek.
+We also inspected the images attached to the Elements at the time of scoring, covering 134 references across the clips. An Element used in several clips has one row per clip. The two images attached to R010 count as one Element. Those attachments cannot establish the exact inputs used for earlier generations. The reference assessment records the Element and media versions available at the time of scoring.
 
-- [assessment.csv](assessment.csv): 92 történeti és kivitelezési szempont, pontszámmal, helyi idővel és indoklással.
-- [reference_assessment.csv](reference_assessment.csv): minden klip minden referenciahandle-je, képi megfelelés, időpont és az ellenőrzött csatolmány azonosítója.
-- [metrics.csv](metrics.csv): pontos karakterszámok, pontösszegek, nevezők és a kerekítetlen százalékok.
-- [source_manifest.json](source_manifest.json): a vizsgált forrásvideók és promptok SHA-256 lenyomata, felbontás és időtartam.
+- [assessment.csv](assessment.csv) lists 92 story and execution criteria with scores, local times and evidence.
+- [reference_assessment.csv](reference_assessment.csv) lists every reference handle by clip, its visible match, the time and the attachment IDs checked.
+- [metrics.csv](metrics.csv) contains exact character counts, score totals, denominators and unrounded percentages.
+- [source_manifest.json](source_manifest.json) records SHA-256 hashes for the source videos and prompts, along with resolution and duration.
 
-## A rövidítés lényegi változásai
+## What changed in the shorter descriptions
 
-P01 megtartja az utcát, szobrot, kávézó-nyílást és mosolyt, de nem írja vissza teljesült eseményként a külön üres ebédhelyet vagy a COFFEE–KÁVÉ morphot. P02-ben az életkor-változás látszik, de a videó **47-ről 33-ra** vált a kért 37 helyett. A shortened csak a látható 33-as célértéket írja elő; a hibát a pontozás külön rögzíti.
+P01 keeps the street, statue, café opening and smile. It leaves out the separate empty lunch place and the COFFEE–KÁVÉ morph because the footage did not show them clearly. P02 shows the profile age changing **from 47 to 33**. The requested starting age was 37. The shortened prompt specifies only the visible final age of 33. The assessment records the discrepancy separately.
 
-P03 kb. hét másodpercet fordít az utcára és állomásra; a kapu, busz, taxi és hotel később, összesűrítve következik. P04 a legtöbb nagy emlékképet megmutatja, de többnyire külön nézetekként; a folyamatos növény–talpfa és tárgy–tárgy átalakulás nem olvasható végig.
+P03 spends about seven seconds on the street and station, compressing the gate, bus, taxi and hotel into the later part of the clip. P04 shows most of the major memories as separate views. The continuous changes from plants to railway sleepers and between objects are hard to follow in full.
 
-P05-ben az irodák felismerhetők, viszont a három egymással összeegyeztethetetlen rekord, a külön biztosítási probléma és a záró delegálás kevéssé vagy egyáltalán nem olvasható. A MWP01_C lap folyosós és diplomás paneljei felismerhetően bekerültek, bár ezeket a P05 jelenetleírása nem kérte. Emiatt a referencia-megfelelés lehet magasabb, mint a történetkövetés: egy referencia látványos átvétele nem feltétlenül a megfelelő esemény teljesítése.
+The offices in P05 are recognisable. The three conflicting records, the separate insurance issue and the final handover are hard or impossible to identify. The corridor and degree panels from MWP01_C appear even though the P05 scene description did not call for them. This explains how reference match can exceed story match. A recognisable image may depict a different event from the one requested.
 
-## Kevesebb referencia: elkülönített próba
+## Testing fewer references separately
 
-A shortened fájlok ugyanazokat a handle-eket tartják meg, hogy először csak a szöveg rövidítését lehessen kipróbálni. Egy második próba változatlan shortened szöveggel hagyhatná el a `reference_assessment.csv` 0 pontos sorait. Ez P00-nál nem csökkentene; a többi klipnél a megtartott lista a CSV-ből egyértelműen kiválasztható. A 0,5 pontos, átfedő karakter- és helyszínlapok eltávolítása már külön kísérlet lenne.
+The shortened files retain the same handles so the first test can isolate the effect of shortening the text. A second test could keep the shortened wording and omit references scored 0 in `reference_assessment.csv`. This would leave P00 unchanged. For the other clips, the CSV identifies which references to keep. Removing overlapping character and location sheets scored 0.5 would be a separate experiment.
 
-Ez csak vizsgálati javaslat, nem kipróbált jobb konfiguráció; nem töröltünk Elementet és nem indítottunk új generálást. Az eredeti történet újragenerálásánál a most kihagyott eseményhez tartozó kép eltávolítása nem lenne indokolt pusztán attól, hogy az előző videóban nem jelent meg. A közös lapok nem kért paneljeihez célzottabb referencia szükségességét P05 különösen jól mutatja.
+This proposed test has yet to establish any improvement. We removed no Elements and ran no new generations. When regenerating the original story, keep references for missing events unless there is another reason to remove them. P05 illustrates why a more targeted reference may help when a shared sheet introduces unwanted panels.
 
-## P05 utolsó képkocka P06-hoz
+## Last frame of P05 for P06
 
-Kimenet: `/home/raxim/Downloads/p05_last_frame.png`, **1920×1080**. Forrás: eredeti `p05.mp4`, 481 dekódolt képkocka, az utolsó indexe **480**, időpontja **20.000 s** (24 fps). A PNG az eredeti végképből készült, átméretezés és az MP4 módosítása nélkül. A kimentés nem csatolja automatikusan a képet Higgsfield Elementhez.
+The **1920×1080** output is `/home/raxim/Downloads/p05_last_frame.png`. The original `p05.mp4` contains 481 decoded frames. The last has index **480** at **20.000 s** (24 fps). Extraction preserved the original frame size and left the MP4 unchanged. It does not automatically attach the PNG to a Higgsfield Element.
 
-Az alkalmazott kiválasztás:
+We selected the last frame with this command.
 
 ```bash
 ffmpeg -i /home/raxim/Downloads/p05.mp4 -vf 'select=eq(n\,480)' -frames:v 1 /home/raxim/Downloads/p05_last_frame.png

@@ -2,13 +2,15 @@
   "schemaVersion": 1,
   "issue": "MSC-121",
   "projectName": "myscoutee-microservices",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "sharedJavaIncludes": [
+    "common/controller/MobileBuildResponseAdvice.java",
     "common/delivery/**",
     "common/config/mongo/AdminProjectionSignalOutbox.java"
   ],
   "repositoryFactoryBean": "com.raxim.myscoutee.common.config.repository.MongoRepositoryFactoryBean",
   "sharedConfigurationImports": [
+    "com.raxim.myscoutee.common.controller.MobileBuildResponseAdvice",
     "com.raxim.myscoutee.common.controller.PaymentProviderChangedExceptionHandler",
     "com.raxim.myscoutee.common.delivery.OutboundRetryWorker"
   ],

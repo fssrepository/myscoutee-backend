@@ -24,6 +24,11 @@ public class UserRate implements com.raxim.myscoutee.domain.affinity.api.RatingV
     @Indexed(name = "user_rate_sync_key", unique = true, sparse = true)
     private String syncKey;
     private String mode;
+    // One ownerless pair suggestion, shared by both participants. Legacy votes omit these fields.
+    private Boolean aggregated;
+    private java.util.List<String> ratedUserIds;
+    private Integer voteCount;
+    private Integer detailedVoteCount;
     private String createdDate;
     private String createdUser;
     private String updatedDate;

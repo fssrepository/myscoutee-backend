@@ -1,10 +1,10 @@
-# Tipográfiai referencialapok
+# Typography reference sheets
 
-Külön, közvetlenül másolható Higgsfield-képprompt minden elemhez. Bemeneti @referencia nem kell hozzájuk. A generált lapot a megfelelő TY Elementhez társítsd; a tényleges kimeneti @neveket utána kötjük a megfelelő videóhoz.
+Each Element has a separate Higgsfield image prompt ready to copy. No input @references are required. Attach each generated sheet to its corresponding TY Element, then link the actual output @handles to the appropriate video.
 
-Import: [TYPOGRAPHY_IMPORT.md](../../00_project/elements/categories/TYPOGRAPHY_IMPORT.md) — **csak a 7 új elem**. A teljes import is tartalmazza őket. A már importált 157 mellé csak a tipográfia-kiegészítő szükséges.
+[TYPOGRAPHY_IMPORT.md](../../00_project/elements/categories/TYPOGRAPHY_IMPORT.md) contains **only the 7 new Elements**. The full import already includes them. If you have imported 157 Elements, use only the typography supplement.
 
-| Elem | Prompt | Tartalom | Formátum |
+| Element | Prompt | Content | Format |
 |---|---|---|
 | MYS TY001 Decimal Rating Glyphs And Tints | [TY001_DECIMAL_RATING_GLYPHS_AND_TINTS_3X3.txt](TY001_DECIMAL_RATING_GLYPHS_AND_TINTS_3X3.txt) | 1.0 · 2.3 · 3.0 · 4.6 · 5.0 · 6.2 · 7.4 · 8.6 · 9.2 | 4K 3x3 |
 | MYS TY002 Coffee To Kave Letter Material | [TY002_COFFEE_TO_KAVE_LETTER_MATERIAL_2X2.txt](TY002_COFFEE_TO_KAVE_LETTER_MATERIAL_2X2.txt) | COFFEE · KÁVÉ | 4K 2x2 |
@@ -14,10 +14,10 @@ Import: [TYPOGRAPHY_IMPORT.md](../../00_project/elements/categories/TYPOGRAPHY_I
 | MYS TY006 Profile Age 37 To 33 Glyph Change | [TY006_PROFILE_AGE_37_TO_33_GLYPH_CHANGE_2X2.txt](TY006_PROFILE_AGE_37_TO_33_GLYPH_CHANGE_2X2.txt) | 37 · 33 | 4K 2x2 |
 | MYS TY007 Final Title Lockup And Letter Details | [TY007_FINAL_TITLE_LOCKUP_AND_LETTER_DETAILS_2X2.txt](TY007_FINAL_TITLE_LOCKUP_AND_LETTER_DETAILS_2X2.txt) | MYSCOUTEE · THE PATH BETWEEN PEOPLE | 4K 2x2 |
 
-TY001: 3×3 esetén egy cella **1280×720**, ezért itt csak rövid rating-számok vannak. A hosszabb feliratok és részletes betűállapotok 2×2-esek, cellánként **1920×1080**. A kivétel csak a tipográfiai számjegylapra vonatkozik; a világok és morphok nem lettek 3×3-ra átalakítva.
+TY001 uses a 3×3 grid with **1280×720** pixels per cell, so it contains only short numerical ratings. Longer signs and detailed letter states use a 2×2 grid with **1920×1080** pixels per cell. The 3×3 exception applies only to the typography digit sheet. World and morph sheets keep their existing layouts.
 
-TY002 a meglévő COFFEE→KÁVÉ morph betűanyagát részletezi; MR010/R024 továbbra is a teljes felirat és rögzítés térbeli referenciája. TY006 a meglévő 37→33 profilmező-váltást mutatja, a fénykép változtatása nélkül. TY007 bal felső cellája a kész zárókép, a többi annak tipográfiai részlete; az előírt záró hard cut nem vált animált felirattá.
+TY002 details the letter material in the existing COFFEE→KÁVÉ morph. MR010/R024 still define the complete sign and its mounting in space. TY006 shows the profile age changing from 37 to 33 while the photograph stays the same. The upper-left cell of TY007 shows the finished closing frame. The others show its typography in detail. Keep the scripted hard cut to the static title.
 
-A ratinglap érték-/színminta, nem kilenc kártya egy ember fölé. A jelen-világban továbbra is egy kártya tartozik egy emberhez. A magániratok és jogi/ügyintézési dokumentumok szándékosan nem olvasható sorait ezek a lapok nem töltik ki új szöveggel.
+The rating sheet provides nine examples of values and colours. Each person in the present-day city still has one card. Leave the deliberately illegible lines of private, legal and administrative documents unreadable.
 
-Használat: TY001 a jelen-városi ratingekhez és MR021-hez; TY002–TY005 csak a megfelelő utcai szöveghez; TY006 a Block 01 profilkor-emlékhez; TY007 kizárólag a Block 07 zárócímhez. Nem szükséges minden tipográfiai lapot minden videóhoz csatolni.
+Use TY001 for present-day city ratings and MR021, TY002–TY005 only for the corresponding street signs, TY006 for the profile age memory in Block 01 and TY007 only for the closing title in Block 07. Attach only the sheets each video needs.

@@ -33,7 +33,7 @@ try{
   if(scenario==='home'){
    await home();await p.setViewportSize({width,height:width===390?844:900});await p.getByRole('button',{name:'Select game mode',exact:true}).click();await p.getByRole('menuitemradio',{name:/Outside Network/}).click();
   }else{
-   await menu('Open rates');await p.setViewportSize({width,height:width===390?844:900});await p.getByRole('button',{name:/^Open activity\.rates\.group\./}).click();await p.locator('[data-guide-item="rate:pair-received"]').click();await p.getByRole('button',{name:'Open rates fullscreen mode',exact:true}).click();
+   await menu('Open rates');await p.setViewportSize({width,height:width===390?844:900});await p.getByRole('button',{name:/^Open activity\.rates\.group\./}).click();await p.locator('[data-guide-item="rate:pair-given"]').click();await p.getByRole('button',{name:'Open rates fullscreen mode',exact:true}).click();
   }
   await pause(650);
   await selectGuide('pair-images',/Each side has its own photos/,width);
@@ -49,9 +49,6 @@ try{
    checks.push({width,dividerDrag:{before,after}});
   }
   if(scenario==='rates'){
-   await selectGuide('pair-score-received',/A received pair score/,width);
-   // The editable pair bucket must explain its central badge separately.
-   await p.getByRole('button',{name:/^Open activity\.rates\.group\./}).click();await p.locator('[data-guide-item="rate:pair-given"]').click();await pause(500);
    await selectGuide('pair-score-summary',/Your current pair rating/,width);
    await p.getByRole('button',{name:'Exit rates fullscreen mode',exact:true}).click();await pause(300);
    await selectGuide('score',/Edit this rating/,width);

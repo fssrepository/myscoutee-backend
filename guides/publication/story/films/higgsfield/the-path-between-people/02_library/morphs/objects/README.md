@@ -1,6 +1,6 @@
-# objects — részletes 4K 2×2 morphok
+# Object morphs — detailed 4K 2×2 sheets
 
-Minden aktív TXT egy képet kér négy eltérő anyagállapottal: eredeti, két különböző köztes rekonstrukció, célforma. A gyors megközelítés után a videókamera röviden lassulhat és köríven haladhat, hogy a szerkezetváltozás olvasható legyen, majd továbbgyorsulhat.
+Each active TXT file requests one image with four distinct material states. Show the original form, two different intermediate reconstructions and the final form. After a fast approach, the camera can slow briefly and move in an arc to reveal the structural change before accelerating again.
 
 - [MR004_WINDOW_GLASS_TO_PENDANT_SHADE_2X2](MR004_WINDOW_GLASS_TO_PENDANT_SHADE_2X2.txt)
 - [MR007_BENCH_TO_CURVED_FLOOR_BORDER_2X2](MR007_BENCH_TO_CURVED_FLOOR_BORDER_2X2.txt)
@@ -13,7 +13,7 @@ Minden aktív TXT egy képet kér négy eltérő anyagállapottal: eredeti, két
 - [MR017_CABINET_TO_DESK_AND_CHAIR_2X2](MR017_CABINET_TO_DESK_AND_CHAIR_2X2.txt)
 - [MR018_HEARING_BENCH_TO_DOCUMENT_SHELVING_2X2](MR018_HEARING_BENCH_TO_DOCUMENT_SHELVING_2X2.txt)
 - [MR020_ROPE_FIBRES_TO_SHEET_HEM_2X2](MR020_ROPE_FIBRES_TO_SHEET_HEM_2X2.txt)
-- [MR021 — ratingkártya 6.2 → 9.2](MR021_RATING_CARD_6_2_TO_9_2_MATERIAL_MORPH_2X2.txt): a számjegy, keret és színezett laptest négy térbeli állapota. Prop típusú tárgymorph, nem Character elem. Csak kifejezetten előírt pontszámváltozáskor használjuk; a rátekintés önmagában nem emeli a pontot.
+- [MR021 — rating card 6.2 → 9.2](MR021_RATING_CARD_6_2_TO_9_2_MATERIAL_MORPH_2X2.txt) shows four spatial states of the digit, frame and tinted card body. This object morph uses the Prop type. Use it only when the script explicitly calls for a score change. Looking at the card alone never raises the score.
 - [R002_THE_SAME_RED_LONDON_BUS_FROM_USEFUL_ANGLES](R002_THE_SAME_RED_LONDON_BUS_FROM_USEFUL_ANGLES.txt)
 - [R003_BLACK_LONDON_TAXI](R003_BLACK_LONDON_TAXI.txt)
 - [R004_YELLOW_BUDAPEST_TRAM](R004_YELLOW_BUDAPEST_TRAM.txt)
@@ -35,4 +35,4 @@ Minden aktív TXT egy képet kér négy eltérő anyagállapottal: eredeti, két
 - [R049_CABINET_FINGERPRINT_DESK_AND_CHAIR_CONSTRUCTION](R049_CABINET_FINGERPRINT_DESK_AND_CHAIR_CONSTRUCTION.txt)
 - [R050_COURT_FILE_COMPARTMENTS_AND_RETAINED_DEVICE_SUPPORTS](R050_COURT_FILE_COMPARTMENTS_AND_RETAINED_DEVICE_SUPPORTS.txt)
 
-Az Element neve/kulcsa a mappaváltás miatt nem változik. Az import metaadat, a generálási leírás az egyes TXT-kben található.
+The folder move leaves the Element name and key unchanged. The import contains metadata. Each TXT file contains the generation instructions.

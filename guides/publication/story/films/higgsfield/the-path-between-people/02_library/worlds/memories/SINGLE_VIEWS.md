@@ -131,10 +131,10 @@ Four full-frame 2K images replace the failed MW03_B grid. All use the accepted M
 
 | Prompt | Subject | Inputs |
 |---|---|---:|
-| [11_01_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_05.txt](11_01_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_05.txt) | Szabályváltozás: értesítés, naptár és javítandó nyomtatvány | 2 |
-| [11_02_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_06.txt](11_02_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_06.txt) | Könyvelői portál és átadott ügyintézés | 3 |
-| [11_03_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_07.txt](11_03_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_07.txt) | Telefonos egyeztetés, külön nyilvántartás ellenőrzése | 3 |
-| [11_04_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_08.txt](11_04_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_08.txt) | Három ember külön kommunikációs és munkaállomásai | 4 |
+| [11_01_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_05.txt](11_01_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_05.txt) | Rule change notice, calendar and form to correct | 2 |
+| [11_02_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_06.txt](11_02_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_06.txt) | Accountant’s portal and handover of administrative work | 3 |
+| [11_03_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_07.txt](11_03_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_07.txt) | Phone consultation and a check of a separate register | 3 |
+| [11_04_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_08.txt](11_04_MW03_WORK_RULE_CHANGE_ADMIN_B_VIEW_08.txt) | Three people at separate work and communication stations | 4 |
 
 Complete original: [archived MW03_B](https://github.com/fssrepository/myscoutee-backend/blob/81ca568c3197f6caa8f8d4522dd58594eb765818/guides/story/london/cinema_studio_steps/04_tracking/archive/memory_grids_before_single_views/11_MW03_WORK_RULE_CHANGE_ADMIN_B.md).
 
@@ -144,10 +144,10 @@ Four full-frame 2K images replace the failed MW03_C grid. All use the accepted M
 
 | Prompt | Subject | Inputs |
 |---|---|---:|
-| [12_01_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_09.txt](12_01_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_09.txt) | Javított és korábbi nyomtatvány összevetése | 2 |
-| [12_02_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_01.txt](12_02_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_01.txt) | Nyomtató papírkazettájának feltöltése munka közben | 3 |
-| [12_03_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_07.txt](12_03_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_07.txt) | Külön iratok keresése a nyitott iratszekrényben | 4 |
-| [12_04_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_08.txt](12_04_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_08.txt) | Irattálca átadása a külön munkaállomások között | 4 |
+| [12_01_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_09.txt](12_01_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_09.txt) | Comparing the corrected form with the earlier version | 2 |
+| [12_02_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_01.txt](12_02_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_01.txt) | Refilling the printer’s paper tray while work continues | 3 |
+| [12_03_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_07.txt](12_03_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_07.txt) | Looking for separate files in the open filing cabinet | 4 |
+| [12_04_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_08.txt](12_04_MW03_WORK_RULE_CHANGE_ADMIN_C_VIEW_08.txt) | Passing a document tray between workstations | 4 |
 
 Complete original: [archived MW03_C](https://github.com/fssrepository/myscoutee-backend/blob/81ca568c3197f6caa8f8d4522dd58594eb765818/guides/story/london/cinema_studio_steps/04_tracking/archive/memory_grids_before_single_views/12_MW03_WORK_RULE_CHANGE_ADMIN_C.md).
 
@@ -157,9 +157,9 @@ Four complete 2K images replace the failed court-file C grid. Import [the twelve
 
 | Prompt | Subject | Inputs |
 |---|---|---:|
-| [18_01_MW05_COURT_FILE_C_VIEW_09.txt](18_01_MW05_COURT_FILE_C_VIEW_09.txt) | Határozat és fellebbezési iratok | 2 |
-| [18_02_MW05_COURT_FILE_C_VIEW_01.txt](18_02_MW05_COURT_FILE_C_VIEW_01.txt) | Tárgyalási iratok elpakolása az ügyvéddel | 3 |
-| [18_03_MW05_COURT_FILE_C_VIEW_07.txt](18_03_MW05_COURT_FILE_C_VIEW_07.txt) | Abszurd rendőri álláspályázat készítése | 1 |
-| [18_04_MW05_COURT_FILE_C_VIEW_08.txt](18_04_MW05_COURT_FILE_C_VIEW_08.txt) | Menedékkérelem a kartonfigurához | 3 |
+| [18_01_MW05_COURT_FILE_C_VIEW_09.txt](18_01_MW05_COURT_FILE_C_VIEW_09.txt) | Decision and appeal papers | 2 |
+| [18_02_MW05_COURT_FILE_C_VIEW_01.txt](18_02_MW05_COURT_FILE_C_VIEW_01.txt) | Putting away hearing documents with the lawyer | 3 |
+| [18_03_MW05_COURT_FILE_C_VIEW_07.txt](18_03_MW05_COURT_FILE_C_VIEW_07.txt) | Preparing an absurd job application to the police | 1 |
+| [18_04_MW05_COURT_FILE_C_VIEW_08.txt](18_04_MW05_COURT_FILE_C_VIEW_08.txt) | Requesting asylum from the cardboard figure | 3 |
 
 Original complete text: [archived MW05_C](https://github.com/fssrepository/myscoutee-backend/blob/81ca568c3197f6caa8f8d4522dd58594eb765818/guides/story/london/cinema_studio_steps/04_tracking/archive/memory_grids_before_single_views/18_MW05_COURT_FILE_C.md).

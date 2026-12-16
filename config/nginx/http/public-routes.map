@@ -276,7 +276,7 @@
 "~^/(?:configuration-access|authorization-access|configuration-session|authorization-session|register|payment-method-registration-auth|public/payment-method-registrations|public/payment-authorizations|payment-wait|checkout|bank-auth|barion|test)(?:/|$)" 1;
 "~^/(?:index\\.html|app-sw\\.js|ngsw-worker\\.js|safety-worker\\.js|worker-basic\\.min\\.js|ngsw\\.json|manifest\\.webmanifest|app-version\\.json|favicon\\.ico|robots\\.txt)$" 1;
 "~^/(?:nginx-health|__landing-debug|api/runtime-status|api/runtime-status/events|api/health)$" 1;
-"~^/[A-Za-z0-9_-]+\\.(?:js|css|map|wasm)$" 1;
+"~^/[A-Za-z0-9_.-]+\\.(?:js|css|map|wasm)$" 1;
 "~^/\\.well-known/acme-challenge/[A-Za-z0-9_-]+$" 1;
 "~^/admin(?:/.*)?$" 1;
 "~^/admin/help/[^/]+$" 1;

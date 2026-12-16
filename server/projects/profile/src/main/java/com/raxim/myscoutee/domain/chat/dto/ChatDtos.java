@@ -270,13 +270,15 @@ public final class ChatDtos {
             String deviceId,
             String platform,
             String firebaseToken,
+            String huaweiToken,
             Boolean notificationsEnabled) {
     }
 
     public record ChatDeviceDeleteRequestDto(
             String userId,
             String deviceId,
-            String firebaseToken) {
+            String firebaseToken,
+            String huaweiToken) {
     }
 
     public record ChatSupportCaseMutationRequestDto(

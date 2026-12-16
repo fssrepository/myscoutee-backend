@@ -166,7 +166,7 @@ public class UserAffinityEdgeService implements com.raxim.myscoutee.domain.affin
     }
 
     private PairKey resolveEvidencePair(UserRate rate) {
-        if (rate == null) {
+        if (rate == null || Boolean.TRUE.equals(rate.getAggregated())) {
             return null;
         }
         String mode = normalize(rate.getMode());
@@ -213,8 +213,8 @@ public class UserAffinityEdgeService implements com.raxim.myscoutee.domain.affin
         MET
     }
 
-    private record PairKey(String leftUserId, String rightUserId) {
-        private static PairKey of(String firstUserId, String secondUserId) {
+    record PairKey(String leftUserId, String rightUserId) {
+        static PairKey of(String firstUserId, String secondUserId) {
             String first = normalizeId(firstUserId);
             String second = normalizeId(secondUserId);
             if (!StringUtils.hasText(first) || !StringUtils.hasText(second) || first.equals(second)) {
@@ -225,7 +225,7 @@ public class UserAffinityEdgeService implements com.raxim.myscoutee.domain.affin
                     : new PairKey(second, first);
         }
 
-        private String pairKey() {
+        String pairKey() {
             return leftUserId + ":" + rightUserId;
         }
 

@@ -20,7 +20,7 @@ class AbsoluteAffinityServiceTest {
                 "u1", "Ignored display name", 30, null, "Budapest", "175 cm", "active",
                 List.of("English", "Hungarian"), "Gemini", null, "woman", null,
                 "local host", "runner", 80, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, "lite");
         com.raxim.myscoutee.domain.affinity.api.UserAffinityScores port = service;
         assertThat(port.resolveUserAffinity(proposed)).isEqualTo(service.resolveUserAffinity(stored));
         assertThat(port.calculateUserAffinity(

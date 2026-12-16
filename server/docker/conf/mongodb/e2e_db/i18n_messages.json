@@ -24441,7 +24441,7 @@
     "_id": "i18n-message-en-guide-activities-rates-rate-pair-received-description",
     "key": "guide.activities.rates.rate.pair.received.description",
     "lang": "en",
-    "value": "Shows pair suggestions other people sent you. A recommendation is their suggestion, not an automatic mutual match."
+    "value": "The score is the average suggested for you and the person shown. Adjust it or the individual criteria, then save your own rating in Single Given."
   },
   {
     "_id": "i18n-message-en-guide-activities-rates-secondary-trigger-label",
@@ -25263,7 +25263,7 @@
     "_id": "i18n-message-en-guide-activities-rates-rating-input-description",
     "key": "guide.activities.rates.rating-input.description",
     "lang": "en",
-    "value": "Move the slider from 1 to 10 to change your rating for the visible person or pair. Use Save to record it. A read-only rating cannot be adjusted."
+    "value": "Move the slider from 1 to 10 to change your rating for the visible person or pair. Use Save to record it."
   },
   {
     "_id": "i18n-message-en-guide-activities-rates-card-badge-start-label",
@@ -34743,7 +34743,7 @@
     "_id": "i18n-message-en-guide-common-pair-score-received-description",
     "key": "guide.common.pair-score-received.description",
     "lang": "en",
-    "value": "This is the score attached to a pair suggestion you received. It is read-only here: use the paging arrow to browse more suggestions without saving a rating."
+    "value": "The score is the average suggested for you and the person shown. Adjust it or the individual criteria, then save your own rating in Single Given."
   },
   {
     "_id": "i18n-message-en-guide-common-pair-images-label",
@@ -61059,7 +61059,7 @@
     "_id": "i18n-message-hu-guide-activities-rates-rate-pair-received-description",
     "key": "guide.activities.rates.rate.pair.received.description",
     "lang": "hu",
-    "value": "A másoktól kapott páros ajánlásokat mutatja. Az ajánlás az ő javaslatuk, nem automatikus kölcsönös találat."
+    "value": "A pontszám a neked és a képen látható személynek javasolt értékelések átlaga. Az összpontszámot és a részpontszámokat is módosíthatod. Mentés után a saját értékelésed az egyéni adott értékelések közé kerül."
   },
   {
     "_id": "i18n-message-hu-guide-activities-rates-secondary-trigger-label",
@@ -61881,7 +61881,7 @@
     "_id": "i18n-message-hu-guide-activities-rates-rating-input-description",
     "key": "guide.activities.rates.rating-input.description",
     "lang": "hu",
-    "value": "A csúszkán 1–10 között módosíthatod a látható személy vagy pár értékelését. A Mentés rögzíti a választást. A csak olvasható érték nem módosítható."
+    "value": "A csúszkán 1–10 között módosíthatod a látható személy vagy pár értékelését. A Mentés rögzíti a választást."
   },
   {
     "_id": "i18n-message-hu-guide-activities-rates-card-badge-start-label",
@@ -71361,7 +71361,7 @@
     "_id": "i18n-message-hu-guide-common-pair-score-received-description",
     "key": "guide.common.pair-score-received.description",
     "lang": "hu",
-    "value": "Ez a neked küldött páros ajánláshoz tartozó pontszám. Itt csak megtekinthető: a lapozó nyíllal további ajánlásokat nézhetsz meg értékelés mentése nélkül."
+    "value": "A pontszám a neked és a képen látható személynek javasolt értékelések átlaga. Az összpontszámot és a részpontszámokat is módosíthatod. Mentés után a saját értékelésed az egyéni adott értékelések közé kerül."
   },
   {
     "_id": "i18n-message-hu-guide-common-pair-images-label",
@@ -103671,7 +103671,7 @@
     "_id": "i18n-message-de-guide-activities-rates-rate-pair-received-description",
     "key": "guide.activities.rates.rate.pair.received.description",
     "lang": "de",
-    "value": "Zeigt Paarvorschläge an, die Ihnen andere Personen gesendet haben. Eine Empfehlung ist ihr Vorschlag, keine automatische gegenseitige Übereinstimmung."
+    "value": "Die Zahl zeigt den Durchschnitt der Vorschläge für dich und die angezeigte Person. Du kannst den Wert und die Einzelkriterien ändern. Deine Bewertung erscheint danach bei den abgegebenen Einzelbewertungen."
   },
   {
     "_id": "i18n-message-de-guide-activities-rates-rate-pair-received-label",
@@ -103719,7 +103719,7 @@
     "_id": "i18n-message-de-guide-activities-rates-rating-input-description",
     "key": "guide.activities.rates.rating-input.description",
     "lang": "de",
-    "value": "Bewegen Sie den Schieberegler von 1 auf 10, um Ihre Bewertung für die sichtbare Person oder das sichtbare Paar zu ändern. Verwenden Sie Speichern, um es aufzuzeichnen. Eine schreibgeschützte Bewertung kann nicht angepasst werden."
+    "value": "Bewegen Sie den Schieberegler von 1 auf 10, um Ihre Bewertung für die sichtbare Person oder das sichtbare Paar zu ändern. Verwenden Sie Speichern, um es aufzuzeichnen."
   },
   {
     "_id": "i18n-message-de-guide-activities-rates-rating-input-label",
@@ -108033,7 +108033,7 @@
     "_id": "i18n-message-de-guide-common-pair-score-received-description",
     "key": "guide.common.pair-score-received.description",
     "lang": "de",
-    "value": "Dies ist die Punktzahl, die einem Paarvorschlag zugeordnet ist, den Sie erhalten haben. Hier ist es schreibgeschützt: Verwenden Sie den Seitenpfeil, um weitere Vorschläge zu durchsuchen, ohne eine Bewertung zu speichern."
+    "value": "Die Zahl zeigt den Durchschnitt der Vorschläge für dich und die angezeigte Person. Du kannst den Wert und die Einzelkriterien ändern. Deine Bewertung erscheint danach bei den abgegebenen Einzelbewertungen."
   },
   {
     "_id": "i18n-message-de-guide-common-pair-score-received-label",
@@ -157953,7 +157953,7 @@
     "_id": "i18n-message-es-guide-activities-rates-rate-pair-received-description",
     "key": "guide.activities.rates.rate.pair.received.description",
     "lang": "es",
-    "value": "Muestra sugerencias de pares que te enviaron otras personas. Una recomendación es su sugerencia, no una coincidencia mutua automática."
+    "value": "La puntuación es la media de las sugerencias para ti y la persona de la tarjeta. Puedes cambiar la media o cada criterio. Al guardar, tu valoración aparece entre las individuales enviadas."
   },
   {
     "_id": "i18n-message-es-guide-activities-rates-rate-pair-received-label",
@@ -158001,7 +158001,7 @@
     "_id": "i18n-message-es-guide-activities-rates-rating-input-description",
     "key": "guide.activities.rates.rating-input.description",
     "lang": "es",
-    "value": "Mueva el control deslizante de 1 a 10 para cambiar su calificación para la persona o pareja visible. Utilice Guardar para grabarlo. No se puede ajustar una clasificación de solo lectura."
+    "value": "Mueva el control deslizante de 1 a 10 para cambiar su calificación para la persona o pareja visible. Utilice Guardar para grabarlo."
   },
   {
     "_id": "i18n-message-es-guide-activities-rates-rating-input-label",
@@ -162315,7 +162315,7 @@
     "_id": "i18n-message-es-guide-common-pair-score-received-description",
     "key": "guide.common.pair-score-received.description",
     "lang": "es",
-    "value": "Esta es la puntuación adjunta a una sugerencia de par que recibió. Aquí es de solo lectura: use la flecha de paginación para explorar más sugerencias sin guardar una calificación."
+    "value": "La puntuación es la media de las sugerencias para ti y la persona de la tarjeta. Puedes cambiar la media o cada criterio. Al guardar, tu valoración aparece entre las individuales enviadas."
   },
   {
     "_id": "i18n-message-es-guide-common-pair-score-received-label",
@@ -220174,5 +220174,365 @@
     "key": "report.label",
     "lang": "hu",
     "value": "Jelentés"
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-attachments-description",
+    "key": "guide.dating.lite.attachments.description",
+    "lang": "de",
+    "value": "Über das Plus kannst du ein Foto, eine Sprachnachricht oder eine Umfrage senden."
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-attachments-label",
+    "key": "guide.dating.lite.attachments.label",
+    "lang": "de",
+    "value": "Anhänge"
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-chat-description",
+    "key": "guide.dating.lite.chat.description",
+    "lang": "de",
+    "value": "Hier öffnest du deine Event-Chats. Die Zahl zeigt die Aktivität in diesen Chats an."
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-chat-label",
+    "key": "guide.dating.lite.chat.label",
+    "lang": "de",
+    "value": "Chats"
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-conversations-description",
+    "key": "guide.dating.lite.conversations.description",
+    "lang": "de",
+    "value": "Wähle ein Event aus, um Nachrichten zu lesen und zu antworten."
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-conversations-label",
+    "key": "guide.dating.lite.conversations.label",
+    "lang": "de",
+    "value": "Event-Chats"
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-home-description",
+    "key": "guide.dating.lite.home.description",
+    "lang": "de",
+    "value": "Filtere die angezeigten Profile oder öffne deine Event-Chats."
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-lite-home-label",
+    "key": "guide.dating.lite.home.label",
+    "lang": "de",
+    "value": "Schnellzugriff"
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-mode-description",
+    "key": "guide.dating.mode.description",
+    "lang": "de",
+    "value": "In Lite findest du Filter und Event-Chats auf der Startseite. Mit Advanced siehst du alle Funktionen und kannst die Gruppe wechseln. Die rote Zahl zeigt offene Einträge in Advanced an."
+  },
+  {
+    "_id": "i18n-message-de-guide-dating-mode-label",
+    "key": "guide.dating.mode.label",
+    "lang": "de",
+    "value": "Ansicht wählen"
+  },
+  {
+    "_id": "i18n-message-de-interface-mode",
+    "key": "interface.mode",
+    "lang": "de",
+    "value": "Ansichtsmodus"
+  },
+  {
+    "_id": "i18n-message-de-interface-mode-advanced",
+    "key": "interface.mode.advanced",
+    "lang": "de",
+    "value": "Advanced"
+  },
+  {
+    "_id": "i18n-message-de-interface-mode-lite",
+    "key": "interface.mode.lite",
+    "lang": "de",
+    "value": "Lite"
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-attachments-description",
+    "key": "guide.dating.lite.attachments.description",
+    "lang": "en",
+    "value": "Tap the plus button to send a photo, a voice message or a poll."
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-attachments-label",
+    "key": "guide.dating.lite.attachments.label",
+    "lang": "en",
+    "value": "Attachments"
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-chat-description",
+    "key": "guide.dating.lite.chat.description",
+    "lang": "en",
+    "value": "Open your event conversations. The badge shows activity in those chats."
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-chat-label",
+    "key": "guide.dating.lite.chat.label",
+    "lang": "en",
+    "value": "Chats"
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-conversations-description",
+    "key": "guide.dating.lite.conversations.description",
+    "lang": "en",
+    "value": "Choose an event to read its messages and reply."
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-conversations-label",
+    "key": "guide.dating.lite.conversations.label",
+    "lang": "en",
+    "value": "Event chats"
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-home-description",
+    "key": "guide.dating.lite.home.description",
+    "lang": "en",
+    "value": "Filter the profiles you see or open your event chats."
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-lite-home-label",
+    "key": "guide.dating.lite.home.label",
+    "lang": "en",
+    "value": "Home shortcuts"
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-mode-description",
+    "key": "guide.dating.mode.description",
+    "lang": "en",
+    "value": "Lite keeps filters and event chats on Home. Choose Advanced to see all tools and switch groups. The red number shows pending items in Advanced."
+  },
+  {
+    "_id": "i18n-message-en-guide-dating-mode-label",
+    "key": "guide.dating.mode.label",
+    "lang": "en",
+    "value": "Choose your view"
+  },
+  {
+    "_id": "i18n-message-en-interface-mode",
+    "key": "interface.mode",
+    "lang": "en",
+    "value": "Interface mode"
+  },
+  {
+    "_id": "i18n-message-en-interface-mode-advanced",
+    "key": "interface.mode.advanced",
+    "lang": "en",
+    "value": "Advanced"
+  },
+  {
+    "_id": "i18n-message-en-interface-mode-lite",
+    "key": "interface.mode.lite",
+    "lang": "en",
+    "value": "Lite"
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-attachments-description",
+    "key": "guide.dating.lite.attachments.description",
+    "lang": "es",
+    "value": "Pulsa el botón más para enviar una foto, un mensaje de voz o una encuesta."
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-attachments-label",
+    "key": "guide.dating.lite.attachments.label",
+    "lang": "es",
+    "value": "Archivos adjuntos"
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-chat-description",
+    "key": "guide.dating.lite.chat.description",
+    "lang": "es",
+    "value": "Abre tus conversaciones de eventos. El indicador muestra la actividad de estos chats."
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-chat-label",
+    "key": "guide.dating.lite.chat.label",
+    "lang": "es",
+    "value": "Chats"
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-conversations-description",
+    "key": "guide.dating.lite.conversations.description",
+    "lang": "es",
+    "value": "Elige un evento para leer sus mensajes y responder."
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-conversations-label",
+    "key": "guide.dating.lite.conversations.label",
+    "lang": "es",
+    "value": "Chats de eventos"
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-home-description",
+    "key": "guide.dating.lite.home.description",
+    "lang": "es",
+    "value": "Filtra los perfiles que ves o abre tus chats de eventos."
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-lite-home-label",
+    "key": "guide.dating.lite.home.label",
+    "lang": "es",
+    "value": "Accesos de inicio"
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-mode-description",
+    "key": "guide.dating.mode.description",
+    "lang": "es",
+    "value": "En Lite tienes filtros y chats de eventos en la pantalla de inicio. Activa Advanced para ver todas las funciones y cambiar de grupo. El número rojo indica los elementos pendientes en Advanced."
+  },
+  {
+    "_id": "i18n-message-es-guide-dating-mode-label",
+    "key": "guide.dating.mode.label",
+    "lang": "es",
+    "value": "Elige tu vista"
+  },
+  {
+    "_id": "i18n-message-es-interface-mode",
+    "key": "interface.mode",
+    "lang": "es",
+    "value": "Modo de interfaz"
+  },
+  {
+    "_id": "i18n-message-es-interface-mode-advanced",
+    "key": "interface.mode.advanced",
+    "lang": "es",
+    "value": "Advanced"
+  },
+  {
+    "_id": "i18n-message-es-interface-mode-lite",
+    "key": "interface.mode.lite",
+    "lang": "es",
+    "value": "Lite"
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-attachments-description",
+    "key": "guide.dating.lite.attachments.description",
+    "lang": "hu",
+    "value": "A plusz gombbal fotót, hangüzenetet vagy szavazást küldhetsz."
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-attachments-label",
+    "key": "guide.dating.lite.attachments.label",
+    "lang": "hu",
+    "value": "Csatolmányok"
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-chat-description",
+    "key": "guide.dating.lite.chat.description",
+    "lang": "hu",
+    "value": "Itt nyithatod meg az eseménybeszélgetéseket. A jelvény az ezekhez tartozó aktivitást mutatja."
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-chat-label",
+    "key": "guide.dating.lite.chat.label",
+    "lang": "hu",
+    "value": "Beszélgetések"
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-conversations-description",
+    "key": "guide.dating.lite.conversations.description",
+    "lang": "hu",
+    "value": "Válassz egy eseményt az üzenetek elolvasásához és a válaszadáshoz."
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-conversations-label",
+    "key": "guide.dating.lite.conversations.label",
+    "lang": "hu",
+    "value": "Eseménybeszélgetések"
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-home-description",
+    "key": "guide.dating.lite.home.description",
+    "lang": "hu",
+    "value": "Szűrd a megjelenő profilokat, vagy nyisd meg az eseményekhez tartozó beszélgetéseket."
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-lite-home-label",
+    "key": "guide.dating.lite.home.label",
+    "lang": "hu",
+    "value": "Főoldali gombok"
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-mode-description",
+    "key": "guide.dating.mode.description",
+    "lang": "hu",
+    "value": "Lite módban a főoldalon a szűrők és az eseménybeszélgetések érhetők el. Advanced módban minden funkció látható, és csoportot is válthatsz. A piros szám az Advanced funkciókhoz tartozó függő tételeket jelzi."
+  },
+  {
+    "_id": "i18n-message-hu-guide-dating-mode-label",
+    "key": "guide.dating.mode.label",
+    "lang": "hu",
+    "value": "Nézetváltás"
+  },
+  {
+    "_id": "i18n-message-hu-interface-mode",
+    "key": "interface.mode",
+    "lang": "hu",
+    "value": "Felület módja"
+  },
+  {
+    "_id": "i18n-message-hu-interface-mode-advanced",
+    "key": "interface.mode.advanced",
+    "lang": "hu",
+    "value": "Advanced"
+  },
+  {
+    "_id": "i18n-message-hu-interface-mode-lite",
+    "key": "interface.mode.lite",
+    "lang": "hu",
+    "value": "Lite"
+  },
+  {
+    "_id": "i18n-message-de-rating-add",
+    "key": "rating.add",
+    "lang": "de",
+    "value": "Bewertung abgeben"
+  },
+  {
+    "_id": "i18n-message-de-rating-edit",
+    "key": "rating.edit",
+    "lang": "de",
+    "value": "Bewertung ändern"
+  },
+  {
+    "_id": "i18n-message-en-rating-add",
+    "key": "rating.add",
+    "lang": "en",
+    "value": "Add your rating"
+  },
+  {
+    "_id": "i18n-message-en-rating-edit",
+    "key": "rating.edit",
+    "lang": "en",
+    "value": "Edit your rating"
+  },
+  {
+    "_id": "i18n-message-es-rating-add",
+    "key": "rating.add",
+    "lang": "es",
+    "value": "Añadir valoración"
+  },
+  {
+    "_id": "i18n-message-es-rating-edit",
+    "key": "rating.edit",
+    "lang": "es",
+    "value": "Editar valoración"
+  },
+  {
+    "_id": "i18n-message-hu-rating-add",
+    "key": "rating.add",
+    "lang": "hu",
+    "value": "Értékelés megadása"
+  },
+  {
+    "_id": "i18n-message-hu-rating-edit",
+    "key": "rating.edit",
+    "lang": "hu",
+    "value": "Értékelés módosítása"
   }
 ]

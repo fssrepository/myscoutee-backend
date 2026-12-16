@@ -112,7 +112,7 @@
     ]
   },
   "hostTools": {
-    "startupFallbackVersion": "1.5.0",
+    "startupFallbackVersion": "1.5.1",
     "tls": {
       "applicationUrlEnvironmentKeys": [
         "EMAIL_BASE_URL",

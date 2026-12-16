@@ -23,12 +23,12 @@ The matrix keeps its original columns and domain overview. Cases, recorded resul
 | [General UI](categories/General%20UI) | 1 |
 | [Operator](categories/Operator) | 3 |
 
-The versioned `@fssrepository/myscoutee-qa@1.4.6` package loads `tests/qa/config/browser-session-checkpoints.json` directly: `npm --prefix tests/qa run browser -- CHECKPOINT_ID`. Its startup boundary and fixture checks are unchanged. A future deliberately requested replay follows the selected case; documentation cleanup starts no browser or application test.
+The versioned `@fssrepository/myscoutee-qa@1.5.1` package loads `tests/qa/config/browser-session-checkpoints.json` directly: `npm --prefix tests/qa run browser -- CHECKPOINT_ID`. Its startup boundary and fixture checks are unchanged. A future deliberately requested replay follows the selected case; documentation cleanup starts no browser or application test.
 
 ## Node package
 
 The private QA package has its own lockfile and configuration in `config/`.
-It uses the published `@fssrepository/myscoutee-qa@1.4.6` dependency.
+It uses the published `@fssrepository/myscoutee-qa@1.5.1` dependency.
 
 ```sh
 npm --prefix tests/qa ci --ignore-scripts

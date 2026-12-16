@@ -43,6 +43,10 @@ public interface UsersRepository extends MongoRepository<Users, String> {
             sort = "{ 'name': 1, 'userId': 1 }", collation = "{ 'locale': 'en', 'strength': 2 }")
     List<Users> findDemoSelectorProfiles();
 
+    @Query("{ 'userId': ?0 }")
+    @org.springframework.data.mongodb.repository.Update("{ '$set': { 'interfaceMode': ?1 } }")
+    long updateInterfaceMode(String userId, String interfaceMode);
+
     Optional<Users> findByUserId(String userId);
 
     Optional<Users> findFirstByEmail(String email);

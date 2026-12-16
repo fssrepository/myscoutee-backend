@@ -13,7 +13,7 @@ services:
       - myscoutee
 
   mcp:
-    image: ${MCP_DEV_IMAGE:-myscoutee-mcp:1.5.0-dev}
+    image: ${MCP_DEV_IMAGE:-myscoutee-mcp:1.5.1-dev}
     build:
       context: ../config/mcp
       dockerfile: ../../server/docker/images/mcp/Dockerfile
@@ -57,7 +57,7 @@ services:
   nginx:
     container_name: nginx
     hostname: nginx
-    image: ${NGINX_IMAGE:-myscoutee-nginx:1.5.0-dev}
+    image: ${NGINX_IMAGE:-myscoutee-nginx:1.5.1-dev}
     pull_policy: build
     build:
       context: docker
@@ -65,7 +65,7 @@ services:
       additional_contexts:
         nginx-config: ../config/nginx
       args:
-        NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-ghcr.io/fssrepository/myscoutee-nginx:1.5.0@sha256:9ab49ea949afaee5164e828b699c102dca38a2766d7573c4f342984e8da74774}
+        NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-ghcr.io/fssrepository/myscoutee-nginx:1.5.1@sha256:59731879d14774e4f113ef2591de9a963e7a67c3edceefb809464df77b534990}
         TZ: ${CONTAINER_TIMEZONE:-Europe/Brussels}
     environment:
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
@@ -172,7 +172,7 @@ services:
     networks:
       - myscoutee
   minio:
-    image: ${MINIO_DEV_IMAGE:-myscoutee-minio:1.5.0-dev}
+    image: ${MINIO_DEV_IMAGE:-myscoutee-minio:1.5.1-dev}
     pull_policy: build
     build:
       context: .
@@ -202,7 +202,7 @@ services:
       start_period: 20s
   runtime-directories:
     # Runs once before the unprivileged API; contains no application process.
-    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-api:1.5.0-dev}
+    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-api:1.5.1-dev}
     user: "0:0"
     network_mode: none
     restart: "no"
@@ -218,7 +218,7 @@ services:
     extends:
       file: docker-compose.replicaset.yml
       service: profilemanagement
-    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-api:1.5.0-dev}
+    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-api:1.5.1-dev}
     pull_policy: build
     build:
       context: .
@@ -237,7 +237,7 @@ services:
       - /bin/sh /workspace/docker/scripts/ensure_operator_configuration_master_key.sh && exec bash /workspace/docker/scripts/start_profilemanagement_dev.sh
     environment:
       MYSCOUTEE_RUNTIME_STATUS_ENABLED: "true"
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.0}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.1}"
       MYSCOUTEE_RUNTIME_STATUS_URL: http://nginx:9081/internal/runtime-status
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
       HOME: /workspace
@@ -258,6 +258,8 @@ services:
       CHAT_CALL_STUN_PORT: "${CHAT_CALL_STUN_PORT:-3478}"
       USERS_DELETED_ACCOUNT_PURGE_DELAY_MS: "${USERS_DELETED_ACCOUNT_PURGE_DELAY_MS:-60000}"
       FIREBASE_ENABLED: "false"
+      HUAWEI_PUSH_CLIENT_ID: ${HUAWEI_PUSH_CLIENT_ID:-}
+      HUAWEI_PUSH_CLIENT_SECRET: ${HUAWEI_PUSH_CLIENT_SECRET:-}
       AUTH_MAX_ACTIVE_SESSIONS: "${AUTH_MAX_ACTIVE_SESSIONS:--1}"
       INTEGRATION_PUBLIC_BASE_URL: "${INTEGRATION_PUBLIC_BASE_URL:-http://localhost/api/integrations/v1}"
       INTEGRATION_WEBHOOK_ALLOW_HTTP: "true"
@@ -337,7 +339,7 @@ services:
       release-simulator:
         condition: service_healthy
   frontend-sync:
-    image: ${FRONTEND_SYNC_IMAGE:-myscoutee-frontend-sync:1.5.0-dev}
+    image: ${FRONTEND_SYNC_IMAGE:-myscoutee-frontend-sync:1.5.1-dev}
     pull_policy: build
     build:
       context: .
@@ -352,7 +354,7 @@ services:
       bash -c "rm -f /workspace/nginx-html/.frontend-ready;
       exec bash /scripts/frontend_auto_watch.sh"
     environment:
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.0}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.1}"
       FRONTEND_ROOT: /workspace/myscoutee-frontend
       FRONTEND_SOURCE_DIR: /workspace/myscoutee-frontend/dev
       FRONTEND_BUILD_CONFIGURATION: dev
@@ -415,7 +417,7 @@ services:
   release-simulator:
     container_name: release-simulator
     hostname: release-simulator
-    image: myscoutee-release-simulator:1.5.0-dev
+    image: myscoutee-release-simulator:1.5.1-dev
     build:
       context: docker/images/release-simulator
     user: "${UID:-1000}:${GID:-1000}"

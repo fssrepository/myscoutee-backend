@@ -1,28 +1,28 @@
-# Képreferencia-könyvtár
+# Image reference library
 
-- [characters](characters): az önálló karakterazonosságok.
-- [morphs/buildings](morphs/buildings): épület-, homlokzat-, nyílás- és térátalakulások.
-- [morphs/objects](morphs/objects): járművek, bútorok, kellékek és anyagok átalakulásai.
-- [morphs/characters](morphs/characters): kiválasztott szereplők közötti folyamatos alakváltozás.
-- [worlds/real](worlds/real): a jelen városának A–B–C környezeti lapjai.
-- [worlds/memories](worlds/memories): emlékek, T01 étterem és a végső klinikai valóság A–B–C lapjai.
-- [typography](typography): olvasható ratingek, utcai feliratok, helyi betűváltozások és a zárócím.
+- [characters](characters) defines individual character identities.
+- [morphs/buildings](morphs/buildings) covers transformations of buildings, façades, openings and spaces.
+- [morphs/objects](morphs/objects) covers transformations of vehicles, furniture, props and materials.
+- [morphs/characters](morphs/characters) shows continuous transformations between selected characters.
+- [worlds/real](worlds/real) contains A–B–C environment sheets for the present-day city.
+- [worlds/memories](worlds/memories) contains A–B–C sheets for memories, the T01 restaurant and the final clinic setting.
+- [typography](typography) covers legible ratings, street signs, changes to individual letters and the closing title.
 
-A real elnevezés a jelen városi rétegét jelöli; ez továbbra is a történet lehetetlenül változó Londonja. A HRW07 klinikai lapok a forgatókönyvi szerepük miatt a memories ágon maradnak, kizárólag a végső blokkhoz.
+The real folder depicts the present-day city, where London still changes in impossible ways. The HRW07 clinic sheets stay in the memories folder because of their role in the script. Use them only in the final block.
 
-A [teljes prompttérkép](../00_project/elements/index/FULL_PROJECT_PROMPT_MAP.csv) az aktuális importelemeket a pontos TXT fájlokhoz rendeli. Mappaváltás miatt nem kell Elementet újraimportálni. A legújabb kérés szerinti kategóriaimportokat az elements/README ismerteti; mappaváltás önmagában nem hoz létre új elemet.
+The [full prompt map](../00_project/elements/index/FULL_PROJECT_PROMPT_MAP.csv) pairs each current import Element with its exact TXT file. Moving a file between folders neither creates an Element nor requires a new import. See elements/README for the latest category imports.
 
-## Képlapok formátuma
+## Reference sheet formats
 
-| Könyvtár | Elrendezés | Teljes képfelbontás |
+| Directory | Layout | Full image resolution |
 | --- | --- | --- |
-| characters | 1×3: elöl, hátul, arc | 3840×2160 (4K), panelenként 1280×2160 |
-| morphs/buildings, objects, characters | 2×2: négy különböző anyagállapot | 3840×2160 (4K) |
-| worlds/real, memories | 2×2: négy részletes környezeti nézet | 3840×2160 (4K) |
-| typography | TY001: 3×3 rövid ratingminták; TY002–TY007: 2×2 felirat/részlet | 3840×2160 (4K) |
+| characters | 1×3 with front, back and face views | 3840×2160 (4K), 1280×2160 per panel |
+| morphs/buildings, objects, characters | 2×2 with four distinct material states | 3840×2160 (4K) |
+| worlds/real, memories | 2×2 with four detailed environment views | 3840×2160 (4K) |
+| typography | TY001 uses 3×3 for short rating samples. TY002–TY007 use 2×2 for signs and details. | 3840×2160 (4K) |
 
-A 4K 2×2 lapon nulla margóval és köztes hézag nélkül egy cella 1920×1080 pixel. A felület felbontásválasztóját is ennek megfelelően kell beállítani. A világ külön nézetei nem morph-fázisok; a morph-lap négy cellája ugyanannak az anyagfolyamatnak négy különböző térbeli állapota. A tipográfia TY001 lapja az egyetlen 3×3-as kivétel: cellánként 1280×720 pixel. Minden teljes kép továbbra is 4K.
+Set the resolution selector to 4K for every full sheet. A 2×2 sheet with no margins or gaps gives each cell 1920×1080 pixels. World sheets show separate views. Morph sheets show four distinct spatial states of a single material transformation. The TY001 typography sheet is the only 3×3 layout, with 1280×720 pixels per cell.
 
 Current-city people carry decimal rating cards tinted by score. Memory, clinical and studio identity exceptions remain as specified in each prompt. Umbrellas are forbidden in every active image prompt.
 
-A felhasználó által megerősített ár **4 kredit / 4K képlap**. A 164 importelem első képköre 656 kredit, a hét opcionális térképpel együtt 684. Részletek és újragenerálási tartalék: [BUDGET.md](../00_project/BUDGET.md).
+The user confirmed a price of **4 credits per 4K sheet**. The first round for 164 imported Elements costs 656 credits, or 684 with the seven optional maps. See [BUDGET.md](../00_project/BUDGET.md) for the breakdown and the allowance for retries.

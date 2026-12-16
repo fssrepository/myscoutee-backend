@@ -1,6 +1,6 @@
-# buildings — részletes 4K 2×2 morphok
+# Building morphs — detailed 4K 2×2 sheets
 
-Minden aktív TXT egy képet kér négy eltérő anyagállapottal: eredeti, két különböző köztes rekonstrukció, célforma. A gyors megközelítés után a videókamera röviden lassulhat és köríven haladhat, hogy a szerkezetváltozás olvasható legyen, majd továbbgyorsulhat.
+Each active TXT file requests one image with four distinct material states. Show the original form, two different intermediate reconstructions and the final form. After a fast approach, the camera can slow briefly and move in an arc to reveal the structural change before accelerating again.
 
 - [MR001_ST_PAULS_TO_ST_STEPHENS_2X2](MR001_ST_PAULS_TO_ST_STEPHENS_2X2.txt)
 - [MR002_FACADE_RELIEF_TO_SCULPTED_SUPPORT_2X2](MR002_FACADE_RELIEF_TO_SCULPTED_SUPPORT_2X2.txt)
@@ -40,4 +40,4 @@ Minden aktív TXT egy képet kér négy eltérő anyagállapottal: eredeti, két
 - [R055_WESTMINSTER_ABBEY_LONDON_SOURCE](R055_WESTMINSTER_ABBEY_LONDON_SOURCE.txt)
 - [R056_FISHERMANS_BASTION_DESTINATION](R056_FISHERMANS_BASTION_DESTINATION.txt)
 
-Az Element neve/kulcsa a mappaváltás miatt nem változik. Az import metaadat, a generálási leírás az egyes TXT-kben található.
+The folder move leaves the Element name and key unchanged. The import contains metadata. Each TXT file contains the generation instructions.
