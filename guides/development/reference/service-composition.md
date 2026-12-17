@@ -22,7 +22,7 @@ Project inputs have one owner:
 | help | help |
 | network | operator, registry |
 
-Canonical implementations remain in `server/projects/profile`; the shared
+Canonical implementations remain in `server/app/java`; the shared
 package selects and compiles them without copying product source. Each domain
 has one implementation owner. The lab retains the existing REAL/DEMO databases
 in one Mongo replica set.

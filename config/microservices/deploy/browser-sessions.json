@@ -27,16 +27,16 @@
         { "actor": "MSC115 KVM member Maya", "sessionKind": "demo", "userId": "1b1c70be2349b3359a8f6f94", "expectedName": "Maya Stone" }
       ]
     },
-    "MSC121-QUALIFICATION": {
+    "KVM-QUALIFICATION": {
       "preserveOtherSessions": true,
       "layout": {
         "columns": 1
       },
       "sessions": [
         {
-          "actor": "MSC121 delegated browser qualification",
+          "actor": "KVM delegated browser qualification",
           "sessionKind": "anonymous",
-          "expectedName": "MSC121 native HTTP application"
+          "expectedName": "KVM native HTTP application"
         }
       ]
     },
@@ -53,16 +53,16 @@
         }
       ]
     },
-    "MSC121-UK-ENTRY": {
+    "KVM-UK-ENTRY": {
       "preserveOtherSessions": true,
       "layout": {
         "columns": 1
       },
       "sessions": [
         {
-          "actor": "MSC121 United Kingdom entry",
+          "actor": "KVM United Kingdom entry",
           "sessionKind": "anonymous",
-          "expectedName": "MSC121 UK native HTTP demo login"
+          "expectedName": "KVM UK native HTTP demo login"
         }
       ]
     }

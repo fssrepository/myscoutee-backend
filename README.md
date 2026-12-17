@@ -9,7 +9,29 @@ API/MCP exposes the permitted organizing operations and scoped queries.
 
 Its goal is a **completed, mutually welcomed real-world meeting**.
 
+## Java server in 1.5.2
+
+Run `git submodule update --init --recursive` from the backend checkout to populate `server/app` and the frontend. The Java build, wrapper and sources live in `server/app/java`.
+Put private runtime files in `server/secrets`. Use `SERVER_LANGUAGE=java`
+in `server/.env` or the shell for dev, E2E and production builds. Java is the
+default and the only implementation shipped in 1.5.2. The Compose service
+is `server` and its image repository is `myscoutee-server`.
+Run `docker compose -f server/docker-compose-dev.yml up -d --build` for dev.
+Stop the active stack before starting another profile or running an independent
+frontend build.
+
+For local production checks without an Admin SDK credential, set
+`FIREBASE_ENABLED=false`. When enabled, Firebase requires a valid service
+account in `server/secrets/firebase-service-account.json`.
+
+For a partial update of the 1.5.0 Debian installation, use the signed 1.5.2
+client tools. Select `server` followed by `nginx`. The client preserves the
+installed Compose service name and rollback state. Production nginx resolves
+the API by its stable container name. A full install uses the new service name.
+
 ## Downloads
+
+[1.5.2 Java server and web update](guides/development/releases/v1.5.2.md)
 
 [1.5.1 partial update and mobile setup](guides/development/releases/v1.5.1.md)
 
@@ -99,7 +121,7 @@ Dev MCP uses `MCP_DEV_IMAGE`, E2E uses `MCP_E2E_IMAGE`, and production retains
 `MCP_IMAGE` for the release tooling. Registry uses `LOCAL_REGISTRY_IMAGE`,
 `REGISTRY_E2E_IMAGE`, and `REGISTRY_DEMO_IMAGE`, respectively. These independent
 selectors prevent an exported production image setting from changing the dev
-or E2E service. MCP always connects to `profilemanagement` on its own stack's
+or E2E service. MCP always connects to `server` on its own stack's
 network. Registry data volumes and deployment-client key/state paths are
 separate across the three environments.
 

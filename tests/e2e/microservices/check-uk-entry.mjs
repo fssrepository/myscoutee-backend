@@ -8,8 +8,8 @@ import { readManagedBrowserManifest } from '../../qa/node_modules/@fssrepository
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const require = createRequire(path.join(root, 'myscoutee-frontend/package.json'));
 const { chromium } = require('playwright');
-const manifest = await readManagedBrowserManifest('MSC121-UK-ENTRY');
-if (manifest.checkpointId !== 'MSC121-UK-ENTRY' || manifest.sessions.length !== 1) throw new Error('Use the UK checkpoint launcher');
+const manifest = await readManagedBrowserManifest('KVM-UK-ENTRY');
+if (manifest.checkpointId !== 'KVM-UK-ENTRY' || manifest.sessions.length !== 1) throw new Error('Use the UK checkpoint launcher');
 const browser = await chromium.connectOverCDP(`http://127.0.0.1:${manifest.sessions[0].devToolsPort}`);
 const page = browser.contexts()[0].pages()[0];
 const output = path.join(root, 'server/build/microservices/reports/browser');

@@ -241,8 +241,8 @@ sudo bash install-temporary-image.sh status nginx
 sudo bash install-temporary-image.sh rollback nginx
 ```
 
-For the backend use service `profilemanagement` and image
-`ghcr.io/fssrepository/myscoutee-api@sha256:VERIFIED_DIGEST`; for the Registry use
+For the backend use service `server` and image
+`ghcr.io/fssrepository/myscoutee-server@sha256:VERIFIED_DIGEST`; for the Registry use
 service `registry` and `ghcr.io/fssrepository/myscoutee-registry@sha256:VERIFIED_DIGEST`.
 Those Packages are associated with the private `myscoutee-backend` and
 `myscoutee-registry` repositories respectively. The payment simulator Package
@@ -505,9 +505,9 @@ social links, payments, and Firebase. Configure only the required sections.
 
 The deployed Firebase project is `myscoutee-8e57b`. The approved local inputs are:
 
-- `server/projects/profile/secrets/firebase-web-config.json`: browser project
+- `server/secrets/firebase-web-config.json`: browser project
   identifiers, API key and Web Push VAPID public key.
-- `server/projects/profile/secrets/firebase-service-account.json`: service-account
+- `server/secrets/firebase-service-account.json`: service-account
   JSON used in the write-only Authentication credential and Messaging credential
   fields. Keep this file out of Git, release assets, screenshots and logs.
 

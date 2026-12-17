@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const javaRoot = path.join(repoRoot, 'server/projects/profile/src/main/java');
+const javaRoot = path.join(repoRoot, 'server/app/java/src/main/java');
 const reportPath = path.join(repoRoot, 'tests/e2e/functional/backend/MONGO_HARDCODE_AUDIT.md');
 
 const patterns = [

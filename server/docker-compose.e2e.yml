@@ -47,7 +47,7 @@ services:
       - "${CHAT_CALL_E2E_STUN_PORT:-13478}:3478/tcp"
 
   mcp:
-    image: ${MCP_E2E_IMAGE:-myscoutee-mcp:1.5.1-e2e}
+    image: ${MCP_E2E_IMAGE:-myscoutee-mcp:1.5.2-e2e}
     build:
       context: ../config/mcp
       dockerfile: ../../server/docker/images/mcp/Dockerfile
@@ -57,7 +57,7 @@ services:
     environment:
       MYSCOUTEE_MCP_TRANSPORT: http
       MYSCOUTEE_MCP_LISTEN: 0.0.0.0:8080
-      MYSCOUTEE_API_BASE_URL: http://profilemanagement:8080
+      MYSCOUTEE_API_BASE_URL: http://server:8080
       MYSCOUTEE_PUBLIC_API_BASE_URL: ${MYSCOUTEE_PUBLIC_API_BASE_URL:-http://localhost/api}
     networks:
       - e2e
@@ -78,7 +78,7 @@ services:
     extends:
       file: docker-compose.replicaset.yml
       service: mongodb
-    image: ${MONGODB_E2E_IMAGE:-myscoutee-mongodb:1.5.1-e2e}
+    image: ${MONGODB_E2E_IMAGE:-myscoutee-mongodb:1.5.2-e2e}
     build:
       context: docker/images/mongodb/e2e
       dockerfile: Dockerfile
@@ -128,7 +128,7 @@ services:
       start_period: 2s
 
   minio:
-    image: ${MINIO_E2E_IMAGE:-myscoutee-minio:1.5.1-e2e}
+    image: ${MINIO_E2E_IMAGE:-myscoutee-minio:1.5.2-e2e}
     build:
       context: .
       dockerfile: docker/images/minio/Dockerfile
@@ -197,10 +197,10 @@ services:
       PAYMENT_SIMULATOR_PUBLIC_BASE_URL: "https://127.0.0.1"
       PAYMENT_SIMULATOR_DATABASE_PATH: "/data/payment-simulator.db"
       PAYMENT_SIMULATOR_API_KEY: "sk_test_myscoutee_e2e"
-      PAYMENT_SIMULATOR_WEBHOOK_URL: "http://profilemanagement:8080/payment/webhooks/stripe"
+      PAYMENT_SIMULATOR_WEBHOOK_URL: "http://server:8080/payment/webhooks/stripe"
       PAYMENT_SIMULATOR_WEBHOOK_SECRET: "whsec_myscoutee_e2e"
       PAYMENT_SIMULATOR_BARION_POS_KEY: "11111111-1111-4111-8111-111111111111"
-      PAYMENT_SIMULATOR_BARION_CALLBACK_URL: "http://profilemanagement:8080/payment/webhooks/barion"
+      PAYMENT_SIMULATOR_BARION_CALLBACK_URL: "http://server:8080/payment/webhooks/barion"
       PAYMENT_SIMULATOR_AUDIT_TOKEN: "myscoutee-payment-audit-e2e"
       PAYMENT_SIMULATOR_REQUIRE_IDEMPOTENCY: "true"
     volumes:
@@ -222,22 +222,23 @@ services:
       start_period: 2s
     stop_grace_period: 15s
 
-  profilemanagement:
+  server:
     extends:
       file: docker-compose.replicaset.yml
-      service: profilemanagement
-    image: ${MYSCOUTEE_E2E_IMAGE:-myscoutee-api:1.5.1-e2e}
+      service: server
+    image: ${MYSCOUTEE_E2E_IMAGE:-myscoutee-server:1.5.2-e2e}
     build:
       network: host
       context: .
-      dockerfile: docker/images/profilemanagement/e2e/Dockerfile
+      dockerfile: docker/images/server/${SERVER_LANGUAGE:-java}/e2e/Dockerfile
       secrets:
         - github-packages
       args:
-        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.1}
+        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.2}
     container_name: myscoutee
-    hostname: profilemanagement
+    hostname: server
     environment:
+      SERVER_LANGUAGE: ${SERVER_LANGUAGE:-java}
       MYSCOUTEE_RUNTIME_STATUS_ENABLED: "true"
       MYSCOUTEE_RUNTIME_STATUS_URL: http://nginx:9081/internal/runtime-status
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
@@ -246,7 +247,7 @@ services:
       SPRING_DEVTOOLS_RESTART_ENABLED: "false"
       SPRING_DEVTOOLS_ADD_PROPERTIES: "false"
       E2E_MODE: "true"
-      MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.1}
+      MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.2}
       MONGO_APP_USERNAME: guest
       MONGO_APP_PASSWORD: guest
       MONGODB_HOST: mongodb
@@ -284,7 +285,7 @@ services:
       PAYMENT_SIMULATOR_ENABLED: "true"
       PAYMENT_SIMULATOR_BASE_URL: http://payment-simulator:18082
       PAYMENT_SIMULATOR_API_KEY: sk_test_myscoutee_e2e
-      PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL: http://profilemanagement:8080/payment-methods/registrations/callback
+      PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL: http://server:8080/payment-methods/registrations/callback
       PAYMENT_SIMULATOR_APPLICATION_BASE_URL: https://127.0.0.1
       PAYMENT_SIMULATOR_BARION_MERCHANT_ACCOUNT: merchant@myscoutee.invalid
       PAYMENT_STRIPE_API_KEY: sk_test_myscoutee_e2e
@@ -348,7 +349,7 @@ services:
     stop_grace_period: 30s
 
   nginx:
-    image: ${NGINX_E2E_IMAGE:-myscoutee-nginx:1.5.1-e2e}
+    image: ${NGINX_E2E_IMAGE:-myscoutee-nginx:1.5.2-e2e}
     build:
       context: docker/images/nginx/e2e
       dockerfile: Dockerfile
@@ -375,7 +376,7 @@ services:
     depends_on:
       mcp:
         condition: service_healthy
-      profilemanagement:
+      server:
         condition: service_healthy
       payment-simulator:
         condition: service_healthy

@@ -12,15 +12,17 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
-cd "$root/server"
-if pgrep -f '[q]emu-system.*guest=myscoutee-msc121' >/dev/null; then
-  echo 'Stop the MSC-121 VM completely before monolith qualification.' >&2
+cd "$root"
+guest="$(python3 "$root/../myscoutee-microservices/tools/runtime_config.py" lab.vmName)"
+if pgrep -f "[q]emu-system.*guest=${guest}(,| |$)" >/dev/null; then
+  echo "Stop the ${guest} VM completely before monolith qualification." >&2
   exit 1
 fi
-export MYSCOUTEE_E2E_IMAGE="${MYSCOUTEE_E2E_IMAGE:-myscoutee-api:msc120-current-20261009}"
+cd "$root/server"
+export MYSCOUTEE_E2E_IMAGE="${MYSCOUTEE_E2E_IMAGE:-myscoutee-server:current-$(git rev-parse --short=12 HEAD)}"
 if [[ -n "$source_ref" ]]; then
   source_ref="$(git rev-parse --verify "${source_ref}^{commit}")"
-  export MYSCOUTEE_E2E_IMAGE="myscoutee-api:msc120-source-${source_ref:0:12}"
+  export MYSCOUTEE_E2E_IMAGE="myscoutee-server:source-${source_ref:0:12}"
 fi
 export AUTH_MAX_ACTIVE_SESSIONS=2
 export MONGO_E2E_DATABASE=e2e_db E2E_DATABASE=e2e_db
@@ -53,19 +55,28 @@ if [[ -n "$source_ref" ]]; then
   else
     mkdir "$result_dir/source"
     git -C "$root" archive "$source_ref" server | tar -x -C "$result_dir/source"
+    # git archive records the gitlink directory but omits its contents.
+    dockerfile="$result_dir/source/server/docker/images/server/java/e2e/Dockerfile"
+    if [[ -f "$dockerfile" ]]; then
+      app_ref="$(git -C "$root" rev-parse "$source_ref:server/app")"
+      git -C "$root/server/app" archive "$app_ref" java | tar -x -C "$result_dir/source/server/app"
+    else
+      # Older baselines shipped their own Gradle sources in the parent tree.
+      dockerfile="$result_dir/source/server/docker/images/profilemanagement/e2e/Dockerfile"
+    fi
     base_repository_options=(--secret "id=github-packages,src=${MYSCOUTEE_GITHUB_PACKAGES_PROPERTIES:-$HOME/.gradle/gradle.properties}")
-    if rg -q 'COPY --from=myscoutee-base-repository' "$result_dir/source/server/docker/images/profilemanagement/e2e/Dockerfile"; then
-      base_repository_options=(--build-context "myscoutee-base-repository=${MYSCOUTEE_BASE_REPOSITORY_DIRECTORY:-$root/../myscoutee-base/server/build/repository}")
+    if rg -q 'COPY --from=myscoutee-base-repository' "$dockerfile"; then
+      base_repository_options=(--build-context "myscoutee-base-repository=${MYSCOUTEE_BASE_REPOSITORY_DIRECTORY:-$root/../myscoutee-base/server/java/build/repository}")
     fi
     docker build --label "org.opencontainers.image.revision=$source_ref" \
       "${base_repository_options[@]}" \
-      -f "$result_dir/source/server/docker/images/profilemanagement/e2e/Dockerfile" \
+      -f "$dockerfile" \
       -t "$MYSCOUTEE_E2E_IMAGE" "$result_dir/source/server" > "$result_dir/build.log" 2>&1
   fi
 elif "$performance_only"; then
   docker image inspect "$MYSCOUTEE_E2E_IMAGE" --format '{{.Id}}' > "$result_dir/backend-image.txt"
 else
-  "${compose[@]}" build profilemanagement > "$result_dir/build.log" 2>&1
+  "${compose[@]}" build server > "$result_dir/build.log" 2>&1
 fi
 "${compose[@]}" up --no-build --pull never --wait > "$result_dir/start.log" 2>&1
 docker image inspect "$MYSCOUTEE_E2E_IMAGE" --format '{{.Id}}' > "$result_dir/backend-image.txt"

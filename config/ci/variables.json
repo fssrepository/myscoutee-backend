@@ -30,7 +30,7 @@
       "environment": "vmware",
       "key": "LAB_PARTIAL_SERVICES",
       "from_env": "VMWARE_PARTIAL_SERVICES",
-      "value": "nginx,profilemanagement",
+      "value": "nginx,server",
       "protected": false
     },
     {
@@ -195,7 +195,7 @@
       "environment": "vmware",
       "key": "LAB_PARTIAL_SERVICES",
       "from_env": "VMWARE_PARTIAL_SERVICES",
-      "value": "nginx,profilemanagement",
+      "value": "nginx,server",
       "protected": false
     },
     {

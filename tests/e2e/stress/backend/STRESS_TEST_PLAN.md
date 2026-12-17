@@ -513,7 +513,7 @@ building message-history DTOs:
 
 Focused contract checks after the change:
 
-- `./gradlew :projects:profile:test` passed.
+- `./gradlew :test` passed.
 - `node tests/e2e/functional/backend/run.mjs --case chats --fail-fast` passed.
 - `node tests/e2e/functional/backend/run.mjs --case websocket/chat-connect --fail-fast` passed.
 

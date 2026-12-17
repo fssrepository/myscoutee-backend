@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[5]
 CHECKPOINT = 'MOBILE-PUSH-LIFECYCLE-001'
 TOOLS = Path(__file__).resolve().parent
 RUNTIME = ROOT / 'server/docker/.qa-mobile-runtime'
-PROVIDER_STATE = ROOT / 'server/projects/profile/secrets/mobile-push-provider-user.local.json'
+PROVIDER_STATE = ROOT / 'server/secrets/mobile-push-provider-user.local.json'
 MANIFEST = Path('/tmp/myscoutee-qa-browser-sessions') / (CHECKPOINT + '.json')
 RUNTIME_REFRESH = RUNTIME / 'push-runtime-refresh.pending'
 HARNESS = ROOT / 'server/docker/scripts/manual-qa-checkpoints/manual-qa-checkpoints-docker.sh'
@@ -80,7 +80,7 @@ if staged:
     run('bash', HARNESS, 'reset', 'mobile-push', CHECKPOINT)
 if RUNTIME_REFRESH.exists():
     since = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    run('docker', 'exec', 'myscoutee', 'touch', '/workspace/projects/profile/build/resources/main/application-dev.yaml', '/workspace/projects/profile/build/resources/main/.reloadtrigger')
+    run('docker', 'exec', 'myscoutee', 'touch', '/workspace/app/java/build/resources/main/application-dev.yaml', '/workspace/app/java/build/resources/main/.reloadtrigger')
     for _ in range(45):
         time.sleep(1)
         logs = subprocess.run(['docker', 'logs', '--since', since, 'myscoutee'],

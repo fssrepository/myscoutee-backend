@@ -1,4 +1,3 @@
 {
-  "registryScope": "demo:myscoutee",
-  "prometheusContainer": "msc121-observability-prometheus-1"
+  "registryScope": "demo:myscoutee"
 }
