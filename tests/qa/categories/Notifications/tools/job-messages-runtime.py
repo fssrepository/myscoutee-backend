@@ -10,7 +10,7 @@ from pathlib import Path
 
 root=Path(__file__).resolve().parents[5]
 marker=root/'server/docker/.qa-mobile-runtime/job-messages-poll.before.json'
-resource='/workspace/projects/profile/build/resources/main/application-dev.yaml'
+resource='/workspace/app/java/build/resources/main/application-dev.yaml'
 action=sys.argv[1] if len(sys.argv)>1 else ''
 if action not in ['enable','reset']: raise SystemExit('Use enable|reset')
 def run(*args): return subprocess.check_output(args,text=True,stderr=subprocess.STDOUT)
@@ -31,7 +31,7 @@ else:
     else: raise SystemExit('Poll property changed externally; snapshot retained')
 started=datetime.datetime.now(datetime.timezone.utc).isoformat()
 subprocess.run(['docker','exec','-i','myscoutee','sh','-c','cat > "$1"','job-messages-runtime',resource],input=updated,text=True,check=True)
-run('docker','exec','myscoutee','touch','/workspace/projects/profile/build/resources/main/.reloadtrigger')
+run('docker','exec','myscoutee','touch','/workspace/app/java/build/resources/main/.reloadtrigger')
 for _ in range(45):
     logs=run('docker','logs','--since',started,'myscoutee')
     if 'Started Main' in logs:

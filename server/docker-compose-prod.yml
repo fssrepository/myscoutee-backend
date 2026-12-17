@@ -10,7 +10,7 @@ networks:
 
 secrets:
   firebase-service-account:
-    file: ./projects/profile/secrets/firebase-service-account.json
+    file: ./secrets/firebase-service-account.json
 
 services:
   stun:
@@ -22,7 +22,7 @@ services:
       - myscoutee
 
   mcp:
-    image: ${MCP_IMAGE:-myscoutee-mcp:1.5.1-prod}
+    image: ${MCP_IMAGE:-myscoutee-mcp:1.5.2-prod}
     build:
       context: ../config/mcp
       dockerfile: ../../server/docker/images/mcp/Dockerfile
@@ -32,7 +32,7 @@ services:
     environment:
       MYSCOUTEE_MCP_TRANSPORT: http
       MYSCOUTEE_MCP_LISTEN: 0.0.0.0:8080
-      MYSCOUTEE_API_BASE_URL: http://profilemanagement:8080
+      MYSCOUTEE_API_BASE_URL: http://server:8080
       MYSCOUTEE_PUBLIC_API_BASE_URL: https://${DOMAIN:-localhost}/api
     networks:
       - myscoutee
@@ -66,13 +66,13 @@ services:
   nginx:
     container_name: nginx
     hostname: nginx
-    image: ${NGINX_PRODUCTION_IMAGE:-myscoutee-nginx:1.5.1-prod}
+    image: ${NGINX_PRODUCTION_IMAGE:-myscoutee-nginx:1.5.2-prod}
     pull_policy: build
     restart: unless-stopped
     build:
       labels:
         io.myscoutee.service: nginx
-        io.myscoutee.package-version: ${MYSCOUTEE_VERSION:-1.5.1}
+        io.myscoutee.package-version: ${MYSCOUTEE_VERSION:-1.5.2}
         io.myscoutee.compatible-package-versions: ${MYSCOUTEE_COMPATIBLE_PACKAGE_VERSIONS:-}
       context: docker
       dockerfile: images/nginx/prod/Dockerfile
@@ -81,7 +81,7 @@ services:
         frontend-prod: ../myscoutee-frontend/prod
       args:
         NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-ghcr.io/fssrepository/myscoutee-nginx:1.5.1@sha256:59731879d14774e4f113ef2591de9a963e7a67c3edceefb809464df77b534990}
-        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.1}
+        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.2}
         TZ: ${CONTAINER_TIMEZONE:-Europe/Brussels}
     environment:
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
@@ -91,7 +91,7 @@ services:
       DOMAIN: ${DOMAIN:-localhost}
       NGINX_TLS_CERTIFICATE_PATH: ${NGINX_TLS_CERTIFICATE_PATH:-/etc/nginx/keys/nginx.crt}
       NGINX_TLS_CERTIFICATE_KEY_PATH: ${NGINX_TLS_CERTIFICATE_KEY_PATH:-/etc/nginx/keys/nginx-nopass.key}
-    #  WAIT_FOR: profilemanagement:8080
+    #  WAIT_FOR: server:8080
     ports:
       - 80:80
       - 443:443
@@ -168,7 +168,7 @@ services:
       start_interval: 2s
       start_period: 10s
   minio:
-    image: ${MINIO_PRODUCTION_IMAGE:-myscoutee-minio:1.5.1-prod}
+    image: ${MINIO_PRODUCTION_IMAGE:-myscoutee-minio:1.5.2-prod}
     pull_policy: build
     build:
       context: .
@@ -198,24 +198,24 @@ services:
       # Probe promptly during startup; keep the steady-state interval unchanged.
       start_interval: 2s
       start_period: 20s
-  profilemanagement:
+  server:
     extends:
       file: docker-compose.replicaset.yml
-      service: profilemanagement
-    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-api:1.5.1-prod}
+      service: server
+    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-server:1.5.2-prod}
     pull_policy: build
     restart: unless-stopped
     build:
       labels:
-        io.myscoutee.service: profilemanagement
-        io.myscoutee.package-version: ${MYSCOUTEE_VERSION:-1.5.1}
+        io.myscoutee.service: server
+        io.myscoutee.package-version: ${MYSCOUTEE_VERSION:-1.5.2}
         io.myscoutee.compatible-package-versions: ${MYSCOUTEE_COMPATIBLE_PACKAGE_VERSIONS:-}
       # Deliberately expose only compiled JARs to BuildKit; select the release
       # version explicitly. Runtime data and secrets never enter this context.
-      context: projects/profile/build/libs
-      dockerfile: ../../../../docker/images/profilemanagement/prod/Dockerfile
+      context: app/${SERVER_LANGUAGE:-java}/build/libs
+      dockerfile: ../../../../docker/images/server/${SERVER_LANGUAGE:-java}/prod/Dockerfile
       args:
-        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.1}
+        MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.5.2}
         MYSCOUTEE_API_UID: ${MYSCOUTEE_API_UID:-10001}
         MYSCOUTEE_API_GID: ${MYSCOUTEE_API_GID:-10001}
         TZ: ${CONTAINER_TIMEZONE:-Europe/Brussels}
@@ -226,13 +226,14 @@ services:
       # Do not shadow either with empty environment interpolation below.
       - .env.secrets
     environment:
+      SERVER_LANGUAGE: ${SERVER_LANGUAGE:-java}
       MYSCOUTEE_RUNTIME_STATUS_ENABLED: "true"
       MYSCOUTEE_RUNTIME_STATUS_URL: http://nginx:9081/internal/runtime-status
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
       CHAT_CALL_STUN_URLS: "${CHAT_CALL_STUN_URLS:-}"
       CHAT_CALL_STUN_PORT: "${CHAT_CALL_STUN_PORT:-3478}"
       SPRING_PROFILES_ACTIVE: "prod"
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.1}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.2}"
       MONGODB_HOST: "mongodb"
       MONGODB_DATABASE: "${MONGO_REAL_DATABASE}"
       MONGODB_DEMO_DATABASE: "${MONGO_DEMO_DATABASE}"
@@ -279,7 +280,7 @@ services:
       REGISTRY_DEMO_INSECURE_HTTP_ALLOWED_HOSTS: "registry"
       PAYMENT_SIMULATOR_ENABLED: "true"
       PAYMENT_SIMULATOR_BASE_URL: "http://payment-simulator:18082"
-      PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL: "http://profilemanagement:8080/payment-methods/registrations/callback"
+      PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL: "http://server:8080/payment-methods/registrations/callback"
       PAYMENT_SIMULATOR_APPLICATION_BASE_URL: "${PAYMENT_SIMULATOR_APPLICATION_BASE_URL:-https://localhost}"
       PAYMENT_SIMULATOR_BARION_MERCHANT_ACCOUNT: "${PAYMENT_SIMULATOR_BARION_MERCHANT_ACCOUNT:-merchant@myscoutee.invalid}"
       PAYMENT_STRIPE_API_BASE_URL: "http://payment-simulator:18082"
@@ -374,7 +375,7 @@ services:
 
   # Internal demo payment provider. Its browser surfaces are published only
   # through the deployment nginx origin; provider APIs stay on the Compose
-  # network and are selected only for DEMO sessions by profilemanagement.
+  # network and are selected only for DEMO sessions by server.
   payment-simulator:
     container_name: payment-simulator
     hostname: payment-simulator
@@ -388,8 +389,8 @@ services:
       PAYMENT_SIMULATOR_ALLOW_NON_LOOPBACK: "true"
       PAYMENT_SIMULATOR_PUBLIC_BASE_URL: "${PAYMENT_SIMULATOR_PUBLIC_BASE_URL:-https://localhost}"
       PAYMENT_SIMULATOR_DATABASE_PATH: "/data/payment-simulator.db"
-      PAYMENT_SIMULATOR_WEBHOOK_URL: "http://profilemanagement:8080/payment/webhooks/stripe"
-      PAYMENT_SIMULATOR_BARION_CALLBACK_URL: "http://profilemanagement:8080/payment/webhooks/barion"
+      PAYMENT_SIMULATOR_WEBHOOK_URL: "http://server:8080/payment/webhooks/stripe"
+      PAYMENT_SIMULATOR_BARION_CALLBACK_URL: "http://server:8080/payment/webhooks/barion"
       PAYMENT_SIMULATOR_REQUIRE_IDEMPOTENCY: "true"
     volumes:
       - payment-simulator-data:/data

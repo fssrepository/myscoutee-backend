@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../../../../..', import.meta.url));
 const harness = path.join(root, 'server/docker/scripts/manual-qa-checkpoints/manual-qa-checkpoints-docker.sh');
 const status = JSON.parse(execFileSync('bash', [harness, 'status', 'mobile-push', 'MOBILE-PUSH-LIFECYCLE-001'], { encoding: 'utf8' }));
 if (status.phase !== 'awaiting-device-registration' || status.messages.length) throw Error('Device setup requires the initial Push baseline');
-const credential = JSON.parse(readFileSync(path.join(root, 'server/projects/profile/secrets/mobile-push-provider-user.local.json'), 'utf8'));
+const credential = JSON.parse(readFileSync(path.join(root, 'server/secrets/mobile-push-provider-user.local.json'), 'utf8'));
 if (credential.uid !== '650000000000000000000063') throw Error('Unexpected physical actor');
 const script = `(async()=>{
   if(location.origin!=='http://localhost:8080')throw Error('Unexpected phone origin');

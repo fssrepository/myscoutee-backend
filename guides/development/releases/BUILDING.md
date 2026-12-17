@@ -183,7 +183,7 @@ identities. This data bundle does not build or publish those images.
    directory and create/verify a complete backup using the installed
    `backup-production.sh`. The data helper's `previous-package-data.tar` protects
    package inputs only and is not a Mongo/MinIO backup.
-3. Stop `profilemanagement` through the installed `myscoutee-compose.sh` helper.
+3. Stop `server` through the installed `myscoutee-compose.sh` helper.
    Install the matching MinIO image through the existing persistent
    `install-temporary-image.sh` service updater. Then, as root, run:
 

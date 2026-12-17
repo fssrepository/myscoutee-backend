@@ -2,3 +2,7 @@
 	path = myscoutee-frontend
 	url = https://github.com/fssrepository/myscoutee-frontend.git
 	branch = master
+[submodule "myscoutee-server"]
+	path = server/app
+	url = https://github.com/fssrepository/myscoutee-server.git
+	branch = master

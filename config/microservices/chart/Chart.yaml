@@ -1,7 +1,7 @@
 apiVersion: v2
 name: myscoutee-microservices
-description: Production-style domain assemblies for the explicitly started MSC-121 lab.
+description: Production-style domain assemblies for the explicitly started backend lab.
 type: application
 kubeVersion: ">=1.35.0-0"
-version: 1.5.1
-appVersion: "1.5.1"
+version: 1.5.2
+appVersion: "1.5.2"

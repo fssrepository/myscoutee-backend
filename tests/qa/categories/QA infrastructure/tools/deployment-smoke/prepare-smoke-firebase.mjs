@@ -4,9 +4,9 @@
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 const root=new URL('../../../../../../',import.meta.url);
-const credential=readFileSync(new URL('server/projects/profile/secrets/firebase-service-account.json',root),'utf8');
+const credential=readFileSync(new URL('server/secrets/firebase-service-account.json',root),'utf8');
 const account=JSON.parse(credential);
-const client=JSON.parse(readFileSync(new URL('server/projects/profile/secrets/firebase-web-config.json',root),'utf8'));
+const client=JSON.parse(readFileSync(new URL('server/secrets/firebase-web-config.json',root),'utf8'));
 if(account.project_id!==client.projectId||!account.private_key)throw Error('Mismatched Firebase prerequisite files');
 const keys=['projectId','apiKey','authDomain','storageBucket','messagingSenderId','appId','measurementId','vapidKey'];
 const firebase={...Object.fromEntries(keys.map(k=>[k,client[k]||''])),authenticationCredential:credential,messagingCredential:credential};

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Explicitly delegated browser qualification only. First use the versioned
-// MSC121-QUALIFICATION launcher; never attach to a user's unrelated browser.
+// KVM-QUALIFICATION launcher; never attach to a user's unrelated browser.
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,8 +9,8 @@ import { readManagedBrowserManifest } from '../../qa/node_modules/@fssrepository
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const require = createRequire(path.join(root, 'myscoutee-frontend/package.json'));
 const { chromium } = require('playwright');
-const manifest = await readManagedBrowserManifest('MSC121-QUALIFICATION');
-if (manifest.checkpointId !== 'MSC121-QUALIFICATION' || manifest.sessions.length !== 1) throw new Error('Wrong managed browser checkpoint');
+const manifest = await readManagedBrowserManifest('KVM-QUALIFICATION');
+if (manifest.checkpointId !== 'KVM-QUALIFICATION' || manifest.sessions.length !== 1) throw new Error('Wrong managed browser checkpoint');
 const browser = await chromium.connectOverCDP(`http://127.0.0.1:${manifest.sessions[0].devToolsPort}`);
 const page = browser.contexts()[0].pages()[0];
 page.setDefaultTimeout(20000);

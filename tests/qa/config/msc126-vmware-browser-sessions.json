@@ -8,7 +8,7 @@
   },
   "checkpoints": {
     "MSC126-VMWARE-BACKEND-OFFLINE": {
-      "description": "Anonymous mobile entry on the existing VMware deployment, with only profilemanagement stopped by the operator. Browser networking stays online.",
+      "description": "Anonymous mobile entry on the existing VMware deployment, with only server stopped by the operator. Browser networking stays online.",
       "entryUrl": "https://localhost:8443/entry",
       "targetUrl": "https://localhost:8443/entry",
       "preserveOtherSessions": true,

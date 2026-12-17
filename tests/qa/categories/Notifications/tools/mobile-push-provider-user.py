@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 ROOT = Path(__file__).resolve().parents[5]
-SECRET_DIR = ROOT / 'server/projects/profile/secrets'
+SECRET_DIR = ROOT / 'server/secrets'
 STATE = SECRET_DIR / 'mobile-push-provider-user.local.json'
 UID = '650000000000000000000063'
 EMAIL = 'mobile-push-riley@qa.myscoutee.test'

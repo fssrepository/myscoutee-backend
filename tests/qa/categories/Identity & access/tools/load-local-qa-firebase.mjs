@@ -40,7 +40,7 @@ if (action === 'status') {
   console.log(JSON.stringify({ kind: result.kind, success: result.success, testedAt: result.testedAt }));
   if (!result.success) process.exitCode = 1;
 } else {
-  const secrets = path.join(root, 'server/projects/profile/secrets');
+  const secrets = path.join(root, 'server/secrets');
   const credential = readFileSync(path.join(secrets, 'firebase-service-account.json'), 'utf8');
   const account = JSON.parse(credential);
   const client = JSON.parse(readFileSync(path.join(secrets, 'firebase-web-config.json'), 'utf8'));

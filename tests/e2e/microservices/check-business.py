@@ -34,7 +34,7 @@ def fixture(run_id, action, namespace_uid, scaled=False):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id):
         raise ValueError('Invalid fixture run ID')
     # Keep metadata and every deletion confined to this namespace and these new IDs.
-    return seed.mongo((w.SHELL / 'checks/contact-fixture.js').read_text() % (json.dumps(run_id), json.dumps(action), json.dumps(namespace_uid), json.dumps(scaled)))
+    return seed.mongo((w.SHELL / 'checks/contact-fixture.js').read_text() % (json.dumps(w.CONFIG['databases']), json.dumps(run_id), json.dumps(action), json.dumps(namespace_uid), json.dumps(scaled)))
 
 
 def request_counts():
@@ -121,7 +121,7 @@ def main():
                     raise RuntimeError('Unexpected HTTP ' + str(status) + ' for ' + path.split('?')[0])
                 return body
 
-            contact = {'id': bob, 'userId': bob, 'name': 'MSC121 Contact 1', 'initials': 'MC', 'methods': []}
+            contact = {'id': bob, 'userId': bob, 'name': 'Lab Contact 1', 'initials': 'MC', 'methods': []}
             saved = call('/api/navigator/contacts', a, {'userId': alice, 'contacts': [contact]}, 'PUT')
             if len(saved) != 1 or saved[0]['userId'] != bob:
                 raise RuntimeError('Contact save did not round trip')

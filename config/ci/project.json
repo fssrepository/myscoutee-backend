@@ -3,7 +3,7 @@
   "type": "application",
   "depends_on": [
     "myscoutee-frontend",
-    "myscoutee-base",
+    "myscoutee-server",
     "myscoutee-packaging",
     "myscoutee-nginx",
     "myscoutee-mcp",
@@ -23,9 +23,10 @@
   "variables": {
     "LAB_GITHUB_REPOSITORY": "fssrepository/myscoutee-backend",
     "LAB_KUBE_CONTEXT": "myscoutee/ci:backend-kvm",
-    "LAB_KUBE_NAMESPACE": "myscoutee-msc121",
+    "LAB_KUBE_NAMESPACE": "myscoutee-backend",
     "MYSCOUTEE_COMPATIBLE_PACKAGE_VERSIONS": "1.5.0"
   },
   "release_notes": "guides/development/releases/v{version}.md",
-  "release_name": "MyScoutee Backend"
+  "release_name": "MyScoutee Backend",
+  "server": "myscoutee-server"
 }

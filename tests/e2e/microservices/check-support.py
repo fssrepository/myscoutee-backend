@@ -79,7 +79,7 @@ def main():
             if status != 404:
                 raise RuntimeError('Internal/management path exposed at public ingress: ' + path)
         print('PASS: internal reads and management paths remain private')
-        result = w.vm.run('docker', 'exec', SUPPORT_CONFIG['prometheusContainer'],
+        result = w.vm.run('docker', 'exec', w.CONFIG['lab']['monitoringProject'] + '-prometheus-1',
                           'wget', '-T', '4', '-S', '-O', '/dev/null',
                           'http://' + w.vm.IP + ':' + str(w.CONFIG['metricsNodePort']) + '/forbidden', check=False)  # NOSONAR - python:S5332: lab-bridge metrics denial probe; no credentials or business data.
         if result.returncode != 1 or 'HTTP/1.1 404' not in result.stderr:

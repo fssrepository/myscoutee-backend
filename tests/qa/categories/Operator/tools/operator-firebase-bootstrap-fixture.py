@@ -16,8 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[5]
 BACKUP = Path(tempfile.gettempdir()) / 'myscoutee-qa-firebase-bootstrap'
-OVERRIDE = ROOT / 'server/projects/profile/secrets/application-dev-secrets.yaml'
-TRIGGER = ROOT / 'server/projects/profile/build/resources/main/.reloadtrigger'
+OVERRIDE = ROOT / 'server/secrets/application-dev-secrets.yaml'
+TRIGGER = ROOT / 'server/app/java/build/resources/main/.reloadtrigger'
 HARNESS = ROOT / 'server/docker/scripts/manual-qa-checkpoints/manual-qa-checkpoints-docker.sh'
 EMAIL = 'operator-000000000000000000000c05@deployment.invalid'
 os.umask(0o077)

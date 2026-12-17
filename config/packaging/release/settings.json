@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "build": {
     "privateBuildServices": [
-      "profilemanagement",
+      "server",
       "nginx",
       "minio",
       "payment-simulator",
       "mcp"
     ],
     "privateReloadServices": [
-      "profilemanagement",
+      "server",
       "nginx",
       "minio",
       "payment-simulator",
@@ -69,7 +69,7 @@
       "sync-i18n-seeds.sh",
       "migration-settings.json"
     ],
-    "apiService": "profilemanagement",
+    "apiService": "server",
     "startupScript": "sync-i18n-seeds.sh",
     "startupArguments": "--prepare-only",
     "mongoContainer": "mongodb"
