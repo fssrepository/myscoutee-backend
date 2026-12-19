@@ -131,5 +131,11 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             documents,
             labels.clone(),
         ));
-    Ok((routes, None))
+    Ok((
+        routes
+            .merge(product::domain::events::transport::routes(db)?)
+            .merge(product::domain::content::transport::routes(db)?)
+            .merge(product::domain::feedback::transport::routes(db)?),
+        None,
+    ))
 }

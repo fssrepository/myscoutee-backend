@@ -15,6 +15,7 @@ import (
 	paymentconfig "github.com/fssrepository/myscoutee-server/go/domain/payments/config"
 	paymentapi "github.com/fssrepository/myscoutee-server/go/domain/payments/controller"
 	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	paymentsprivacy "github.com/fssrepository/myscoutee-server/go/domain/payments/transport"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
@@ -23,6 +24,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := paymentsprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := paymentconfig.EnsureBasketIndexes(ctx, database); err != nil {
 			return err

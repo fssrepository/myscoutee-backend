@@ -41,5 +41,8 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         );
     }
     let routes = axum::Router::new().merge(domain::affinity::controller::routes(login.clone()));
-    Ok((routes, None))
+    Ok((
+        routes.merge(product::domain::affinity::transport::routes(db)?),
+        None,
+    ))
 }

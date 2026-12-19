@@ -59,5 +59,8 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             Some(domain::access::security::media_policy_facts::resource_media),
             store,
         ));
-    Ok((routes, None))
+    Ok((
+        routes.merge(product::domain::assets::transport::routes(db)?),
+        None,
+    ))
 }

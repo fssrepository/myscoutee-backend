@@ -101,7 +101,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     accounts::service::deleted_account_purge::start_remote(
         &registries,
         store.clone(),
-        domain::accounts::service::deleted_account_purge::AccountPurge,
+        domain::accounts::service::deleted_account_purge::AccountPurge::remote()?,
         true,
     )?;
     let observer = accounts::service::profile_status_work::StatusObserver {
@@ -126,7 +126,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     accounts::service::deleted_account_warning::start(
         &registries,
         labels.clone(),
-        domain::accounts::service::deleted_account_purge::AccountPurge,
+        domain::accounts::service::deleted_account_purge::AccountPurge::default(),
     );
     let documents = domain::help::config::documents();
 

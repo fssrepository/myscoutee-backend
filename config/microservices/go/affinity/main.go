@@ -9,6 +9,7 @@ import (
 	"github.com/fssrepository/myscoutee-server/go/common/config"
 	rates "github.com/fssrepository/myscoutee-server/go/domain/affinity/controller"
 	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	affinityprivacy "github.com/fssrepository/myscoutee-server/go/domain/affinity/transport"
 	chataccess "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	platformjobs "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
@@ -19,6 +20,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := affinityprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := affinity.EnsureGraphIndexes(ctx, database); err != nil {
 			return err

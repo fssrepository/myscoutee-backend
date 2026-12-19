@@ -24,6 +24,7 @@ import (
 	chatcontroller "github.com/fssrepository/myscoutee-server/go/domain/chat/controller"
 	chataccess "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
 	scheduled "github.com/fssrepository/myscoutee-server/go/domain/email/service"
+	emailprivacy "github.com/fssrepository/myscoutee-server/go/domain/email/transport"
 	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	adminsocket "github.com/fssrepository/myscoutee-server/go/domain/notifications/websocket"
@@ -35,6 +36,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := emailprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := indexes.EnsureGrouped(ctx, database, "notificationTemplates", "templateKey", "notification_template_key_group", "notification_template_key"); err != nil {
 			return err
@@ -75,6 +79,11 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	devices.RegisterDevicesWithOwner(mux, auth, func(a accountservice.Accounts) api.AccountDevices {
 		return contracts.RemoteDevices{Remote: deviceClient.For(a.Demo)}
 	})
+	client, err := contracts.AccountNotifications.Client()
+	if err != nil {
+		return err
+	}
+	auth.Notifications.InboxAccounts = func(demo bool) api.InboxAccounts { return contracts.RemoteNotifications{Remote: client.For(demo)} }
 	chatState := devices.RegisterChats(ctx, mux, auth, db.Redis, chatconfig.Presentation())
 	chatcontroller.RegisterChats(mux, auth, chatState)
 	chatcontroller.RegisterResourceConversations(mux, auth, chatState)
@@ -96,10 +105,6 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}
 	adminsocket.Register(ctx, mux, auth, registries)
 	notifications.StartDelivery(db, registries, auth, chatState.Connected)
-	client, err := contracts.AccountNotifications.Client()
-	if err != nil {
-		return err
-	}
-	notifications.RegisterWithAccounts(mux, auth, true, func(demo bool) api.InboxAccounts { return contracts.RemoteNotifications{Remote: client.For(demo)} })
+	notifications.RegisterWithAccounts(mux, auth, true, auth.Notifications.InboxAccounts)
 	return nil
 }

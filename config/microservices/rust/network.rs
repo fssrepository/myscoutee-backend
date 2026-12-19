@@ -28,5 +28,8 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     let routes = axum::Router::new().merge(
         domain::operator::controller::operator_registry::routes(login.clone(), labels.clone()),
     );
-    Ok((routes, None))
+    Ok((
+        routes.merge(product::domain::operator::transport::routes(db)?),
+        None,
+    ))
 }

@@ -87,5 +87,8 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             login.clone(),
             labels.clone(),
         ));
-    Ok((routes, None))
+    Ok((
+        routes.merge(product::domain::payments::transport::routes(db)?),
+        None,
+    ))
 }
