@@ -2,17 +2,19 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 0 / 33 | [134.01–04](#rating-ownership), [134.06–09](#member-list-replacement), [134.19–20](#event-expiry-and-ratings) | [134.05](#profile-status-and-affinity-jobs) |
+| MSC-134 · Server | 10 / 33 | [134.05](#profile-status-and-affinity-jobs) | [134.10](#asset-identifiers) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
 Keep item numbers stable when priorities change. Check an item off after
-the affected implementations have passed their focused checks. Group at least
-ten items for each monolith and KVM run. Keep profiles and npm builds serial.
+the affected implementations have passed their focused checks. Group the remaining
+MSC-134 fixes for the next monolith run and verify KVM once at the end
+of MSC-134. Keep profiles and npm builds serial.
 
-The first ten fixes passed 321 focused Java tests and the Go and Rust
-service tests. Monolith and KVM verification is in progress. The same
-disposable databases will also exercise the expired task in 134.05.
+The first batch covers 134.01–04, 134.06–09 and 134.19–20. It passed
+321 focused Java tests and the Go and Rust service tests. Each backend
+passed 95 monolith checks. The five public responses matched the Java
+1.5.2 control. KVM verification is still pending for this batch.
 
 ## MSC-134 · Stability fixes for 1.6.1
 
@@ -30,66 +32,61 @@ including database queries and API cursors, for MSC-136.
 
 #### Rating ownership
 
-- [ ] **134.01** Backend — Verify the authenticated actor on Java 1.5.2
-  `POST /user-rates/sync` with two accounts in the same workspace.
-  The service checks participant membership and resolves an existing
-  record by natural key or sync key. Test a different owner's ID and
-  reuse of an unrelated sync key, preserving legitimate updates to a
-  shared meeting by either participant. Go and Rust restrict the owner
-  to the signed-in user and check the existing record before replacing it.
+- [x] **134.01** Backend — Java now resolves the signed-in profile once per rating batch.
+  It rejects another owner's ID and a sync key that belongs to a different
+  pair. Either participant can still update a shared meeting. A mixed HTTP
+  batch on Java, Go and Rust left the other pair's stored scores unchanged.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/1c542a500f04cec8ede42f683d9e52d46f1387b5)
 
 #### Profile suggestions
 
-- [ ] **134.02** Backend — Verify workspace isolation in the three social modes of
-  `/game-cards/query` with two workspaces in one database. Java 1.5.2
-  loads the candidate pool by profile status. The single-card path checks
-  `WorkspaceContext.sameWorkspace` explicitly. Check whether a shared
-  friend or an outside-network pair can expose another workspace's profiles
-  before changing Java. Go and Rust restrict the pool to the viewer's workspace.
+- [x] **134.02** Backend — Java now checks workspace membership for both candidates and
+  mutual friends. A regression test covers a friend from another workspace.
+  All three HTTP modes ran on each server. Only the outside-network fixture
+  returned profiles, so the two friend modes also rely on the graph test.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/30b2725ca56e50685946a97f27e7a5c24a65b0c3)
 
 #### Assignment ownership
 
-- [ ] **134.03** Backend — Check who may change an existing assignment's
-  `addedByUserId` or the contributor on an existing supply entry. Java
-  `ActivitiesResourcesService.replace` checks the previous manager when
-  removing an assignment, but reads these IDs from the request when the
-  assignment stays. Verify manager transfers, organizer edits on behalf of
-  another participant and the identity displayed in notifications.
+- [x] **134.03** Backend — Java, Go and Rust reject a different manager on a retained
+  assignment or a different contributor on a retained entry. The existing
+  transfer and removal flows keep their own authorization rules.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/b2fabada1937fce32bd04b786d4b4c01d0ab8159)
 
 #### Profile status and affinity jobs
 
-- [ ] **134.04** Backend — Check how Java restores an event or asset after an account
-  becomes active again. A moderation decision also writes status `B`.
-  Verify that a profile update cannot undo an outstanding moderation
-  decision, including when a second admin takes over. The native workers
-  leave a moderation block in place during automatic restoration.
-- [ ] **134.05** Backend — Exercise termination of the worker after it claims a task
-  and before it records completion. All three workers record `leaseUntilIso`
-  and read the pending queue on reconnect. Check recovery of an expired
-  running task separately, including pending counts, notifications and
-  attachment updates when a previous run partly succeeded.
+- [x] **134.04** Backend — All three workers preserve blocked, rejected and under-review
+  moderation decisions during account status changes. The conditional write
+  also checks for holds imposed after the initial read.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/761da1554d2126ff97b4f0e5da07eb24536c6796)
+- [ ] **134.05** Backend — Reproduced on Java, Go and Rust with a simulated
+  interrupted run in an isolated group. After both the task lease and
+  scheduler timeout expired, the control task completed. The expired task
+  stayed running and counted alongside a valid lease. Verify safe recovery
+  after a real interruption, including stale worker completion, pending
+  counts, notifications and attachment updates after a partial write.
 
 #### Member list replacement
 
-- [ ] **134.06** Backend — Check mismatched membership keys and user IDs in
-  `ActivitiesMembersService.replaceResolved` against Java 1.5.2. Validation
-  groups entries by user ID, while the write path first matches the sync key.
-  Verify that a stale entry cannot carry another user's attendance or ticket
-  history across a replacement. Include repeated user IDs in the same request.
-- [ ] **134.07** Backend — Compare removing an asset member with and without a booking
-  scope. `ActivitiesMembersService.toRemovedMember` writes `removed`.
-  `AssetsService.normalizeMemberStatus` treats every value except `pending`
-  and `deleted` as accepted. Check the resulting asset request, counters and
-  ticket before changing how either status is persisted.
-- [ ] **134.08** Backend — Check new members on a paid booking in
-  `AssetsService.syncScopedRequestsFromMemberEntries`. Verify which fields
-  may be shared when copying booking details, especially payment references
-  and accepted policies. Cover two bookings by one person and two new entries
-  without request IDs.
-- [ ] **134.09** Backend — Check repeated asset membership saves after removal. Java
-  `enqueueAssetMembershipTransitionNotifications` iterates older requests
-  including deleted entries. Verify that a later save does not send a second
-  removal message to a former participant.
+- [x] **134.06** Backend — Java now rejects duplicate user IDs and conflicting membership
+  keys before saving a replacement. It reuses the same user lookup for
+  validation and writes. Go and Rust already reject these conflicts.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/032ce18b7c84dd7991a6dc85ecf0995032227d8a)
+- [x] **134.07** Backend — Asset synchronization now treats a removed member as inactive,
+  including when no booking scope is supplied. The embedded request and
+  its projection keep the deletion marker and payment history. The existing
+  counter refresh uses the affected scopes. Event tickets have their own
+  participation records.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/6b587d1137790282662c9da92d5f44db1898a68a)
+- [x] **134.08** Backend — New participants inherit the shared booking window only.
+  Two bookings for one person retain their separate payment references.
+  New entries without request IDs no longer hide one another. A request
+  ID belonging to another user is rejected before saving.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/6b587d1137790282662c9da92d5f44db1898a68a)
+- [x] **134.09** Backend — Java now skips already deleted requests when issuing removal
+  notices, as Go and Rust already did. Two successive saves after a
+  removal produce a single notice.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/6b587d1137790282662c9da92d5f44db1898a68a)
 
 #### Asset identifiers
 
@@ -163,14 +160,14 @@ These are checks against Java 1.5.2. The end-to-end outcomes are unverified.
 
 #### Event expiry and ratings
 
-- [ ] **134.19** Backend — Check the Java expiry job with a member whose stored status is
-  `removed`. Its status fallback treats that value as accepted, while the
-  event membership code explicitly excludes it. Verify counter consistency
-  on the next expiry after removal. Go and Rust reuse the membership status.
-- [ ] **134.20** Backend — Check meetings between people who already have a campaign
-  rating. The Java meeting upsert matches either orientation of a single
-  rating without filtering by campaign. Verify which record should hold
-  the event when ordinary and campaign ratings coexist.
+- [x] **134.19** Backend — The expiry job no longer counts removed members as attending.
+  The Java regression test checks a removed member alongside a live event
+  and an invitation. Go and Rust already use the membership status.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/1432f38d78251d96504d99dc21439610871ea306)
+- [x] **134.20** Backend — All three meeting upserts now select ordinary single ratings
+  with a null or absent campaign ID. Both directions of the pair and the
+  sync key are subject to the same restriction.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/2a161c50c4f3eeff9f75c2eefc80fcd9de8ae901)
 
 #### Tournament results for recurring events
 
