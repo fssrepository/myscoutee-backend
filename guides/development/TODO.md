@@ -2,7 +2,7 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 18 / 33 | 134.05, 134.15, 134.21–26 | [134.27](#integration-delivery-and-scheduled-messages) |
+| MSC-134 · Server | 18 / 33 | 134.05, 134.15, 134.21–27 | [134.28](#4-verify-service-boundaries) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
@@ -207,13 +207,17 @@ including database queries and API cursors, for MSC-136.
   writes and interruption. Reconnecting refreshes subscription state and
   does not guarantee replay of missing writes.
   [Server change](https://github.com/fssrepository/myscoutee-server/commit/3a00cb3763e74644ad1a720a7a200baf2a9ef578)
-- [ ] **134.26** Backend — Compare the two native cron parsers with Spring before using
-  custom expressions with `L`, `W`, `#`, Sunday 7 or both day fields set.
-  Check cancellation during a recipient batch and recovery after a worker
-  exits with an email in the sending state. Use an isolated delivery provider.
-- [ ] **134.27** Both products — Review remaining notification and operator configuration
-  fallback text against the cached i18n catalog. Verify language selection for
-  persisted messages and replies when a translation is missing.
+- [ ] **134.26** Backend — Compare seven Spring calendar cases in all three languages.
+  Changes to a running campaign trigger a fresh activity check before
+  further recipients are processed. Sending claims expire into UNKNOWN
+  after two minutes without resending. Verify cancellation and interrupted
+  delivery using an isolated provider.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/38b123b320fb66f06c2ac5ee8a60c83d31f6db39)
+- [ ] **134.27** Both products — Login alerts, session limits and Firebase test replies
+  use the database catalog and the request locale. Check the English and
+  absent-key fallbacks and persisted alert payloads.
+  [Shared change](https://github.com/fssrepository/myscoutee-base/commit/29140f5)
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/701a11616af48fb611276c85dbe16c20867e040c)
 
 ### 4. Verify service boundaries
 
