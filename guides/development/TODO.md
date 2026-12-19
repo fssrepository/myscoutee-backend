@@ -2,7 +2,7 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 0 / 33 | [134.01](#rating-ownership), [134.02](#profile-suggestions) | [134.03](#assignment-ownership) |
+| MSC-134 · Server | 0 / 33 | [134.01](#rating-ownership)–[134.04](#profile-status-and-affinity-jobs), [134.06](#member-list-replacement) | [134.05](#profile-status-and-affinity-jobs) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
