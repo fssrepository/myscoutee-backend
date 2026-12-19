@@ -792,3 +792,22 @@ It was 377.05 MiB after 35 seconds idle. Median throughput rose from
 799 to 844 requests/s and p95 fell from 31.34 to 29.44 ms. The two
 throughput ranges overlap (731–851 and 822–848 requests/s). The memory
 saving was already visible before load, at 513.53 versus 372.17 MiB.
+
+## MSC-136 JavaScript loading before pagination
+
+Chrome loaded the production web builds against the Go E2E servers.
+Each row counts additional scripts requested at that step. The first run
+used a hard reload with caching disabled. After priming the cache, a normal
+reload and the same demo login reused every script. The file names and
+decoded sizes matched between runs. These are the initial measurements for 136.01.
+
+| Client commit | Step | Scripts | Cold transfer B | Decoded B | Warm transfer B | Cache hits |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Backend `09d755b8a123` | Entry | 3 | 447,039 | 1,747,512 | 0 | 3 |
+| | Sign-in | 6 | 574,103 | 2,442,995 | 0 | 6 |
+| | Chat list | 3 | 127,780 | 570,741 | 0 | 3 |
+| | Conversation | 0 | 0 | 0 | 0 | 0 |
+| Template `ca8e9c9cfed6` | Entry | 3 | 376,150 | 1,470,842 | 0 | 3 |
+| | Sign-in | 5 | 216,868 | 935,418 | 0 | 5 |
+| | Chat list | 0 | 0 | 0 | 0 | 0 |
+| | Conversation | 0 | 0 | 0 | 0 | 0 |

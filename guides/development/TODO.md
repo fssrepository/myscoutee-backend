@@ -3,10 +3,11 @@
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
 | MSC-134 · Server | 36 / 36 | — | Complete |
-| MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
+| MSC-135 · Clients | 7 / 7 | — | Complete |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 | MSC-137 · Template servers | Planned | — | [137.01](#msc-137--template-server-languages) |
-| MSC-138 · Template React | Planned | — | [138.01](#msc-138--template-react-client) |
+| MSC-138 · Template React | On hold | — | [138.01](#msc-138--template-react-client) |
+| MSC-139 · LinkedIn article | Planned | — | [139.01](#msc-139--linkedin-article-on-ai-assisted-migration) after the comparison |
 
 Keep item numbers stable when priorities change. Check an item off after
 the affected implementations have passed their focused checks. The closing batch groups
@@ -317,88 +318,58 @@ fixtures, CPU limits and any differences in the test setup.
 
 Keep each change together with its affected clients, including web, mobile
 and installed update tools. Check both products wherever they share the flow.
-Capture the loading baseline before touching JavaScript or imports.
 
-### JavaScript loading at sign-in and on first use
-
-- [ ] **135.01** Both products — Apply these checks whenever code is moved into a shared
-  module, a change affects other consumers, or an import, re-export or dependency
-  is added or changed. Include imports in otherwise local files, package entry
-  points, shared services, components and utilities such as `AppUtils`. Identify
-  every affected entry point and lazy route, including indirect consumers.
-  Capture the baseline in Chrome DevTools **before editing**. Use the same
-  release build profile, account, data and navigation sequence in both runs.
-  1. In Network, preserve the log and filter by JS. Record the sign-in page,
-     sign-in itself and the first opening of each affected route separately.
-     Start each route comparison from the same entry point so a previously
-     visited screen cannot hide a new shared dependency.
-     Start with a hard reload (`Ctrl+Shift+R`) and **Disable cache** checked.
-  2. Uncheck **Disable cache**, warm the cache, then repeat with a normal reload
-     (`Ctrl+R`) and the same sign-in and navigation steps. Clear only the request
-     log between captures. Keep the browser cache for the warm run.
-  3. For each step and cache condition, record script requests, chunk names,
-     transferred bytes, resource sizes and cache hits. Use **Initiator** to
-     trace unexpected requests. Check the build's module graph or source maps
-     for unrelated classes included inside an existing chunk. Check that
-     type-only imports such as `ListQuery` and `PageResult` emit no runtime import.
-  4. Repeat both runs after the change. Compare each step with its baseline,
-     including code that moved from first use to sign-in. Resolve unexpected
-     dependencies in the shared implementation and keep the same behavior on
-     every affected screen. Avoid screen-specific workarounds.
+All six monolith profiles passed 342 checks in total, plus three template
+admin checks. The backend passed six additional API scenarios per language.
+The focused Java backend suite passed all 257 tests.
+All six KVM profiles passed 240 functional checks in total, plus 24 transport
+checks for Go and Rust. Each guest used the images in its own versioned lock.
 
 ### Update client
 
 #### Debian updates with multiple server languages
 
-- [ ] **135.02** Both products — Qualify upgrades from the unsuffixed Java package and
-  same-language upgrades for each 1.6.0 package before enabling unattended
-  updates. The current release format has one signed `myscoutee-update.json`
-  with one artifact URL per release. The host checks the installed variant.
-  Publishing three Debian files together would leave two variants without
-  matching update metadata. Check rollback and reject a mismatched package
-  before downloading it. Keep partial image updates in the registry.
+- [x] **135.02** Both products — One signed catalog per language selects the
+  matching Debian package. Tested all three catalogs together under a single
+  local QA tag, duplicate rejection, same-language upgrades, rollback and
+  rejection of a language switch. Upgrade an unsuffixed Java host once with
+  the signed Java installer. Older workers cannot install a suffixed Debian
+  version. The checks used disposable packages and simulated hosts. No live
+  update ran. Partial image updates remain in the registry.
 
 ### API contracts used by clients
 
 #### Event membership and booking visibility
 
-- [ ] **135.03** Backend — Review access to `POST /activities/events/members/summaries`.
-  Java returns accepted and pending user IDs through `querySummary`. The
-  controller and service for summaries lack the explicit event membership
-  check used for the detailed list and sync. Check which callers need these
-  IDs for private events before changing the contract.
-- [ ] **135.04** Backend — Compare the individual state and contributions reads in
-  `ActivitiesResourcesController` with `ActivitiesResourcesService.queryScope`.
-  The scope checks `resource.assign.subject`. Verify access for participants,
-  organizers, asset owners and unrelated profiles across workspaces. Confirm
-  which viewer should be used to select the visible fields of an asset.
-  Include the payment session ID and accepted policy IDs returned by
-  `AssetsService.toRequestBookingDto` for other participants' bookings.
+- [x] **135.03** Backend — The summaries API applies the detailed member
+  list's visibility check per event. All three servers omitted the private
+  event and returned the accessible event in the same request.
+- [x] **135.04** Backend — Resource state and contributions use the
+  authenticated viewer's membership. An empty assignment remains empty
+  for its former owner. Saved details require access. Only the person
+  who booked can read the payment session and accepted policy IDs.
 
 #### Member identifiers
 
-- [ ] **135.05** Backend — Verify that a supplied event or slot belongs to the group,
-  stage or booking being edited before using event administration rights in
-  `canManageOwnerMembers`. Cover local, recurring and imported owner IDs.
-  Confirm the accepted formats before changing the Java contract.
+- [x] **135.05** Backend — Verify the event, slot and stage before using
+  event administration rights. Checked generated and imported groups,
+  repeated stage IDs, mismatched parents and sibling slots.
+- [x] **135.05a** Backend — Individual stage, group and booking actions
+  preserve other bookings by the same participant. All three servers
+  returned matching roles, membership states and organizer flags for the
+  eight actions. Pending payments stayed pending.
 
 #### Article image ownership
 
-- [ ] **135.06** Backend — Verify how the editor identifies a newly uploaded, unsaved
-  image when it is removed. `IdeaPostsService.removedManagedImages` also
-  accepts explicit `removedImageUrls` outside the previous article gallery.
-  Check all three servers with isolated test data and a fake object store.
-  An editor must not be able to delete another workspace's image. Preserve
-  cleanup of the editor's own abandoned uploads and retained image sizes.
+- [x] **135.06** Backend — The editor's abandoned uploads are deleted only
+  in the editor's storage namespace. All three servers kept the other
+  owner's images and all variants of retained images on disposable MinIO.
 
 #### Event feedback targets
 
-- [ ] **135.07** Backend — Review target validation for ordinary events in
-  `FeedbackService.submit`. Mingle checks the card ID, kind and target against
-  the server-generated cards before saving. For other modes that check only
-  limits notification recipients. Answers and affinity tasks can still reference
-  a target outside the displayed cards. Check existing clients and historical
-  card identifiers before changing validation across the three implementations.
+- [x] **135.07** Backend — Ordinary events now validate the card ID, kind
+  and target against the generated cards before saving feedback. All three
+  servers rejected the wrong target and accepted the matching card.
 
 ## MSC-136 · Pagination across servers and clients
 
@@ -412,7 +383,11 @@ These observations come from the Java `v1.5.2` tags in `myscoutee-server`
 and `myscoutee-template-server`. Use the recorded behavior as the comparison
 baseline for each change.
 
-- [ ] **136.01** Both products — `domain/chat/service/ChatService.java` counts matching
+- [ ] **136.01** Both products — Start with the [JavaScript loading check](#javascript-loading-at-sign-in-and-on-first-use).
+  The [pre-change chat measurements](reference/server-performance-1.6.0.md#msc-136-javascript-loading-before-pagination)
+  are recorded. Repeat them after the change on the same routes.
+
+  `domain/chat/service/ChatService.java` counts matching
   chats and passes a numeric offset to MongoDB with `skip(offset)`. Message
   history uses `PageRequest.of(startIndex / pageSize, pageSize)`. Later pages
   require walking earlier entries. Check the sort keys and supporting indexes
@@ -474,19 +449,60 @@ baseline for each change.
   also check local announcements, cases, scheduled tasks and service offerings.
   Compare the IDs returned over HTTP and from IndexedDB with the same data.
 
+### JavaScript loading at sign-in and on first use
+
+Repeat the first step of 136.01 for each affected screen when moving code
+into a shared module, changing an import, re-export or dependency, or
+changing behavior for other consumers. Include local imports, package entry
+points, shared services, components and utilities such as `AppUtils`. Identify
+every affected entry point and lazy route, including indirect consumers.
+Capture the baseline in Chrome DevTools **before editing**. Use the same
+release build profile, account, data and navigation sequence in both runs.
+
+1. In Network, preserve the log and filter by JS. Record the sign-in page,
+   sign-in itself and the first opening of each affected route separately.
+   Start each route comparison from the same entry point so a previously
+   visited screen cannot hide a new shared dependency.
+   Start with a hard reload (`Ctrl+Shift+R`) and **Disable cache** checked.
+2. Uncheck **Disable cache**, warm the cache, then repeat with a normal reload
+   (`Ctrl+R`) and the same sign-in and navigation steps. Clear only the request
+   log between captures. Keep the browser cache for the warm run.
+3. For each step and cache condition, record script requests, chunk names,
+   transferred bytes, resource sizes and cache hits. Use **Initiator** to
+   trace unexpected requests. Check the build's module graph or source maps
+   for unrelated classes included inside an existing chunk. Check that
+   type-only imports such as `ListQuery` and `PageResult` emit no runtime import.
+4. Repeat both runs after the change. Compare each step with its baseline,
+   including code that moved from first use to sign-in. Resolve unexpected
+   dependencies in the shared implementation and keep the same behavior on
+   every affected screen. Avoid screen-specific workarounds.
+
 For any future client change, check HTTP and local IndexedDB behavior separately.
 Verify that only the requested page is read and that opening the affected lazy
 route does not pull in unrelated runtime dependencies.
 
 ## MSC-137 · Template server languages
 
-- [ ] **137.01** Template only, planned. Evaluate Python, Node.js and current
-  ASP.NET Core on .NET. Decide whether to include PHP. Choose each stack
+- [ ] **137.01** After stabilizing the existing Java, Go and Rust versions,
+  port the template server to four more stacks — Python, Node.js,
+  ASP.NET Core on current .NET and PHP. Choose the framework for each
   before porting. Keep build-time language selection and group the ports
-  by feature so they share test fixtures and need fewer server restarts.
+  by feature so they share fixtures and need fewer server restarts.
+- [ ] **137.02** Close each port by checking its responses and recording
+  throughput, p95 latency, errors and memory use with the original template
+  workload. Add the four results to the [existing measurements](reference/server-performance-1.6.0.md).
+  Reuse the recorded Java, Go and Rust results. Document any differences
+  in hardware, data or test conditions that affect comparability.
 
 ## MSC-138 · Template React client
 
-- [ ] **138.01** Template only, planned. Add React as a build-time client
-  choice. Prefer the existing repository for now. Decide on repository
-  placement before implementation.
+- [ ] **138.01** On hold. Revisit React as a build-time client choice for
+  the template only after a separate decision on scope and repository.
+
+## MSC-139 · LinkedIn article on AI-assisted migration
+
+- [ ] **139.01** Build the article around the original Java application,
+  the Go and Rust migration, and the four additional template ports.
+  If AI makes switching languages easier, how much weight should developer
+  convenience carry? Use the seven-way comparison to show where throughput,
+  latency and memory use would change the choice and where they would not.

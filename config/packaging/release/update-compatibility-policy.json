@@ -5,6 +5,11 @@
       "releaseAtLeast": "1.3.0-qa.1",
       "installedAtLeast": "1.3.0-qa.1",
       "reason": "Seven-image releases require an installed 1.3.0 worker. Upgrade older hosts with the existing signed client installer first."
+    },
+    {
+      "releaseAtLeast": "1.6.0-qa.1",
+      "installedAtLeast": "1.6.0-qa.1",
+      "reason": "Older workers expect an unsuffixed Debian version. Upgrade those Java installations once with the signed installer and the Java package."
     }
   ]
 }
