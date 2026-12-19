@@ -2,12 +2,17 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 0 / 33 | [134.01](#rating-ownership)–[134.04](#profile-status-and-affinity-jobs), [134.06](#member-list-replacement) | [134.05](#profile-status-and-affinity-jobs) |
+| MSC-134 · Server | 0 / 33 | [134.01–04](#rating-ownership), [134.06–09](#member-list-replacement), [134.19–20](#event-expiry-and-ratings) | [134.05](#profile-status-and-affinity-jobs) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
 Keep item numbers stable when priorities change. Check an item off after
-the affected implementations have passed their focused checks.
+the affected implementations have passed their focused checks. Group at least
+ten items for each monolith and KVM run. Keep profiles and npm builds serial.
+
+The first ten fixes passed 321 focused Java tests and the Go and Rust
+service tests. Monolith and KVM verification is in progress. The same
+disposable databases will also exercise the expired task in 134.05.
 
 ## MSC-134 · Stability fixes for 1.6.1
 
