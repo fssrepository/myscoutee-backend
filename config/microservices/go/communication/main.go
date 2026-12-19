@@ -68,7 +68,13 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	if err := notificationapi.RegisterPrivacy(mux, db); err != nil {
 		return err
 	}
-	devices.RegisterDevices(mux, auth)
+	deviceClient, err := contracts.AccountDevices.Client()
+	if err != nil {
+		return err
+	}
+	devices.RegisterDevicesWithOwner(mux, auth, func(a accountservice.Accounts) api.AccountDevices {
+		return contracts.RemoteDevices{Remote: deviceClient.For(a.Demo)}
+	})
 	chatState := devices.RegisterChats(ctx, mux, auth, db.Redis, chatconfig.Presentation())
 	chatcontroller.RegisterChats(mux, auth, chatState)
 	chatcontroller.RegisterResourceConversations(mux, auth, chatState)

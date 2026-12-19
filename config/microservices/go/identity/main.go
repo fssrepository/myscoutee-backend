@@ -65,6 +65,9 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}
 	auth.Notifications = jobs.Routing{Parameters: config.NotificationParameters, Workspaces: community.NotificationWorkspaces}
 	a.identity = auth
+	if err := contracts.RegisterDeviceOwner(mux, db); err != nil {
+		return err
+	}
 	if err := contracts.RegisterNotifications(mux, db); err != nil {
 		return err
 	}

@@ -88,7 +88,9 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         .merge(email::controller::routes(login.clone(), labels.clone()))
         .merge(chat::transport::chat_privacy::routes(db)?)
         .merge(notifications::transport::notification_privacy::routes(db)?)
-        .merge(chat::controller::chat_devices::routes(login.clone()))
+        .merge(chat::controller::chat_devices::remote_routes(
+            login.clone(),
+        )?)
         .merge(chat::controller::chats::routes(
             login.clone(),
             chat_state.clone(),
