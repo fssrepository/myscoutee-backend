@@ -1441,6 +1441,13 @@
                 }
               ]
             }
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },

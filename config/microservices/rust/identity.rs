@@ -101,7 +101,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     accounts::service::deleted_account_purge::start_remote(
         &registries,
         store.clone(),
-        domain::accounts::service::deleted_account_purge::AccountPurge,
+        domain::accounts::service::deleted_account_purge::AccountPurge::remote()?,
         true,
     )?;
     let observer = accounts::service::profile_status_work::StatusObserver {
@@ -126,7 +126,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     accounts::service::deleted_account_warning::start(
         &registries,
         labels.clone(),
-        domain::accounts::service::deleted_account_purge::AccountPurge,
+        domain::accounts::service::deleted_account_purge::AccountPurge::default(),
     );
     let documents = domain::help::config::documents();
 
@@ -144,6 +144,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         })
         .collect();
     let routes = accounts::transport::account_consents::routes(db)?
+        .merge(accounts::transport::account_devices::routes(db)?)
         .merge(accounts::transport::account_notifications::routes(db)?)
         .merge(
             myscoutee_base::domain::integrations::controller::integration_settings::routes(
@@ -167,6 +168,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             login.clone(),
             Some(domain::payments::service::payment_provider::available_providers),
             Some(domain::payments::service::exchange_rate_source::valid_exchange_source),
+            labels.clone(),
         ))
         .merge(platform::controller::operator_tls::routes(
             login.clone(),

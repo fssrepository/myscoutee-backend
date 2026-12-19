@@ -10,6 +10,7 @@ import (
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	operator "github.com/fssrepository/myscoutee-server/go/domain/operator/controller"
 	operatorservice "github.com/fssrepository/myscoutee-server/go/domain/operator/service"
+	operatorprivacy "github.com/fssrepository/myscoutee-server/go/domain/operator/transport"
 	registryconfig "github.com/fssrepository/myscoutee-server/go/domain/registry/config"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
@@ -18,6 +19,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := operatorprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := operatorservice.EnsureRegistryIndexes(ctx, database); err != nil {
 			return err

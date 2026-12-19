@@ -14,6 +14,14 @@ The [KVM results](#kvm-microservices) cover all eight Backend services and
 four Template services. The same five requests used eight clients on KVM
 and sixteen on the monolith. The comparisons below are within each deployment.
 
+See the [MSC-134 measurements](#msc-134-server-measurements) for follow-up
+results, the [HTTP server decision](#http-server-decision) and the
+[updated KVM tables](#kvm-measurements-after-the-fixes). The
+[Rust memory and throughput analysis](#rust-memory-and-throughput)
+compares the monolith with the eight services on KVM. The
+[code comparison](#msc-13436-rust-code-changes) separates first starts
+from restarts.
+
 ## Monolith public reads
 
 | Product | Server | Req/s | Mean ms | p50 ms | p95 ms | p99 ms | RSS MiB | Peak MiB | Peak cores |
@@ -224,3 +232,563 @@ individual medians may give a different result.
 | Template | help | 262.9 | 19.4 | 15.6 |
 | Template | identity | 334.3 | 25.0 | 27.8 |
 | Template | media | 242.5 | 19.6 | 19.5 |
+
+## MSC-134 server measurements
+
+The tables above preserve the 1.6.0 baseline. On 19 December 2026 we
+measured the MSC-134 development branch in the 1.6.0 lab configuration.
+These results describe a development build.
+
+### HTTP server decision
+
+Keep **Go net/http** and **Rust Axum** in Backend and Template. The
+question was whether replacing either HTTP layer would give users a
+repeatable improvement large enough to maintain a second implementation.
+
+| Alternative | What we measured | Decision |
+| --- | --- | --- |
+| Direct fasthttp | Five database-backed reads. Median throughput rose 4.9% on Backend and 3.0% on Template. The repeated Backend series changed direction. | Keep net/http. The 23.1% gain on recorded responses did not carry over to application traffic. |
+| fasthttp adapter | Throughput changed by +0.7% and −2.9%. The existing WebSocket handshake stalled and request cancellation was delayed. | Reject this integration. The native WebSocket echo succeeded. |
+| Direct Hyper | Five in-memory routes with the usual response headers. Throughput rose 6.1%, p95 stayed at 0.25 ms and warm RSS fell 1.66 MiB. Axum led by 4.9% without those five headers. | Keep Axum. No database-backed comparison with direct Hyper was made. |
+
+Axum 0.8.9 already uses Hyper 1.13.1. The Rust comparison held the Hyper
+version fixed. Bypassing Axum would require handling routing, parameter
+validation, JSON errors, uploads and WebSocket upgrades elsewhere. Both
+paths could share business logic and database access. The experiments
+left no alternate listener, switch or dependency in either product.
+
+### Test conditions
+
+The main monolith runs used Backend `5d5115752`, server `70601f0`, Template
+`45c3c94`, template server `9390d58` and Base `e6d4c13`. The Base test
+additions in `f74b620` left the measured server code unchanged. The two
+products used their own fresh E2E fixtures. Each of the five decoded responses
+matched the Java 1.5.2 control for that product. All measured requests
+returned HTTP 200. No trial overlapped another profile or an npm build.
+
+The [same client](../../../tests/e2e/stress/backend/scenarios/server-public-reads.json)
+cycled through help, privacy, terms, eligibility and demo users. It ran
+16 concurrent clients on the monolith and eight on KVM. After 15 seconds
+of warmup, it ran three 12-second trials per implementation. The tables
+show the median of each trial statistic and the sum of request counts.
+Mean cores are application CPU seconds divided by elapsed time. RSS is
+the median resident memory sampled every 250 ms. Measurements exclude
+the database, cache, proxy and client processes.
+
+The host had 12 logical CPUs. Monoliths had no Docker CPU or memory quota.
+Go and Tokio each used 12 workers. Before each series we recorded free
+memory, CPU use and disk activity. This was a shared development machine.
+
+### Monolith measurements after the fixes
+
+| Product and server | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend Java | 612 | 16.62 | 67.16 | 101.35 | 893.43 | 4.61 | 28,355 |
+| Backend Go | 1,720 | 4.37 | 24.44 | 30.66 | 60.84 | 1.93 | 56,680 |
+| Backend Rust | 1,792 | 4.18 | 23.02 | 28.60 | 132.72 | 1.40 | 65,035 |
+| Template Java | 2,367 | 4.48 | 10.45 | 15.19 | 699.26 | 2.27 | 84,375 |
+| Template Go | 3,100 | 3.15 | 8.35 | 13.74 | 27.32 | 1.52 | 109,875 |
+| Template Rust | 3,196 | 3.01 | 8.25 | 13.28 | 35.07 | 1.04 | 115,925 |
+
+Endpoint p95 in milliseconds
+
+| Product and server | Help | Privacy | Terms | Eligibility | Demo selector |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Backend Java | 34.66 | 32.20 | 29.87 | 32.38 | 101.29 |
+| Backend Go | 8.18 | 7.73 | 7.27 | 8.70 | 30.66 |
+| Backend Rust | 7.72 | 7.12 | 6.87 | 7.65 | 28.59 |
+| Template Java | 7.15 | 7.09 | 7.18 | 8.11 | 13.85 |
+| Template Go | 5.74 | 5.59 | 5.54 | 7.02 | 11.70 |
+| Template Rust | 5.03 | 4.97 | 4.86 | 6.28 | 11.43 |
+
+On Backend, Java now queries active help revisions by group, type and
+language. The help p95 fell from 546.41 ms in the original Java 1.6.0
+run to 34.66 ms. The demo selector had the highest remaining p95.
+The Java trials delivered 461, 612 and 1,278 requests/s. The change
+is substantial but the spread limits the precision of the estimate.
+Go delivered 1,741, 1,720 and 1,248 requests/s. The separate paired
+tests below repeat Go measurements with both HTTP libraries.
+
+### Native monolith memory
+
+All quantities below are MiB. The first reading followed startup and
+response validation. The warm reading followed 15 seconds of requests.
+Anonymous and file pages classify memory by backing. Private and shared
+pages classify the same memory by sharing. Linux reports the two sets of
+counters separately and their totals can differ slightly.
+
+| Product and server | First RSS | First file | Warm RSS | Warm anonymous | Warm file | Warm private | Warm shared |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend Go | 55.45 | 22.51 | 57.17 | 34.34 | 22.83 | 57.25 | 0.00 |
+| Backend Rust | 131.44 | 40.27 | 132.46 | 92.20 | 40.27 | 131.39 | 1.07 |
+| Template Go | 25.71 | 14.45 | 26.66 | 11.92 | 14.74 | 26.65 | 0.00 |
+| Template Rust | 27.97 | 21.56 | 34.26 | 12.70 | 21.56 | 33.23 | 1.02 |
+
+The Backend Rust process used 75.29 MiB more resident memory than Go
+after warmup. File-backed pages accounted for 17.44 MiB of the gap and
+anonymous memory for 57.86 MiB. Template showed a 7.60 MiB gap.
+
+Separate diagnostic builds sampled the allocator during startup.
+Rust used glibc's `mallinfo2` and Go used `runtime.ReadMemStats`.
+The table uses MiB. The instrumented and stock processes have different
+memory layouts. These numbers cannot be subtracted from the stock RSS.
+
+| Rust startup point | Backend RSS | Allocated | Free in arenas | Template RSS | Allocated | Free in arenas |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Runtime | 8.23 | 0.13 | 1.55 | 7.19 | 0.13 | 1.55 |
+| Database handles opened | 12.65 | 0.16 | 1.52 | 10.84 | 0.16 | 1.52 |
+| Before integration workers | 38.17 | 0.59 | 11.78 | 16.89 | 0.34 | 1.73 |
+| Before translation catalogs | 39.77 | 0.72 | 11.65 | 19.38 | 0.41 | 1.79 |
+| Catalogs loaded | 46.38 | 8.60 | 7.25 | 23.86 | 1.27 | 2.32 |
+| Router ready | 47.64 | 9.13 | 6.72 | 24.50 | 1.40 | 2.19 |
+| Last running sample | 108.80 | 12.42 | 54.22 | 38.35 | 4.65 | 7.23 |
+
+The Backend translation stage added about 7.9 MiB of live Rust
+allocations. The catalog contained 37,152 records versus 3,676 for
+Template. Workers and pools initialized concurrently. Each row describes
+the whole process at that point.
+
+The largest Rust RSS increase occurred between router setup and the
+first running sample. Backend RSS rose 57.38 MiB while allocated bytes
+rose 4.04 MiB and free space in allocator arenas grew 43.69 MiB. The
+final sample included 54.22 MiB free in the arenas. These timings suggest
+that the allocator retained space from short-lived allocations. Only
+some of that space may be resident. The samples cannot identify which
+tasks allocated it or how much the OS could reclaim.
+
+The Go diagnostic reported 12.68 MiB of allocated heap and 3.87 MiB of
+idle heap still held at the first sample. Template reported 2.92 and
+0.48 MiB. Go and glibc count memory differently. Neither counter measures
+exact object liveness. No pool or cache limits changed.
+
+### Direct Go listeners with application data
+
+The paired Go test ran separately from the main monolith series. Each
+pair used the same application process, database, caches,
+service functions and JSON encoder for both listeners. The regular server
+used its existing routers and middleware. The experimental listener used
+native fasthttp request and response types, a five-path switch and the
+same five response headers. It did not build a net/http request. The
+five anonymous GETs do not exercise mobile version negotiation, login,
+WebSocket, uploads or authenticated routes. The two ports returned
+identical body bytes and application headers before measurement.
+
+Each listener warmed up separately for 15 seconds. Only one received
+traffic at any time. We alternated four pairs per series with 16 clients
+and 12 seconds per sample. A and B below stand for net/http and direct
+fasthttp. The order was AB BA BA AB, then BA AB AB BA on a fresh backend
+fixture. The repeat reverses the order because the last two net/http
+samples of the first series were particularly slow. All trials are included.
+The two listeners share the process RSS. Allocation counts include
+concurrent background activities.
+
+| Product and listener | Req/s | p50 ms | p95 ms | p99 ms | Cores | Process MiB | Allocs/req | Bytes/req | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend net/http | 1,484 | 5.12 | 28.54 | 36.83 | 1.93 | 63.31 | 3,609.41 | 313,748.32 | 138,965 |
+| Backend fasthttp | 1,557 | 4.73 | 27.14 | 37.89 | 1.85 | 63.98 | 3,571.22 | 308,768.18 | 146,580 |
+| Template net/http | 3,071 | 3.17 | 8.35 | 14.31 | 1.54 | 29.17 | 501.36 | 41,657.62 | 140,070 |
+| Template fasthttp | 3,162 | 3.05 | 8.15 | 13.98 | 1.39 | 29.29 | 463.84 | 36,839.40 | 146,620 |
+
+| Product | Pair | net/http req/s | fasthttp req/s | Relative change |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 1 | 1,499 | 1,565 | +4.4% |
+| Backend | 2 | 1,542 | 1,548 | +0.4% |
+| Backend | 3 | 1,202 | 1,574 | +31.0% |
+| Backend | 4 | 1,227 | 1,621 | +32.1% |
+| Backend repeat | 1 | 1,618 | 1,516 | -6.3% |
+| Backend repeat | 2 | 1,470 | 1,615 | +9.9% |
+| Backend repeat | 3 | 1,557 | 1,312 | -15.7% |
+| Backend repeat | 4 | 1,416 | 1,425 | +0.7% |
+| Template | 1 | 3,086 | 3,180 | +3.1% |
+| Template | 2 | 3,085 | 3,239 | +5.0% |
+| Template | 3 | 3,057 | 3,145 | +2.9% |
+| Template | 4 | 2,426 | 2,638 | +8.8% |
+
+The first backend series favored fasthttp by 15.1%. In the reversed
+sequence fasthttp was 2.8% slower. Pooling the eight trials for each
+engine yields a 4.9% higher median request rate
+for fasthttp. The template difference was 3.0%. Both products saved
+about 38 allocations and 4.8 KiB per request. Much of the gain in the
+synthetic HTTP test disappears when the same code must query MongoDB
+and generate JSON. The samples do not demonstrate a repeatable 20%
+application speedup. Keep the existing application listeners.
+
+### HTTP in isolation
+
+| Stage and server | Req/s | p50 ms | p95 ms | p99 ms | Cores | Idle MiB | Warm MiB | Private MiB | Shared MiB | Allocs/req | Bytes/req |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| raw net/http | 67,749 | 0.18 | 0.56 | 1.06 | 4.91 | 6.40 | 14.70 | 14.70 | 0.00 | 19.99 | 2,272.42 |
+| raw fasthttp | 107,821 | 0.14 | 0.25 | 0.54 | 3.58 | 6.37 | 8.11 | 8.11 | 0.00 | 0.00 | 0.02 |
+| raw adapter | 95,552 | 0.15 | 0.34 | 0.59 | 4.36 | 6.38 | 14.34 | 14.34 | 0.00 | 20.02 | 2,461.12 |
+| raw Hyper | 128,332 | 0.11 | 0.26 | 0.39 | 2.30 | 3.13 | 3.81 | 1.79 | 2.02 | — | — |
+| raw Axum | 123,336 | 0.11 | 0.26 | 0.41 | 2.62 | 3.26 | 4.63 | 2.64 | 2.00 | — | — |
+| routes net/http | 109,749 | 0.11 | 0.35 | 0.64 | 4.75 | 6.55 | 14.79 | 14.78 | 0.00 | 19.80 | 2,276.55 |
+| routes fasthttp | 135,103 | 0.11 | 0.20 | 0.44 | 3.46 | 6.40 | 8.47 | 8.47 | 0.00 | 0.00 | 0.23 |
+| routes adapter | 90,660 | 0.16 | 0.37 | 0.66 | 4.38 | 6.71 | 14.41 | 14.41 | 0.00 | 20.02 | 2,445.13 |
+| routes Hyper | 128,944 | 0.11 | 0.26 | 0.41 | 2.20 | 3.19 | 3.80 | 1.83 | 1.97 | — | — |
+| routes Axum | 135,237 | 0.10 | 0.24 | 0.39 | 2.52 | 3.31 | 4.66 | 2.63 | 2.03 | — | — |
+| headers net/http | 103,960 | 0.12 | 0.37 | 0.69 | 4.76 | 6.64 | 14.19 | 14.19 | 0.00 | 24.82 | 2,440.95 |
+| headers fasthttp | 118,087 | 0.12 | 0.23 | 0.50 | 3.41 | 6.36 | 8.66 | 8.66 | 0.00 | 0.00 | 0.39 |
+| headers adapter | 93,928 | 0.15 | 0.35 | 0.62 | 4.40 | 6.50 | 14.53 | 14.52 | 0.00 | 25.02 | 2,540.39 |
+| headers Hyper | 134,142 | 0.10 | 0.25 | 0.39 | 2.26 | 3.25 | 3.84 | 1.84 | 2.00 | — | — |
+| headers Axum | 126,436 | 0.11 | 0.25 | 0.42 | 2.62 | 3.28 | 5.50 | 3.44 | 2.06 | — | — |
+
+Each engine served the same recorded JSON. The raw case returned only
+the large help response. The routes and headers cases used all five
+paths. Both sent the JSON content type. The headers case also set the
+five response headers used on the measured application endpoints
+(`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+`Permissions-Policy` and `Cache-Control`). The live application runs
+kept all five enabled. Compare implementations within a stage.
+
+We used 16 persistent HTTP/1.1 connections, 12 Go or Tokio workers,
+three seconds of warmup and three four-second trials. All status codes and
+lengths matched. Memory readings are just before and after warmup. The
+Go allocation columns use process-wide counter differences. Figures below
+0.005 round to zero. Rust allocation counts were not instrumented.
+
+With five routes and precomputed bodies, native fasthttp handled 23.1%
+more requests than net/http. Adding headers reduced the difference to
+13.6%. With headers, Axum used 1.66 MiB more warm RSS than Hyper and
+both had a p95 of 0.25 ms. The isolated difference
+is small relative to the 75.29 MiB gap between full Backend processes.
+The two tests have different workloads and cannot apportion that gap
+to individual libraries.
+
+### Application handler under two Go listeners
+
+| Product and listener | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests | Allocs/req | Bytes/req |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend net/http | 1,630 | 4.67 | 25.75 | 32.64 | 60.86 | 1.95 | 60,205 | 3,622.84 | 315,259.49 |
+| Backend adapter | 1,642 | 4.56 | 25.71 | 32.01 | 63.36 | 1.96 | 59,310 | 3,606.34 | 318,510.00 |
+| Template net/http | 3,225 | 3.01 | 7.96 | 13.36 | 28.91 | 1.58 | 116,235 | 500.65 | 41,690.42 |
+| Template adapter | 3,130 | 3.15 | 8.14 | 13.16 | 29.41 | 1.60 | 111,765 | 499.70 | 47,770.04 |
+
+This separate comparison ran the complete net/http handler through
+fasthttpadaptor. Backend throughput changed by +0.7% and Template by
+−2.9%. On Template, the first preflight included a pending deletion.
+All six measured trials returned the same two-profile response size.
+The direct comparison above used clean data throughout.
+
+### WebSocket and HTTP behavior on Go
+
+The comparison used Go 1.26.2, `net/http`, `fasthttp` 1.83.0 and
+`coder/websocket` 1.8.16, the library used by the chat handler. All cases
+ran locally. The HTTP handler sent two cookies, echoed a request header,
+flushed the first line of a two-part response and delayed the second line
+by 250 ms. Both listeners preserved the headers and flushed the first line
+early. Both terminated an incomplete request after the configured one
+second read timeout. The standard listener closed the connection and the
+adapter returned HTTP 400. On client disconnect the standard handler saw
+its context cancelled. The adapted handler was still waiting after 750 ms.
+
+| WebSocket server | First response | Echo |
+| --- | --- | --- |
+| `net/http` and the chat library | HTTP 101 | Passed |
+| `fasthttpadaptor` and the chat library | Zero bytes written | Timed out |
+| Direct `fasthttp/websocket` 1.5.12 | HTTP 101 | Passed |
+| Adapter with an explicit 101 write in the test | HTTP 101 | Passed |
+
+The same client sent the same message in all four cases. The chat
+library calls `WriteHeader(101)` and then `Hijack()`. In the tested
+adapter, `Hijack()` suppresses the normal response and copies the
+buffered body without serializing those headers. The server waited
+for a frame while the client waited for HTTP 101. Explicitly writing
+that response isolated the failure. No workaround or alternative
+listener was added to the application. Keep `net/http` for the existing
+handlers.
+
+### KVM measurements after the fixes
+
+| Product and server | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend Java | 239 | 20.51 | 96.19 | 125.00 | 2,690.62 | 2.73 | 8,635 |
+| Backend Go | 723 | 4.90 | 35.84 | 48.56 | 626.57 | 1.02 | 26,600 |
+| Backend Rust | 835 | 4.24 | 29.66 | 39.73 | 524.90 | 0.87 | 30,155 |
+| Template Java | 105 | 14.49 | 365.06 | 462.26 | 1,157.32 | 0.71 | 3,845 |
+| Template Go | 115 | 9.01 | 347.95 | 412.98 | 89.25 | 0.09 | 4,215 |
+| Template Rust | 117 | 8.98 | 348.89 | 416.47 | 90.03 | 0.07 | 4,265 |
+
+Endpoint p95 in milliseconds
+
+| Product and server | Help | Privacy | Terms | Eligibility | Demo selector |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Backend Java | 36.65 | 34.03 | 33.05 | 25.59 | 125.00 |
+| Backend Go | 9.47 | 8.99 | 8.67 | 9.69 | 48.56 |
+| Backend Rust | 7.68 | 7.21 | 7.23 | 8.04 | 39.62 |
+| Template Java | 21.16 | 22.45 | 22.15 | 49.65 | 462.26 |
+| Template Go | 16.66 | 16.60 | 19.37 | 45.32 | 412.98 |
+| Template Rust | 18.29 | 19.59 | 17.93 | 42.98 | 416.47 |
+
+The tests used the [same KVM setup](#kvm-microservices). Each product
+used its existing lab data. The decoded responses for the five paths
+matched across Java, Go and Rust within each product. The timed client
+used the help and identity services via SSH. The public, session and
+device checks went through the gateway. All application containers
+remained ready with unchanged IDs and zero restarts throughout each
+timed series.
+
+The KVM runs used Base `4d67a16`, backend server `eaf2849`,
+template server `2dee3aa` and microservices `79c664d`. Each product
+used its own image locks. The native KVM images include the account
+owner fix made after the main monolith series.
+
+On Backend the three Java trials delivered 183, 239 and 293 requests/s.
+The host showed swap activity during this series, particularly while
+Java warmed up. The machine was shared and the Java throughput was
+still rising. Treat the median as a short-run result. The corresponding
+Go rates were 771, 723 and 714. Rust delivered 829, 835 and 842.
+
+### KVM memory after the fixes
+
+Each value is the median of three per-trial median process RSS readings
+in MiB. Shared pages may appear in more than one process. Summing
+independent medians can differ from the median of the process totals.
+The readings include the runtime, application caches and workers of
+each service. They do not measure the HTTP library in isolation.
+
+| Product and service | Java | Go | Rust |
+| --- | ---: | ---: | ---: |
+| Backend affinity | 344.46 | 83.96 | 77.40 |
+| Backend assets | 274.62 | 23.24 | 25.57 |
+| Backend communication | 463.91 | 105.94 | 85.26 |
+| Backend community | 390.54 | 127.31 | 85.20 |
+| Backend help | 278.29 | 20.13 | 16.11 |
+| Backend identity | 421.97 | 69.11 | 88.50 |
+| Backend network | 250.69 | 114.92 | 68.49 |
+| Backend payments | 262.04 | 82.38 | 78.38 |
+| Template communication | 298.54 | 23.65 | 25.78 |
+| Template help | 266.34 | 19.73 | 15.57 |
+| Template identity | 344.40 | 25.42 | 28.73 |
+| Template media | 248.04 | 20.45 | 19.95 |
+
+On Backend, the eight Rust processes together used about 102 MiB
+less RSS than Go. Network and community accounted for the largest
+differences in this direction. Identity used about 19 MiB more in Rust.
+The monolith result went the other way. Process counts, caches and CPU
+limits differ between deployments, so compare languages within a
+deployment.
+
+### Template demo profile selector
+
+The selector returned two members for a limit of eight and the same
+first member for a limit of one. Admin and operator queries returned
+one profile each. All three implementations returned matching profiles
+in the same order within each deployment.
+
+Each value below is the median time in milliseconds of 11 serial GETs
+over one connection after two preliminary requests. The mixed workload
+above uses concurrent clients and reports p95. The eligibility probe
+uses the fixed Budapest coordinates from that workload.
+
+| Deployment and server | Members, limit 8 | Member, limit 1 | Admin | Operator | Eligibility |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Monolith Java | 5.31 | 2.46 | 2.00 | 2.39 | 3.02 |
+| Monolith Go | 6.51 | 3.42 | 0.58 | 0.60 | 1.26 |
+| Monolith Rust | 2.63 | 3.44 | 2.13 | 1.91 | 1.58 |
+| KVM Java | 96.66 | 95.94 | 3.39 | 4.18 | 8.73 |
+| KVM Go | 93.37 | 91.09 | 0.82 | 0.79 | 5.95 |
+| KVM Rust | 93.01 | 92.53 | 0.89 | 0.65 | 6.56 |
+
+On the E2E seed, reading only the fields needed by the Java selector
+reduced the combined BSON size for four profiles from 2,370 to 1,519
+bytes (35.9%). This is a measurement of database documents, independent
+of the HTTP response size. The Java selector checks eligibility once
+per distinct location in the result. The timings include location
+lookups and cannot establish how much time the projection alone saved.
+
+Both deployments had two members. The monolith used one Budapest and
+one Berlin location. Both members in the KVM fixture used the same Berlin
+location. A single member still took 91–96 ms on KVM. Reducing the limit
+did little to change the measured time. The separate eligibility request
+alone cannot account for this delay. These timings do not identify
+the underlying cause.
+
+### Rust memory and throughput
+
+MSC-134.34 uses the existing [monolith measurements](#monolith-measurements-after-the-fixes)
+as the reference. Backend Go reached 1,720 requests/s at 60.84 MiB RSS.
+The Rust monolith reached 1,792 at 132.72 MiB. The Rust process used
+0.91 ms of CPU per request versus 1.39 ms in the recorded Go run.
+These figures divide total server CPU time sampled across three trials by
+completed requests. They exclude MongoDB, the client and other processes.
+They include any concurrent work inside the server.
+
+#### What was resident in the 133 MiB run
+
+The original 132.72 MiB value is a median of samples. The second trial
+ended at 132.82 MiB RSS, including 40.37 MiB of file-backed pages and
+92.46 MiB of anonymous memory, with rounding. The latter includes
+allocator memory, stacks and other mappings. That run did not record
+the allocator state. In the [separate instrumented run](#native-monolith-memory),
+the last sample had 108.80 MiB RSS with 12.42 MiB allocated and
+54.22 MiB free in glibc arenas. Those counters describe allocator space.
+They cannot tell us exactly how much of the original 132.72 MiB was idle.
+
+#### Why KVM looks different
+
+The second Backend KVM run used the same eight images per language,
+the same five reads and eight clients through the two SSH forwards.
+The order was Rust, Go, Java. Warmup lasted 60 seconds per deployment,
+followed by three 12-second trials. All measured requests returned HTTP
+200. The five decoded responses matched the KVM Java control in each
+deployment. Rust served 8% more requests/s than Go in this repeat and
+15% more in the [earlier run](#kvm-measurements-after-the-fixes).
+Individual trials overlap. Java continued to improve across its trials.
+
+| Server | Trial 1 | Trial 2 | Trial 3 | Median req/s | p95 ms | RSS MiB | Mean cores | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rust | 731 | 799 | 851 | 799 | 31.34 | 516.04 | 0.86 | 28,660 |
+| Go | 733 | 762 | 740 | 740 | 34.97 | 681.54 | 1.04 | 26,895 |
+| Java | 270 | 344 | 388 | 344 | 72.81 | 2,721.54 | 2.24 | 12,080 |
+
+RSS above sums the eight server processes during load. The next table
+uses snapshots from Linux `smaps` in MiB. PSS divides each shared page
+between its users. Anonymous and file-backed PSS are independent medians
+of the three end-of-trial snapshots. None of the sampled processes used
+swap.
+
+| Server | RSS before load | RSS after warmup | Trial PSS | Anonymous PSS | File PSS | RSS after 35 s idle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rust | 513.53 | 515.93 | 500.91 | 345.81 | 155.11 | 516.04 |
+| Go | 736.09 | 681.34 | 679.05 | 564.72 | 114.33 | 488.99 |
+| Java | 2,513.37 | 2,706.33 | 2,555.40 | 2,529.14 | 26.26 | — |
+
+The Rust services that load translation catalogs each had 54–60 MiB of
+anonymous PSS. Assets and Help used 4.25 and 3.27 MiB respectively.
+The services also differ in workers, routes and database activity.
+Each service has its own process. Even when a single service uses less
+memory than the monolith, the deployment repeats the runtime and some
+caches. Six services load the catalog independently.
+
+The two services handling the timed reads show only part of the picture.
+On Identity, Rust used 25.95 MiB more RSS than Go. Help saved 3.80 MiB.
+The remaining six services account for the reversal in the total.
+The table reports per-service medians in MiB. Go heap columns count
+resident pages mapped as Go heap, including space retained by the runtime.
+
+| Service | Rust RSS | Rust anon PSS | Rust file PSS | Go RSS | Go heap before | Go heap during | Go heap after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| affinity | 72.93 | 53.77 | 17.23 | 118.04 | 100.24 | 100.31 | 54.79 |
+| assets | 24.71 | 4.25 | 18.67 | 23.81 | 7.21 | 6.95 | 6.03 |
+| communication | 79.76 | 56.30 | 21.54 | 104.25 | 84.63 | 84.64 | 46.66 |
+| community | 87.82 | 59.98 | 25.91 | 119.75 | 97.42 | 97.43 | 69.86 |
+| help | 15.91 | 3.27 | 10.74 | 19.71 | 5.23 | 5.55 | 5.48 |
+| identity | 88.51 | 57.16 | 29.50 | 62.56 | 97.49 | 39.55 | 40.21 |
+| network | 70.28 | 55.27 | 13.08 | 109.78 | 92.08 | 92.11 | 47.18 |
+| payments | 76.13 | 55.80 | 18.43 | 122.14 | 103.66 | 103.71 | 68.71 |
+
+Go heap mappings accounted for 529.28 MiB of resident memory during the
+KVM trials. After 35 seconds idle, total Go RSS fell below Rust RSS.
+The time of the sample therefore matters. The KVM and monolith tests
+also differ in concurrency, data and transport. Their throughput numbers
+cannot isolate the cost of splitting the server.
+
+#### Rust monolith controls
+
+The Backend E2E server ran with the same database container, release
+binary and five reads. Each setting started a fresh server. Sixteen
+clients warmed it for 15 seconds and ran three 12-second trials. The
+worker override used `TOKIO_WORKER_THREADS=2`. The allocator override
+used `MALLOC_ARENA_MAX=2` on Debian with glibc. All comparisons used
+the application HTTP path and database.
+
+| Tokio workers | glibc arenas | Trial 1 | Trial 2 | Trial 3 | Median req/s | p95 ms | CPU ms/req | RSS MiB |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12 | Default | 1,603 | 1,640 | 1,766 | 1,640 | 24.95 | 0.95 | 84.61 |
+| 2 | Default | 1,790 | 1,769 | 1,730 | 1,769 | 24.24 | 0.79 | 98.26 |
+| 12 | Up to 2 | 1,477 | 1,535 | 1,511 | 1,511 | 29.08 | 1.45 | 75.45 |
+| 2 | Up to 2 | 1,764 | 1,482 | 1,519 | 1,519 | 29.06 | 0.88 | 70.20 |
+
+| Tokio workers | glibc arenas | Before load | After warmup | Anonymous | File-backed | Peak RSS |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 12 | Default | 76.45 | 83.66 | 46.89 | 37.89 | 84.99 |
+| 2 | Default | 98.24 | 98.25 | 55.59 | 42.86 | 108.30 |
+| 12 | Up to 2 | 75.25 | 75.30 | 37.66 | 37.79 | 75.58 |
+| 2 | Up to 2 | 70.07 | 70.07 | 32.32 | 37.88 | 70.32 |
+
+These memory samples are in MiB. The first reading followed response
+validation. Anonymous and file-backed RSS are medians after the three
+trials. The peak comes from the kernel high-water mark. All 235,770
+measured requests passed. The order was two workers, two workers with
+the arena limit, twelve with the limit, then the default settings.
+
+The default run used 84.61 MiB, well below the earlier 132.72 MiB
+measurement. The two builds and startup sequences differ. RSS can
+change substantially with the allocation pattern during startup. The
+[allocator samples](#native-monolith-memory) also showed free space
+retained inside glibc. A single RSS reading cannot establish the amount
+of live application data.
+
+The KVM guest has four virtual CPUs and each server container has a
+two-CPU quota. The E2E monolith had no CPU quota. Two Tokio workers on
+the monolith used 55.59 MiB of anonymous RSS, close to the 57.16 MiB
+anonymous PSS of Identity. The two deployments also differ in binary
+contents, database layout and background work. KVM uses separate real
+and demo databases. E2E shares one database and catalog.
+
+**Decision.** Leave worker and allocator settings automatic. Limiting
+arenas lowered RSS under both worker settings. Both limited runs had
+worse p95 and throughput. Reducing the worker count alone did not
+consistently lower memory. These short trials ran on a shared host.
+
+#### Where the Rust server spends time
+
+The default run's endpoint p95 values were 9.06 ms for Help, 8.47 ms
+for Privacy, 8.00 ms for Terms, 9.20 ms for eligibility and 32.88 ms
+for the eight-member demo selector. In a separate serial check, the
+median selector request took 13.69 ms. The active documents took
+1.17–1.54 ms each.
+
+The selector checks memberships and resolves eight distinct points
+through a single MongoDB aggregation with a spatial match per point.
+Over 52 sequential selector requests, MongoDB recorded 418 additional
+reads on `countryPartitions`, including background activity. This is consistent with
+416 spatial lookups across the 52 requests. Nested operations can
+overlap in MongoDB counters, so their accumulated times cannot be
+added to derive request latency. The region check and the membership
+rules stayed in place.
+
+### MSC-134.36 Rust code changes
+
+The catalog reader requests at most 1,024 messages per MongoDB batch.
+This trades more cursor round trips during refresh for smaller temporary
+buffers. The demo selector reads workspace identifiers directly from BSON.
+It still checks memberships that appear after the last requested profile.
+Template can stop at the limit because it has no membership lookup.
+
+Both builds used 12 automatic Tokio workers and default glibc settings.
+Two series reversed the build order. Each started with fresh E2E data.
+Only the application container changed between runs in a series.
+The same five reads ran with 16 clients, a 15-second warmup and three
+12-second trials per row. All 361,400 measured requests passed.
+
+| Series | Server start | Rust build | Median req/s | p95 ms | CPU ms/req | RSS MiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| A | First | Changed | 1,574 | 25.29 | 0.86 | 120.14 |
+| A | Second | Original | 1,715 | 24.09 | 0.94 | 82.33 |
+| A | Third | Changed | 1,734 | 23.03 | 0.79 | 73.45 |
+| B | First | Original | 1,739 | 23.67 | 0.93 | 146.11 |
+| B | Second | Changed | 1,627 | 25.50 | 0.85 | 73.91 |
+| B | Third | Original | 1,539 | 26.44 | 0.98 | 84.59 |
+
+Compare the first starts with each other and the restarts within each
+series. The changes reduced server CPU time per request in all three
+comparisons. On restart they saved 8.88 and 10.68 MiB. The first start
+used more memory in both series. Throughput rose on restart but fell
+on the first start. The results support a memory and CPU improvement.
+They do not establish a general speedup or a lower RSS than the recorded
+Go monolith.
+
+All four Backend catalogs and both Template catalogs matched the original
+Rust responses, as did 12 role and limit combinations per product. The
+first Template build reused an older Cargo artifact and was excluded.
+The verified build recompiled the base library and Template server.
+
+On KVM the same five reads ran with eight clients against the eight
+Rust services. All 30,240 measured requests passed and the responses
+matched Java. Combined median RSS fell from 516.04 to 377.00 MiB.
+It was 377.05 MiB after 35 seconds idle. Median throughput rose from
+799 to 844 requests/s and p95 fell from 31.34 to 29.44 ms. The two
+throughput ranges overlap (731–851 and 822–848 requests/s). The memory
+saving was already visible before load, at 513.53 versus 372.17 MiB.

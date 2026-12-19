@@ -9,7 +9,7 @@ import (
 	"github.com/fssrepository/myscoutee-server/go/common/config"
 	rates "github.com/fssrepository/myscoutee-server/go/domain/affinity/controller"
 	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
-	chataccess "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
+	affinityprivacy "github.com/fssrepository/myscoutee-server/go/domain/affinity/transport"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	platformjobs "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -19,6 +19,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := affinityprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := affinity.EnsureGraphIndexes(ctx, database); err != nil {
 			return err
@@ -43,7 +46,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	for _, registry := range registries {
 		affinity.StartGraphLayout(ctx, registry, labels[registry.DB])
 		outbox := jobs.Outbox{DB: registry.DB, Demo: registry.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}
-		affinity.RecomputeWorker{ModelStatus: platformjobs.ModelStatus{Outbox: outbox, Project: chataccess.ProjectAttachment}}.Start(ctx, db.Changes[registry.DB], registry, labels[registry.DB])
+		affinity.RecomputeWorker{ModelStatus: platformjobs.ModelStatus{Outbox: outbox}}.Start(ctx, db.Changes[registry.DB], registry, labels[registry.DB])
 	}
 	rates.Register(mux, auth, db.Redis)
 	return nil

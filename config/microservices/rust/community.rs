@@ -77,7 +77,12 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
                 }
             })
         }
-        domain::events::service::event_lifecycle_work::watch(stream, registry.db.clone());
+        domain::events::service::event_lifecycle_work::watch(
+            stream,
+            registry.db.clone(),
+            login.clone(),
+            registry.demo,
+        );
         domain::feedback::service::feedback_counter_work::watch(stream, registry.db.clone());
         domain::feedback::service::feedback_evaluation::watch(stream, registry.db.clone());
         domain::events::service::event_scheduler::watch_jobs(
@@ -131,5 +136,18 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             documents,
             labels.clone(),
         ));
-    Ok((routes, None))
+    Ok((
+        routes
+            .merge(product::domain::events::transport::routes(db)?)
+            .merge(domain::events::transport::PURGE_FEEDBACK.routes(
+                db,
+                |db, _, user| async move {
+                    domain::feedback::service::feedback_privacy::purge_feedback(&db, &user).await?;
+                    Ok(())
+                },
+            )?)
+            .merge(product::domain::content::transport::routes(db)?)
+            .merge(product::domain::feedback::transport::routes(db)?),
+        None,
+    ))
 }

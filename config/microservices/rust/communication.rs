@@ -28,14 +28,17 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         workspaces: Some(domain::groups::service::group_directory::notification_workspaces),
     };
     let login = std::sync::Arc::new(login);
+    let inbox = accounts::transport::account_notifications::NOTIFICATIONS.client()?;
     let chat_state =
-        chat::controller::chats::ChatState::new(&login, domain::chat::config::presentation());
+        chat::controller::chats::ChatState::new(&login, domain::chat::config::presentation())
+            .with_inbox(inbox.clone());
     let registries = notifications::service::scheduled_jobs(db, true);
     let connected = chat_state.clone();
-    notifications::service::notification_outbox_worker::start(
+    notifications::service::notification_outbox_worker::start_with_accounts(
         &registries,
         &login,
         std::sync::Arc::new(move |demo, chat, user| connected.connected(demo, chat, user)),
+        Some(inbox.clone()),
     );
     let observer = accounts::service::profile_status_work::StatusObserver {
         changed: domain::affinity::service::affinity_recompute_task::admin_status_changed,
@@ -88,7 +91,9 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         .merge(email::controller::routes(login.clone(), labels.clone()))
         .merge(chat::transport::chat_privacy::routes(db)?)
         .merge(notifications::transport::notification_privacy::routes(db)?)
-        .merge(chat::controller::chat_devices::routes(login.clone()))
+        .merge(chat::controller::chat_devices::remote_routes(
+            login.clone(),
+        )?)
         .merge(chat::controller::chats::routes(
             login.clone(),
             chat_state.clone(),
@@ -105,12 +110,21 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             login.clone(),
             chat_state,
         ))
-        .merge(notifications::controller::user_notifications::remote_routes(login.clone(), true)?)
+        .merge(
+            notifications::controller::user_notifications::remote_routes(
+                login.clone(),
+                true,
+                inbox,
+            ),
+        )
         .merge(
             domain::notifications::websocket::admin_notification_web_socket_handler::routes(
                 login.clone(),
                 &registries,
             ),
         );
-    Ok((routes, None))
+    Ok((
+        routes.merge(product::domain::email::transport::routes(db)?),
+        None,
+    ))
 }

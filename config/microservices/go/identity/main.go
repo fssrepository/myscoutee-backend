@@ -65,6 +65,9 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}
 	auth.Notifications = jobs.Routing{Parameters: config.NotificationParameters, Workspaces: community.NotificationWorkspaces}
 	a.identity = auth
+	if err := contracts.RegisterDeviceOwner(mux, db); err != nil {
+		return err
+	}
 	if err := contracts.RegisterNotifications(mux, db); err != nil {
 		return err
 	}
@@ -123,7 +126,11 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	if err != nil {
 		return err
 	}
-	purge := accountservice.DeletedAccountPurge{Store: store, Product: profile.ProductPurge{}, Remote: privacy}
+	product, err := profile.RemoteProductPurge()
+	if err != nil {
+		return err
+	}
+	purge := accountservice.DeletedAccountPurge{Store: store, Product: product, Remote: privacy}
 	purge.Start(ctx, registries)
 	accountservice.DeletedAccountWarning{Purge: purge, Labels: labels}.Start(ctx, registries)
 	if err := platform.RegisterUpdates(ctx, mux, auth, "myscoutee"); err != nil {

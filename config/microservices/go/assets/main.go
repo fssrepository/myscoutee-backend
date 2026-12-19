@@ -13,6 +13,7 @@ import (
 	"github.com/fssrepository/myscoutee-server/go/common/delivery/lifecycle"
 	access "github.com/fssrepository/myscoutee-server/go/domain/access/security"
 	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/controller"
+	assetsprivacy "github.com/fssrepository/myscoutee-server/go/domain/assets/transport"
 	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
 	communityCounters "github.com/fssrepository/myscoutee-server/go/domain/community/service"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
@@ -24,6 +25,9 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := assetsprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := lifecycle.EnsureIndex(ctx, database.Collection("assets")); err != nil {
 			return err

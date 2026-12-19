@@ -19,10 +19,13 @@ import (
 	communityCounters "github.com/fssrepository/myscoutee-server/go/domain/community/service"
 	contentconfig "github.com/fssrepository/myscoutee-server/go/domain/content/config"
 	content "github.com/fssrepository/myscoutee-server/go/domain/content/controller"
+	contentprivacy "github.com/fssrepository/myscoutee-server/go/domain/content/transport"
 	eventsapi "github.com/fssrepository/myscoutee-server/go/domain/events/controller"
 	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	eventsprivacy "github.com/fssrepository/myscoutee-server/go/domain/events/transport"
 	feedbackapi "github.com/fssrepository/myscoutee-server/go/domain/feedback/controller"
 	feedback "github.com/fssrepository/myscoutee-server/go/domain/feedback/service"
+	feedbackprivacy "github.com/fssrepository/myscoutee-server/go/domain/feedback/transport"
 	groupapi "github.com/fssrepository/myscoutee-server/go/domain/groups/controller"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	helpconfig "github.com/fssrepository/myscoutee-server/go/domain/help/config"
@@ -33,6 +36,18 @@ import (
 const defaultAPK = "1"
 
 func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	if err := eventsprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
+	if err := contentprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
+	if err := eventsprivacy.PurgeFeedback.Register(mux, db, feedback.PurgeFeedback); err != nil {
+		return err
+	}
+	if err := feedbackprivacy.RegisterPrivacy(mux, db); err != nil {
+		return err
+	}
 	if err := db.Across(func(database *mongo.Database) error {
 		if err := communityconfig.EnsureIndexes(ctx, database); err != nil {
 			return err

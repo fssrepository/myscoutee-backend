@@ -455,7 +455,8 @@
         "additionalProperties": false,
         "properties": {
           "completed": {
-            "const": true
+            "type": "boolean",
+            "description": "False if the membership or its grant changed before deletion."
           }
         },
         "required": [
