@@ -1,0 +1,76 @@
+{
+  "indexes": [
+    {
+      "collection": "chats",
+      "key": {
+        "ownerUserId": 1,
+        "dateIso": -1,
+        "id": 1
+      },
+      "options": {
+        "name": "chat_owner_date_id"
+      }
+    },
+    {
+      "collection": "chats",
+      "key": {
+        "ownerUserId": 1,
+        "unread": -1,
+        "dateIso": -1,
+        "id": 1
+      },
+      "options": {
+        "name": "chat_owner_relevance"
+      }
+    },
+    {
+      "collection": "activityMembers",
+      "key": {
+        "ownerType": 1,
+        "ownerId": 1,
+        "status": 1,
+        "actionAtIso": -1,
+        "userId": 1
+      },
+      "options": {
+        "name": "activity_member_parent_page"
+      }
+    },
+    {
+      "collection": "activitySubEventStageRuntime",
+      "key": {
+        "ownerId": 1
+      },
+      "options": {
+        "name": "activity_subevent_stage_runtime_owner"
+      }
+    },
+    {
+      "collection": "communityAnnouncements",
+      "key": {
+        "communityId": 1,
+        "status": 1,
+        "publishedAtIso": -1,
+        "createdAtIso": -1,
+        "_id": 1
+      },
+      "options": {
+        "name": "announcement_group_status_page"
+      }
+    },
+    {
+      "collection": "communityAnnouncements",
+      "key": {
+        "communityId": 1,
+        "status": 1,
+        "voting": 1,
+        "publishedAtIso": -1,
+        "createdAtIso": -1,
+        "_id": 1
+      },
+      "options": {
+        "name": "announcement_group_status_voting_date"
+      }
+    }
+  ]
+}

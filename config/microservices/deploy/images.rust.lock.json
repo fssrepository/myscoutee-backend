@@ -3,10 +3,10 @@
   "images": {
     "identity": {
       "source": "myscoutee-service-identity:1.6.0-rust",
-      "id": "sha256:dd327051cadcf9661e1357b86579346fa34581fba189279218577c6fe858ec57",
-      "contentFingerprint": "sha256:49054f4dcedca2f35d8ae568a7829377f9995969204a8ebb661e2c911daf16c5",
+      "id": "sha256:4156f9be063f5a55418cfb000951950b5a5a1278cb3c5d7ca98c3c82934b12c8",
+      "contentFingerprint": "sha256:8588c82ef0a6a0a3a48f6a855a9bcc39fae01828e7fc7f676a1f2133953b32df",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-identity:1.6.0-rust-dd327051cadc"
+      "reference": "docker.io/library/myscoutee-service-identity:1.6.0-rust-4156f9be063f"
     },
     "community": {
       "source": "myscoutee-service-community:1.6.0-rust",
@@ -136,10 +136,10 @@
     },
     "mongo-seed": {
       "source": "myscoutee-service-mongo-seed:1.6.0-java",
-      "id": "sha256:7fa347edaf57dc4f4640a9ed3608fd4807182ed34f808043e647085febed550f",
-      "contentFingerprint": "sha256:3f5208566f62eec760b045f30864562482cb094d7ed166ac87c435ab65ba7d7b",
+      "id": "sha256:acd0f83b4402791f6cc9fe56d2e50c982e79641408f24c4fcf3f96f311163679",
+      "contentFingerprint": "sha256:434a18663fb3bd59e9088788ca68c1442c3cd643afdad14579e1de9ae2a1ef44",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-mongo-seed:1.6.0-java-7fa347edaf57"
+      "reference": "docker.io/library/myscoutee-service-mongo-seed:1.6.0-java-acd0f83b4402"
     }
   }
 }

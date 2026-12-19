@@ -76,194 +76,6 @@ target_collection_name() {
 }
 
 
-migrate_deployment_configuration_v3() {
-  local target_db="$1"
-
-  mongosh \
-    --host "${mongo_host}" \
-    --port "${mongo_port}" \
-    --username "${mongo_username}" \
-    --password "${mongo_password}" \
-    --authenticationDatabase "${target_db}" \
-    --quiet \
-    "${target_db}" \
-    --eval "
-const deploymentConfigurations =
-    db.getCollection('deploymentConfigurations');
-deploymentConfigurations.updateOne(
-  {
-    _id: 'deployment-configuration',
-    schemaVersion: 2
-  },
-  [
-    {
-      \$set: {
-        privacyContact: {
-          \$cond: [
-            { \$eq: [{ \$type: '\$privacyContact' }, 'missing'] },
-            {
-              dataControllerName: '',
-              privacyContactEmail: ''
-            },
-            '\$privacyContact'
-          ]
-        },
-        schemaVersion: 3,
-        version: {
-          \$add: [
-            { \$ifNull: ['\$version', 0] },
-            1
-          ]
-        }
-      }
-    }
-  ]
-);
-" >/dev/null
-}
-
-migrate_deployment_configuration_v4() {
-  local target_db="$1"
-
-  mongosh \
-    --host "${mongo_host}" \
-    --port "${mongo_port}" \
-    --username "${mongo_username}" \
-    --password "${mongo_password}" \
-    --authenticationDatabase "${target_db}" \
-    --quiet \
-    "${target_db}" \
-    --eval "
-const deploymentConfigurations =
-    db.getCollection('deploymentConfigurations');
-const legacyUntouchedBranding = {
-  \$and: [
-    { \$eq: ['\$branding.productName', 'MyScoutee'] },
-    { \$in: ['\$branding.logoCharacterIndex', [null, 0]] },
-    { \$eq: ['\$branding.homeLabel', 'Your preferences come first'] },
-    { \$eq: ['\$branding.logoUrl', 'assets/logo/heart.webp'] },
-    { \$eq: ['\$branding.themePreset', 'AURORA'] },
-    { \$eq: ['\$branding.revision', 0] }
-  ]
-};
-deploymentConfigurations.updateOne(
-  {
-    _id: 'deployment-configuration',
-    schemaVersion: 3
-  },
-  [
-    {
-      \$set: {
-        'branding.themePreset': {
-          \$cond: [
-            legacyUntouchedBranding,
-            'VIOLET',
-            '\$branding.themePreset'
-          ]
-        },
-        schemaVersion: 4,
-        version: {
-          \$add: [
-            { \$ifNull: ['\$version', 0] },
-            1
-          ]
-        }
-      }
-    }
-  ]
-);
-deploymentConfigurations.updateOne(
-  {
-    _id: 'deployment-configuration',
-    schemaVersion: 4,
-    'branding.productName': 'MyScoutee',
-    'branding.logoCharacterIndex': { \$in: [null, 0] },
-    'branding.homeLabel': 'Your preferences come first',
-    'branding.logoUrl': 'assets/logo/heart.webp',
-    'branding.themePreset': 'AURORA',
-    'branding.revision': 0
-  },
-  {
-    \$set: {
-      'branding.themePreset': 'VIOLET'
-    },
-    \$inc: {
-      version: 1
-    }
-  }
-);
-" >/dev/null
-}
-
-migrate_deployment_configuration_v5() {
-  local target_db="$1"
-
-  mongosh \
-    --host "${mongo_host}" \
-    --port "${mongo_port}" \
-    --username "${mongo_username}" \
-    --password "${mongo_password}" \
-    --authenticationDatabase "${target_db}" \
-    --quiet \
-    "${target_db}" \
-    --eval "
-const deploymentConfigurations =
-    db.getCollection('deploymentConfigurations');
-deploymentConfigurations.updateOne(
-  {
-    _id: 'deployment-configuration',
-    schemaVersion: 4
-  },
-  [
-    {
-      \$set: {
-        integration: {
-          \$cond: [
-            { \$eq: [{ \$type: '\$integration' }, 'missing'] },
-            { publicBaseUrl: null },
-            '\$integration'
-          ]
-        },
-        schemaVersion: 5,
-        version: {
-          \$add: [
-            { \$ifNull: ['\$version', 0] },
-            1
-          ]
-        }
-      }
-    }
-  ]
-);
-" >/dev/null
-}
-
-migrate_deployment_exchange_rate_source() {
-  local target_db="$1"
-  local jsonfile="$2"
-
-  # Apply the same additive seed migration in dev and packaged installations.
-  # Explicit operator values (including an empty/disabled source) stay intact.
-  MONGO_EXCHANGE_SEED_PATH="${jsonfile}" mongosh \
-    --host "${mongo_host}" --port "${mongo_port}" \
-    --username "${mongo_username}" --password "${mongo_password}" \
-    --authenticationDatabase "${target_db}" --quiet "${target_db}" --eval '
-const seed = EJSON.parse(require("fs").readFileSync(process.env.MONGO_EXCHANGE_SEED_PATH, "utf8"))[0];
-const source = seed?.payment?.exchangeRateUrl;
-if (typeof source === "string") {
-  const conditions = [{ "payment.exchangeRateUrl": { $exists: false } }];
-  // Replace only the retired, exact demo default; never a custom URL.
-  if (source === "http://payment-simulator:18082/exchange-rates/eurofxref.xml") {
-    conditions.push({ "payment.exchangeRateUrl": "http://exchange-rate-simulator:18083/eurofxref.xml" });
-  }
-  db.getCollection("deploymentConfigurations").updateOne(
-    { _id: "deployment-configuration", $or: conditions },
-    { $set: { "payment.exchangeRateUrl": source }, $inc: { version: 1 } }
-  );
-}
-' >/dev/null
-}
-
 import_exchange_rate_seed() {
   import_insert_only_seed "$1" "$2"
 }
@@ -294,15 +106,6 @@ import_app_settings_seed() {
 import_deployment_configuration_seed() {
   local target_db="$1"
   local jsonfile="$2"
-
-  # Deployment configuration is mutable operator state. In-place seed
-  # migrations advance its schema without replacing operator-owned fields.
-  # V4 only changes the legacy Aurora theme when branding is demonstrably the
-  # untouched historical default; every operator-saved theme is preserved.
-  migrate_deployment_configuration_v3 "${target_db}"
-  migrate_deployment_configuration_v4 "${target_db}"
-  migrate_deployment_configuration_v5 "${target_db}"
-  migrate_deployment_exchange_rate_source "${target_db}" "${jsonfile}"
 
   import_singleton_seed "${target_db}" "${jsonfile}" deploymentConfigurations deployment-configuration
 }
@@ -629,6 +432,7 @@ db.getCollection('assetRequests').createIndex({ status: 1, requestedAtIso: 1, us
         --quiet \
         "${target_db}" \
         --eval "
+db.getCollection('activityMembers').createIndex({ ownerType: 1, ownerId: 1, status: 1, actionAtIso: -1, userId: 1 }, { name: 'activity_member_parent_page' });
 db.getCollection('activityMembers').createIndex({ syncKey: 1 }, { name: 'activity_member_sync_key', unique: true, sparse: true });
 db.getCollection('activityMembers').createIndex({ ownerType: 1, ownerId: 1, userId: 1 }, { name: 'activity_member_owner_user', unique: true });
 db.getCollection('activityMembers').createIndex({ ownerType: 1, ownerId: 1, actionAtIso: -1 }, { name: 'activity_member_owner_action' });
@@ -654,6 +458,23 @@ db.getCollection('activityResources').createIndex({ ownerId: 1, subEventId: 1, a
 db.getCollection('activityResources').createIndex({ assetOwnerUserId: 1, ownerId: 1 }, { name: 'activity_resource_owner_key' });
 " >/dev/null
       ;;
+    activitySubEventStageRuntime)
+      mongosh --host "${mongo_host}" --port "${mongo_port}" \
+        --username "${mongo_username}" --password "${mongo_password}" \
+        --authenticationDatabase "${target_db}" --quiet "${target_db}" \
+        --eval "
+db.getCollection('activitySubEventStageRuntime').createIndex({ ownerId: 1 }, { name: 'activity_subevent_stage_runtime_owner' });
+" >/dev/null
+      ;;
+    communityAnnouncements)
+      mongosh --host "${mongo_host}" --port "${mongo_port}" \
+        --username "${mongo_username}" --password "${mongo_password}" \
+        --authenticationDatabase "${target_db}" --quiet "${target_db}" \
+        --eval "
+db.getCollection('communityAnnouncements').createIndex({ communityId: 1, status: 1, publishedAtIso: -1, createdAtIso: -1, _id: 1 }, { name: 'announcement_group_status_page' });
+db.getCollection('communityAnnouncements').createIndex({ communityId: 1, status: 1, voting: 1, publishedAtIso: -1, createdAtIso: -1, _id: 1 }, { name: 'announcement_group_status_voting_date' });
+" >/dev/null
+      ;;
     chats)
       mongosh \
         --host "${mongo_host}" \
@@ -667,6 +488,8 @@ db.getCollection('activityResources').createIndex({ assetOwnerUserId: 1, ownerId
 db.getCollection('chats').createIndex({ ownerUserId: 1, id: 1 }, { name: 'chat_owner_public_id', unique: true });
 db.getCollection('chats').createIndex({ id: 1 }, { name: 'chat_public_id_lookup' });
 db.getCollection('chats').createIndex({ ownerUserId: 1, dateIso: -1 }, { name: 'chat_owner_date' });
+db.getCollection('chats').createIndex({ ownerUserId: 1, dateIso: -1, id: 1 }, { name: 'chat_owner_date_id' });
+db.getCollection('chats').createIndex({ ownerUserId: 1, unread: -1, dateIso: -1, id: 1 }, { name: 'chat_owner_relevance' });
 db.getCollection('chats').createIndex({ memberIds: 1, dateIso: -1 }, { name: 'chat_member_date' });
 db.getCollection('chats').createIndex({ channelType: 1, dateIso: -1 }, { name: 'chat_channel_date' });
 " >/dev/null

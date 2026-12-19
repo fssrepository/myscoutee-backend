@@ -412,6 +412,10 @@ Array.from(new Set(configuredDatabases)).forEach(databaseName => {
     { name: 'qmau_outbox_idempotency', unique: true }
   );
 
+  portalDb.activitySubEventStageRuntime.createIndex(
+    { ownerId: 1 },
+    { name: 'activity_subevent_stage_runtime_owner' }
+  );
   portalDb.activityResources.createIndex(
     { syncKey: 1 },
     { name: 'activity_resource_sync_key', unique: true, sparse: true }
@@ -549,6 +553,26 @@ Array.from(new Set(configuredDatabases)).forEach(databaseName => {
     { name: 'chat_owner_date' }
   );
   portalDb.chats.createIndex(
+    { ownerUserId: 1, dateIso: -1, id: 1 },
+    { name: 'chat_owner_date_id' }
+  );
+  portalDb.chats.createIndex(
+    { ownerUserId: 1, unread: -1, dateIso: -1, id: 1 },
+    { name: 'chat_owner_relevance' }
+  );
+  portalDb.activityMembers.createIndex(
+    { ownerType: 1, ownerId: 1, status: 1, actionAtIso: -1, userId: 1 },
+    { name: 'activity_member_parent_page' }
+  );
+  portalDb.communityAnnouncements.createIndex(
+    { communityId: 1, status: 1, publishedAtIso: -1, createdAtIso: -1, _id: 1 },
+    { name: 'announcement_group_status_page' }
+  );
+  portalDb.communityAnnouncements.createIndex(
+    { communityId: 1, status: 1, voting: 1, publishedAtIso: -1, createdAtIso: -1, _id: 1 },
+    { name: 'announcement_group_status_voting_date' }
+  );
+  portalDb.chats.createIndex(
     { memberIds: 1, dateIso: -1 },
     { name: 'chat_member_date' }
   );
@@ -587,6 +611,52 @@ Array.from(new Set(configuredDatabases)).forEach(databaseName => {
   portalDb.chatMessages.createIndex(
     { sentAtIso: 1, 'senderAvatar.id': 1, deletedAtIso: 1 },
     { name: 'chat_message_qmau_window' }
+  );
+
+  // Retain the empty collections and index definitions present after the 1.5.2 upgrade.
+  portalDb.eventFeedbackStates.createIndex(
+    { syncKey: 1 },
+    { name: 'event_feedback_state_sync_key', unique: true, sparse: true }
+  );
+  portalDb.eventFeedbackStates.createIndex(
+    { viewerUserId: 1, eventId: 1 },
+    { name: 'event_feedback_state_user_event', unique: true }
+  );
+  portalDb.eventFeedbackStates.createIndex(
+    { viewerUserId: 1, updatedDate: -1 },
+    { name: 'event_feedback_state_user_updated' }
+  );
+  portalDb.eventFeedbackStates.createIndex(
+    { eventId: 1, updatedDate: -1 },
+    { name: 'event_feedback_state_event_updated' }
+  );
+  portalDb.eventFeedbackStates.createIndex(
+    { removed: 1, submittedAtIso: 1, viewerUserId: 1, eventId: 1 },
+    { name: 'event_feedback_state_qmau_window' }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { syncKey: 1 },
+    { name: 'event_feedback_answer_sync_key', unique: true, sparse: true }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { viewerUserId: 1, eventId: 1, cardId: 1 },
+    { name: 'event_feedback_answer_user_event_card', unique: true }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { viewerUserId: 1, eventId: 1 },
+    { name: 'event_feedback_answer_user_event' }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { viewerUserId: 1, eventId: 1, submittedAtIso: -1 },
+    { name: 'event_feedback_answer_user_event_submitted' }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { eventId: 1, submittedAtIso: -1 },
+    { name: 'event_feedback_answer_event_submitted' }
+  );
+  portalDb.eventFeedbackAnswers.createIndex(
+    { targetUserId: 1, submittedAtIso: -1 },
+    { name: 'event_feedback_answer_target_user_submitted' }
   );
 
   portalDb.feedbackStates.createIndex(

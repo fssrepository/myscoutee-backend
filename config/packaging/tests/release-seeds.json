@@ -405,6 +405,12 @@
         "prefix": "pm_sim_"
       }
     ],
-    "schemaVersions": []
+    "schemaVersions": [
+      {
+        "collection": "deploymentConfigurations",
+        "field": "schemaVersion",
+        "value": "1.6.0"
+      }
+    ]
   }
 }

@@ -36,7 +36,7 @@
         && process.env.MANUAL_QA_CHECKPOINT_ID === 'DEPLOY-EXTERNAL-CONFIG-001'
         && ['deploy-external-config', 'browser-sessions'].includes(process.env.MANUAL_QA_SCENARIO)) {
       const marker = collection('deploymentConfigurations').findOne({_id: 'deployment-configuration'});
-      if (Number(marker?.schemaVersion) !== 5 || marker?.firebase?.active !== true) {
+      if (marker?.schemaVersion !== '1.6.0' || marker?.firebase?.active !== true) {
         fail('Configured VMware Firebase baseline is unavailable.');
       }
       return;
@@ -53,7 +53,7 @@
     }
     const marker = collection("deploymentConfigurations").findOne({
       _id: "deployment-configuration",
-      schemaVersion: 5
+      schemaVersion: '1.6.0'
     });
     const contact = marker && marker.privacyContact ? marker.privacyContact : {};
     if (!marker

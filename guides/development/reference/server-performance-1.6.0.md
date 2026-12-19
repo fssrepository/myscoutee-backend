@@ -20,7 +20,8 @@ results, the [HTTP server decision](#http-server-decision) and the
 [Rust memory and throughput analysis](#rust-memory-and-throughput)
 compares the monolith with the eight services on KVM. The
 [code comparison](#msc-13436-rust-code-changes) separates first starts
-from restarts.
+from restarts. See [backend list latency](#msc-136-backend-list-latency)
+for the MSC-136 comparison.
 
 ## Monolith public reads
 
@@ -793,13 +794,71 @@ It was 377.05 MiB after 35 seconds idle. Median throughput rose from
 throughput ranges overlap (731–851 and 822–848 requests/s). The memory
 saving was already visible before load, at 513.53 versus 372.17 MiB.
 
+## MSC-136 backend list latency
+
+The Java query for three selected services went from 44.50 ms to 14.97
+and 17.78 ms at the median. Go served the final chat page faster in both
+runs, but its first page took longer. Rust improved on the first chat
+page. The service query already filtered by ID in Go and Rust. Neither
+showed a speedup there.
+
+Each cell shows **median / p95 in milliseconds**. One HTTP client sent
+15 warm-up requests and 35 timed requests per query to each local E2E
+monolith. The first run used fresh databases per server. The repeat
+switched servers on one database. Ordered IDs, totals and cursors matched
+the MSC-135 baseline for all three queries.
+
+| Server | Request | MSC-135 | MSC-136 | MSC-136 repeat |
+| --- | --- | ---: | ---: | ---: |
+| Java | Chats, first page | 34.26 / 44.53 | 34.16 / 52.12 | 39.51 / 60.55 |
+| Java | Chats, final page | 42.75 / 94.24 | 21.76 / 55.05 | 21.71 / 28.24 |
+| Java | Selected services | 44.50 / 81.35 | 14.97 / 24.01 | 17.78 / 57.77 |
+| Go | Chats, first page | 11.79 / 20.86 | 16.57 / 18.56 | 15.81 / 18.00 |
+| Go | Chats, final page | 15.88 / 20.03 | 6.82 / 8.42 | 6.29 / 10.93 |
+| Go | Selected services | 4.91 / 11.38 | 5.78 / 12.76 | 5.52 / 8.98 |
+| Rust | Chats, first page | 20.65 / 28.76 | 9.52 / 11.21 | 10.40 / 15.28 |
+| Rust | Chats, final page | 12.51 / 19.62 | 12.17 / 24.67 | 9.72 / 11.84 |
+| Rust | Selected services | 4.48 / 5.38 | 5.89 / 13.42 | 4.69 / 8.33 |
+
+The chat requests used `/activities/chats/page` sorted by unread count
+with a limit of 12. The first page returned 12 of 1,320 conversations.
+Offset 1,317 returned the last three, so the server could infer the
+total without a separate count. The service request used three
+`serviceIds` out of 1,200 seeded offerings at `/service-offerings`.
+These short runs on a shared workstation measure request latency.
+They do not isolate the effect of an index or establish peak throughput.
+
+### Go follow-up on one MongoDB instance
+
+The first-page slowdown above did not reproduce consistently. With the
+same Go image and database, consecutive first-page medians ranged from
+10.16 to 16.90 ms. MongoDB showed a separate scan for event stage data.
+After adding the existing Java `ownerId` index to the shared MongoDB
+setup, Java, Go and Rust all used it. That lookup examined zero documents
+instead of five for the same four owner IDs.
+
+The final comparison used the same database throughout. It ran the new
+image twice, the previous image twice with the six new indexes hidden,
+then the new image twice with those indexes restored. Each run had 10
+warm-ups and 35 timed requests per query. The ranges below show the
+lowest and highest run medians in milliseconds.
+
+| Request | MSC-135 | MSC-136 with six indexes |
+| --- | ---: | ---: |
+| Chats, first page | 15.88–21.63 | 10.16–17.06 |
+| Chats, final page | 11.36–11.49 | 6.61–10.53 |
+| Selected services | 4.93–8.27 | 4.44–9.23 |
+
+Only the final chat page was consistently faster in this comparison.
+The first-page and service ranges overlapped.
+
 ## MSC-136 JavaScript loading before pagination
 
 Chrome loaded the production web builds against the Go E2E servers.
 Each row counts additional scripts requested at that step. The first run
 used a hard reload with caching disabled. After priming the cache, a normal
 reload and the same demo login reused every script. The file names and
-decoded sizes matched between runs. These are the initial measurements for 136.01.
+decoded sizes matched between runs. Use these measurements as the baseline for client changes.
 
 | Client commit | Step | Scripts | Cold transfer B | Decoded B | Warm transfer B | Cache hits |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

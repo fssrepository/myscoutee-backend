@@ -13,10 +13,6 @@
       "owner": "package",
       "path": "tests/consumer/client/client-tools-test.sh"
     },
-    "compact-guide-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/compact-guide-migration-test.py"
-    },
     "compose-firebase-path-test.sh": {
       "owner": "package",
       "path": "tests/consumer/deployment/compose-firebase-path-test.sh"
@@ -33,25 +29,9 @@
       "owner": "package",
       "path": "tests/consumer/debian/debian-tls-lifecycle-test.sh"
     },
-    "default-help-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/default-help-migration-test.py"
-    },
-    "default-help-v5-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/default-help-v5-migration-test.py"
-    },
     "demo-location-seed-test.mjs": {
       "owner": "package",
       "path": "tests/consumer/mongo/demo/demo-location-seed-test.mjs"
-    },
-    "demo-profile-details-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/demo/demo-profile-details-migration-test.py"
-    },
-    "demo-profile-lifecycle-test.mjs": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/demo/demo-profile-lifecycle-test.mjs"
     },
     "demo-reset-seed-test.mjs": {
       "owner": "package",
@@ -64,10 +44,6 @@
     "deployment-asset-cache-test.mjs": {
       "owner": "package",
       "path": "tests/consumer/deployment/deployment-asset-cache-test.mjs"
-    },
-    "deployment-configuration-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/configuration/deployment-configuration-migration-test.py"
     },
     "deployment-http-test.mjs": {
       "owner": "package",
@@ -88,14 +64,6 @@
     "exchange-rate-configuration-test.py": {
       "owner": "package",
       "path": "tests/consumer/mongo/configuration/exchange-rate-configuration-test.py"
-    },
-    "feedback-access-migration-test.mjs": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/configuration/feedback-access-migration-test.mjs"
-    },
-    "four-language-content-test.mjs": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/four-language-content-test.mjs"
     },
     "i18n-runtime-seed-sync-test.sh": {
       "owner": "package",
@@ -165,14 +133,6 @@
       "owner": "package",
       "path": "tests/consumer/deployment/registry-packaging-test.sh"
     },
-    "release-catalog-parity-runtime-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/release-catalog-parity-runtime-test.py"
-    },
-    "release-catalog-parity-test.mjs": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/catalogs/release-catalog-parity-test.mjs"
-    },
     "release-project-test.sh": {
       "owner": "package",
       "path": "tests/consumer/release/release-project-test.sh"
@@ -180,10 +140,6 @@
     "release-seed-selection-test.mjs": {
       "owner": "package",
       "path": "tests/consumer/mongo/release/release-seed-selection-test.mjs"
-    },
-    "release-system-defaults-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/configuration/release-system-defaults-test.py"
     },
     "restart-update-stack-test.sh": {
       "owner": "package",
@@ -200,14 +156,6 @@
     "seed-singleton-preservation-test.py": {
       "owner": "package",
       "path": "tests/consumer/mongo/seed-singleton-preservation-test.py"
-    },
-    "seeded-image-migration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/media/seeded-image-migration-test.py"
-    },
-    "seeded-media-integration-test.py": {
-      "owner": "package",
-      "path": "tests/consumer/mongo/media/seeded-media-integration-test.py"
     },
     "seeded-media-test.py": {
       "owner": "package",
