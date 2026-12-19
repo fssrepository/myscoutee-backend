@@ -2,13 +2,13 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 18 / 33 | 134.05, 134.15, 134.21–22 | [134.23](#background-batches) |
+| MSC-134 · Server | 18 / 33 | 134.05, 134.15, 134.21–26 | [134.27](#integration-delivery-and-scheduled-messages) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
 Keep item numbers stable when priorities change. Check an item off after
-the affected implementations have passed their focused checks. Aim for
-10–20 items per monolith run. Verify KVM once at the end of MSC-134.
+the affected implementations have passed their focused checks. The closing batch groups
+134.05, 134.15 and 134.21–33. Verify KVM once at the end of MSC-134.
 Keep profiles and npm builds serial.
 
 The first batch covers 134.01–04, 134.06–09 and 134.19–20. It passed
@@ -172,40 +172,41 @@ including database queries and API cursors, for MSC-136.
 
 #### Tournament results for recurring events
 
-- [ ] **134.21** Backend — Check the final-stage audience and winner lookup across two
-  events with the same stage ID and two occurrences with different winners.
-  In Java 1.5.2, `tournamentStageAudienceUserIds` searches legacy group IDs by
-  stage prefix and falls back to the event audience. Room memberships use
-  event-qualified IDs. `applyGeneratedSlotStageAction` also passes the parent
-  to `resolveTournamentResultSummary`, while score entries belong to the
-  occurrence. Verify which stored membership takes precedence before changing
-  recipients, result notifications or the winner announcement in chat.
+- [ ] **134.21** Backend — Stage notices use the occurrence's room or canonical group
+  instead of a stage prefix. Legacy rows require membership of that event.
+  Final scores and chat winners use the occurrence ID. Verify different
+  winners across two occurrences and duplicate stage IDs in separate events.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/3ed1094999d2f769675e62596066316790e4703f)
 
 #### Scheduled tournament advancement
 
-- [ ] **134.22** Backend — Compare the next round after an organizer starts it and after
-  the scheduled review runs without a signed-in user. In Java 1.5.2 the
-  leaderboard reads room membership through `queryMembers`, which checks the
-  current actor. Stored room rows prevent fallback to group membership even
-  when the viewer gets an empty list. Verify advancement and outcome notices
-  with room-only participants before changing the scheduler's access path.
+- [ ] **134.22** Backend — Scheduled and organizer-triggered advancement now use the same
+  stored roster. Verify room-only players and ensure that removed members
+  and placeholder seats cannot advance. Viewer permissions still apply to
+  the public leaderboard.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/3ed1094999d2f769675e62596066316790e4703f)
 
 #### Background batches
 
-- [ ] **134.23** Both products — Check large chats in `ChatPrivacyService`. Account
-  cleanup makes two passes in pages of 100 ordered by send time. Verify
-  that concurrent arrivals and tied timestamps cannot leave messages or
-  quoted text behind. Keep this separate from interactive chat pagination.
-- [ ] **134.24** Backend — Check `CommunityAnnouncementsService.closeDue`,
-  `CommunityCaseCounterWork` and `CommunityVoteCounterWork` with more than
-  one batch. Verify coverage when records leave the query during processing.
+- [ ] **134.23** Both products — Shared cleanup follows the indexed message ID within
+  one chat and redacts quoted text after processing the source messages.
+  A late reply checks the source before saving. Verify tied send times,
+  concurrent replies and recovery on the template and backend.
+  [Shared change](https://github.com/fssrepository/myscoutee-base/commit/f1099e7)
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/1ec541314fe56f0c35ea3e5ac5af0724981fe454)
+- [ ] **134.24** Backend — Java closure and counter workers now consume a sorted MongoDB
+  cursor like Go and Rust. Verify multiple batches including ineligible
+  communities before the first eligible vote. Keep the 100 eligible limit.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/18ad7ada3dfd0ff9273c7fe94b0e50312d509053)
 
 #### Integration delivery and scheduled messages
 
-- [ ] **134.25** Backend — Compare multiple rapid saves of the same event, asset or
-  participant with Java's save callbacks. Go and Rust read the current row
-  for each change stream key. Check intermediate values, deletes and writes
-  during a database outage before promising historical snapshots or replay.
+- [ ] **134.25** Backend — The native stream forwards projected insert and replacement
+  data to the existing integration listener. Partial updates still read the
+  current document. Hard deletes do not publish save callbacks. Check rapid
+  writes and interruption. Reconnecting refreshes subscription state and
+  does not guarantee replay of missing writes.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/3a00cb3763e74644ad1a720a7a200baf2a9ef578)
 - [ ] **134.26** Backend — Compare the two native cron parsers with Spring before using
   custom expressions with `L`, `W`, `#`, Sunday 7 or both day fields set.
   Check cancellation during a recipient batch and recovery after a worker
