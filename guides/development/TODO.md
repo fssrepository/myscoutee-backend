@@ -2,7 +2,7 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 10 / 33 | 134.05, 134.10–18 | [134.21](#tournament-results-for-recurring-events) |
+| MSC-134 · Server | 18 / 33 | 134.05, 134.15, 134.21–22 | [134.23](#background-batches) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
@@ -17,7 +17,9 @@ passed 95 monolith checks. The five public responses matched the Java
 1.5.2 control. KVM verification is still pending for this batch.
 
 The second batch covers 134.05 and 134.10–18. All 307 targeted Java tests,
-the Go suite and the Rust suite passed. Monolith checks are in progress.
+the Go suite and the Rust suite passed. Each monolith passed 95 checks and
+six additional scenarios. The five public reads matched Java 1.5.2.
+The tested server revision was `24c492b0`. KVM checks remain pending.
 Asset and event IDs, payment ownership, cancellation, manager changes and
 calendar ownership are backend features. The template has no equivalent
 services for these checks.
@@ -65,12 +67,13 @@ including database queries and API cursors, for MSC-136.
   moderation decisions during account status changes. The conditional write
   also checks for holds imposed after the initial read.
   [Server change](https://github.com/fssrepository/myscoutee-server/commit/761da1554d2126ff97b4f0e5da07eb24536c6796)
-- [ ] **134.05** Backend — Reproduced on Java, Go and Rust with a simulated
-  interrupted run in an isolated group. After both the task lease and
-  scheduler timeout expired, the control task completed. The expired task
-  stayed running and counted alongside a valid lease. Verify safe recovery
-  after a real interruption, including stale worker completion, pending
-  counts, notifications and attachment updates after a partial write.
+- [ ] **134.05** Backend — All three workers now reclaim expired leases and
+  reject stale completions. A simulated interruption left only the active
+  lease running and reduced the count from three to one. The follow-up
+  persists the attachment revision and notification with the status write.
+  Verify recovery after a real interruption and a lost delivery reply in
+  the next batch.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/8487f20d672353060ee72edc3068e1f99d69036c)
 
 #### Member list replacement
 
@@ -96,73 +99,63 @@ including database queries and API cursors, for MSC-136.
 
 #### Asset identifiers
 
-- [ ] **134.10** Backend — Verify isolation if two owners submit the same asset ID through
-  `upsert` or `replace`. The unique index covers `ownerUserId` and `assetId`
-  together, but `findByAssetId` and `assetRequestProjectionId` omit the owner.
-  The local demo and E2E seeds have 50 and 300 distinct IDs respectively,
-  with no duplicates. The production seed is empty. Check deployed data
-  and concurrent creates before changing the index.
+- [x] **134.10** Backend — Two simultaneous creates for the same asset ID kept a single
+  owner on all three servers. New assets use the existing unique sync key.
+  Replacement checks all new IDs before removing old assets. No index
+  migration or production data inspection was performed.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/21ab80d2ce19be4f3deab3e303bafe6ccf89211c)
 
 ### 2. Protect payments and booking data
 
 #### Event synchronization
 
-These are checks against Java 1.5.2. The end-to-end outcomes are unverified.
-
-- [ ] **134.11** Backend — Verify the payer, event and slot before saving an event
-  with a payment session. `ActivitiesEventsService.sync` calls
-  `PaymentService.recordEventJoin` without a user ID. Trace the existing
-  binding through `recordBooking` and confirm that a rejected request leaves
-  both records unchanged. Include retries of the original booking.
-- [ ] **134.12** Backend — Check event ID collisions during creation. The initial lookup
-  uses owner and source ID, while membership and runtime updates use source ID.
-  Distinguish intentional copies of the same event from unrelated events
-  with the same identifier. Verify permissions, workspace boundaries and
-  concurrent creation before changing any index or stored data.
+- [x] **134.11** Backend — All three servers refused an unrelated payment before creating
+  the event. The original payment was unchanged. Tests cover payer, event,
+  occurrence and an identical retry.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/e55e793f77601f980db2b0c8c155b698df8cfde1)
+- [x] **134.12** Backend — New canonical events use a shared document ID per source.
+  Concurrent creates with different owners and sync keys retained one
+  owner on all three servers. Existing membership copies keep their IDs.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/375c4f9862b5c219719dc86a3f334d64e5b0fd79)
 
 #### Booking cancellations and payment providers
 
-- [ ] **134.13** Backend — Verify payer and asset ownership before a request changes a
-  payment in Java. `PaymentService.recordBooking` sets the payer and source
-  from the request. Also test removing a paid request through `saveRequests`.
-  `preserveRequestAudits` retains deleted IDs and `syncAssetRequestPayments`
-  can skip cancellation when an ID remains with an unchanged or empty session.
-  Check which flows have already settled the payment before changing this.
+- [x] **134.13** Backend — Asset booking writes validate the payment and payer before
+  saving. Removing a paid request settles it once, even when the deleted
+  request remains in the audit history. The simulator confirmed that
+  repeating the removal did not change either payment.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/e55e793f77601f980db2b0c8c155b698df8cfde1)
 
-- [ ] **134.14** Backend — Trace the provider outcome for the Java v1.5.2
-  `PaymentService.cancelBooking` path used by `cancelAssetBooking` and
-  `cancelEventBooking`. It can record a policy refund and its history locally.
-  An authorized payment keeps its hold with the note
-  `Authorization release pending.` The unit tests check the local fields.
-  Verify the matching refund or release at the simulator, including a retry
-  after interruption and a previous partial refund. Check this separately
-  from `completeEventCancellation`, which calls the provider refund flow.
+- [x] **134.14** Backend — On each server the simulator released an authorization and
+  returned 30 against an existing refund of 20 for a target of 50. A second
+  removal kept the total at 50. Java checks resuming a saved refund.
+  Live merchant payments were outside this test.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/f8144e18e4dda21dd6a7439058bcc8643f691982)
 
 #### Asset manager changes
 
-- [ ] **134.15** Backend — Test an interrupted handover of a paid assignment. In
-  `takeOverScopedBorrowedAsset` the resource manager changes before the
-  booking and refund finish. A retry can see the new manager and return
-  early. Verify the stored assignment, both payments and the refund after
-  a lost reply at each write. Avoid repeating a completed refund.
+- [ ] **134.15** Backend — The asset stores the pending assignment and both payment
+  references before changing the manager. A Java test covers a lost reply.
+  Check the intermediate writes and the final provider total across all
+  three implementations in the next batch.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/2c91f804075aea4f769b3678aef26ef938d43b30)
 
-- [ ] **134.16** Backend — Check concurrent changes during `AssetsService.makeManager`.
-  The membership write happens before the asset version check. The existing
-  Java test checks that a conflict sends no notification or affinity task.
-  Verify the persisted role and booking data after a conflict as well, including
-  revocation when the grant changes between the read and the delete.
+- [x] **134.16** Backend — The asset version check now precedes the role grant. A stale
+  membership change can only undo its own booking write. The grant,
+  author and revision must still match on revocation. Focused Java tests
+  cover conflicts and delegated managers.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/f89b80a25cf2cbb23d76a15bceec1c20caa6954e)
 
 #### Asset calendars
 
-- [ ] **134.17** Backend — Check the calendar for a signed-in workspace profile whose
-  user ID differs from its account ID. `AssetsService` looks up owned assets
-  by account, while `AssetAvailabilityService.readActor` uses the profile ID
-  for the owner filter on `assetRequests`. Verify expected visibility for
-  linked profiles and unrelated users before changing that filter.
-- [ ] **134.18** Backend — Check existing handovers for booking rows in `assetRequests`
-  that still refer to the former owner. The MSC-133 fix transfers rows on new
-  takeovers. Check recovery if a write fails between updating the asset and
-  its bookings.
+- [x] **134.17** Backend — Calendar ownership follows the account ID for linked
+  profiles. The profile remains the actor for membership decisions.
+  The focused checks cover account ownership and restricted visibility.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/498fedcac8e0f3d346b081adb67eac627e4b2a65)
+- [x] **134.18** Backend — Each server recovered an interrupted booking transfer from
+  pending lifecycle work. All 117 demo and 698 E2E seed requests matched
+  the corresponding asset owner. No live database was inspected.
+  [Server change](https://github.com/fssrepository/myscoutee-server/commit/498fedcac8e0f3d346b081adb67eac627e4b2a65)
 
 ### 3. Fix event processing and background jobs
 

@@ -2770,6 +2770,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "moderationStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
