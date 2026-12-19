@@ -2,7 +2,7 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-134 · Server | 10 / 33 | [134.05](#profile-status-and-affinity-jobs) | [134.10](#asset-identifiers) |
+| MSC-134 · Server | 10 / 33 | [134.12](#event-synchronization) | [134.14](#booking-cancellations-and-payment-providers) |
 | MSC-135 · Clients | 0 / 7 | — | [135.01](#javascript-loading-at-sign-in-and-on-first-use) |
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
@@ -15,6 +15,12 @@ The first batch covers 134.01–04, 134.06–09 and 134.19–20. It passed
 321 focused Java tests and the Go and Rust service tests. Each backend
 passed 95 monolith checks. The five public responses matched the Java
 1.5.2 control. KVM verification is still pending for this batch.
+
+The second batch includes recovery of expired affinity tasks (134.05),
+concurrent asset creation (134.10), event checkout ownership (134.11)
+and cancellation of removed paid requests (134.13). These changes await
+the combined checks. A departing manager's payment stays open until a
+successor takes over.
 
 ## MSC-134 · Stability fixes for 1.6.1
 
