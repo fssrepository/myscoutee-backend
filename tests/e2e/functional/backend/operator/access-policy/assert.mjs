@@ -11,6 +11,7 @@ export async function assertResponse({ ctx, result, request }) {
     },
     {
       label: 'demo session without an operator identity',
+      expectedStatus: 401,
       headers: {
         'X-App-Session-Kind': 'demo'
       }
@@ -41,10 +42,10 @@ export async function assertResponse({ ctx, result, request }) {
   for (const identity of rejectedIdentities) {
     const rejected = await ctx.http.get(request.path, {
       headers: identity.headers,
-      expectedStatus: 403
+      expectedStatus: identity.expectedStatus ?? 403
     });
     assert(
-      rejected.status === 403,
+      rejected.status === (identity.expectedStatus ?? 403),
       `${identity.label} should be rejected by the operator authority boundary`,
       rejected.data
     );

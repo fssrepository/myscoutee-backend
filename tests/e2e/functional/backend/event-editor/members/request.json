@@ -6,7 +6,8 @@
   "path": "/api/activities/events/members",
   "requires": ["event"],
   "headers": {
-    "X-App-Session-Kind": "demo"
+    "X-App-Session-Kind": "demo",
+    "X-Demo-User-Id": "{{userId}}"
   },
   "params": {
     "ownerType": "event",

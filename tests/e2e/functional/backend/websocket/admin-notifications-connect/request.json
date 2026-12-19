@@ -5,7 +5,9 @@
   "transport": "websocket",
   "path": "/api/admin/notifications/ws",
   "params": {
-    "adminUserId": "{{adminUserId}}"
+    "adminUserId": "{{adminUserId}}",
+    "userId": "{{adminUserId}}",
+    "sessionKind": "demo"
   },
   "holdOpenMs": 300,
   "expectedStatus": 101,

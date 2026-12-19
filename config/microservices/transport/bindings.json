@@ -7,7 +7,10 @@
       "package": "localization",
       "configuration": "Localization",
       "propertyPrefix": "localization",
-      "credential": "localizationToken"
+      "credential": "localizationToken",
+      "consumerDomains": [
+        "email"
+      ]
     },
     {
       "domain": "groups",
@@ -140,6 +143,9 @@
         "com.raxim.myscoutee.domain.platform.api.JobWorkspaceDirectory",
         "com.raxim.myscoutee.domain.platform.api.WorkspaceNames",
         "com.raxim.myscoutee.domain.chat.api.SupportWorkspaceDirectory"
+      ],
+      "consumerDomains": [
+        "platform"
       ]
     },
     {
@@ -319,6 +325,9 @@
         "com.raxim.myscoutee.domain.platform.api.SchedulingPolicy",
         "com.raxim.myscoutee.domain.platform.api.NotificationPolicy",
         "com.raxim.myscoutee.domain.platform.api.JobTargetResolver"
+      ],
+      "consumerDomains": [
+        "platform"
       ]
     },
     {
@@ -330,6 +339,9 @@
       "credential": "assetJobScopesToken",
       "consumerApis": [
         "com.raxim.myscoutee.domain.platform.api.JobTargetResolver"
+      ],
+      "consumerDomains": [
+        "platform"
       ]
     },
     {
@@ -341,6 +353,9 @@
       "credential": "eventJobScopesToken",
       "consumerApis": [
         "com.raxim.myscoutee.domain.platform.api.JobTargetResolver"
+      ],
+      "consumerDomains": [
+        "platform"
       ]
     },
     {
@@ -382,6 +397,9 @@
       "producerDomains": [
         "accounts",
         "platform"
+      ],
+      "consumerDomains": [
+        "platform"
       ]
     },
     {
@@ -418,7 +436,10 @@
       "package": "email",
       "configuration": "EmailLinks",
       "propertyPrefix": "email-links",
-      "credential": "emailLinksToken"
+      "credential": "emailLinksToken",
+      "consumerDomains": [
+        "accounts"
+      ]
     },
     {
       "domain": "localization",
@@ -479,7 +500,10 @@
       "package": "platform",
       "configuration": "DeploymentBranding",
       "propertyPrefix": "deployment-branding",
-      "credential": "deploymentBrandingToken"
+      "credential": "deploymentBrandingToken",
+      "consumerDomains": [
+        "notifications"
+      ]
     },
     {
       "domain": "email",
@@ -609,7 +633,10 @@
       "package": "platform",
       "configuration": "AuthenticationMode",
       "propertyPrefix": "authentication-mode",
-      "credential": "authenticationModeToken"
+      "credential": "authenticationModeToken",
+      "consumerDomains": [
+        "chat"
+      ]
     },
     {
       "domain": "platform",
@@ -640,6 +667,9 @@
       ],
       "providedApis": [
         "CurrentProfile"
+      ],
+      "consumerDomains": [
+        "notifications"
       ]
     },
     {
@@ -1090,6 +1120,9 @@
       "consumerApis": [
         "com.raxim.myscoutee.domain.access.api.RequiresPolicy",
         "com.raxim.myscoutee.domain.access.api.RequiresPolicies"
+      ],
+      "consumerDomains": [
+        "media"
       ]
     },
     {
@@ -1240,6 +1273,9 @@
         "integrations",
         "content",
         "community",
+        "media"
+      ],
+      "consumerDomains": [
         "media"
       ]
     },
@@ -1529,6 +1565,9 @@
         "content",
         "events",
         "integrations"
+      ],
+      "consumerDomains": [
+        "chat"
       ]
     },
     {
@@ -1619,6 +1658,9 @@
       "credentialProperty": "command-token",
       "producerDomains": [
         "notifications"
+      ],
+      "consumerDomains": [
+        "notifications"
       ]
     },
     {
@@ -1630,6 +1672,9 @@
       "credential": "emailSecretsToken",
       "credentialProperty": "command-token",
       "producerDomains": [
+        "email"
+      ],
+      "consumerDomains": [
         "email"
       ]
     },
@@ -1695,6 +1740,9 @@
       ],
       "consumerApis": [
         "com.raxim.myscoutee.domain.notifications.api.NotificationUnreadObserver"
+      ],
+      "consumerDomains": [
+        "notifications"
       ]
     },
     {
@@ -1956,6 +2004,9 @@
       "credential": "roleAttentionEventsToken",
       "credentialProperty": "command-token",
       "producerDomains": [
+        "notifications"
+      ],
+      "consumerDomains": [
         "notifications"
       ]
     },

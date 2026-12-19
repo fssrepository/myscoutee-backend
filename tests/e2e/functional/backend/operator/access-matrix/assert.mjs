@@ -46,6 +46,7 @@ export async function assertResponse({ ctx, result }) {
     },
     {
       label: 'anonymous demo session',
+      expectedStatus: 401,
       headers: {
         'X-App-Session-Kind': 'demo'
       }
@@ -71,10 +72,10 @@ export async function assertResponse({ ctx, result }) {
       const rejected = await ctx.http.get(controller.path, {
         params: controller.params,
         headers: identity.headers,
-        expectedStatus: 403
+        expectedStatus: identity.expectedStatus ?? 403
       });
       assert(
-        rejected.status === 403,
+        rejected.status === (identity.expectedStatus ?? 403),
         `${identity.label} should not reach the ${controller.label}`,
         {
           path: controller.path,

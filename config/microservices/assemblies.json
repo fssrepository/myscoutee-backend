@@ -1,9 +1,8 @@
 {
   "schemaVersion": 1,
   "projectName": "myscoutee-microservices",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "sharedJavaIncludes": [
-    "common/controller/MobileBuildResponseAdvice.java",
     "common/delivery/**",
     "common/config/mongo/AdminProjectionSignalOutbox.java"
   ],

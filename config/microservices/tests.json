@@ -46,6 +46,7 @@
     "com/raxim/myscoutee/domain/content/document/UserFeedbackSubmission.java",
     "com/raxim/myscoutee/domain/content/repository/UserFeedbackSubmissionsRepository.java",
     "com/raxim/myscoutee/domain/chat/service/ChatMediaVisibilityService.java",
+    "com/raxim/myscoutee/domain/chat/service/ChatAccessRestriction.java",
     "com/raxim/myscoutee/domain/chat/service/ChatReviewService.java",
     "com/raxim/myscoutee/domain/chat/repository/ChatMessagesRepository.java",
     "com/raxim/myscoutee/domain/chat/service/ChatDirectoryService.java",

@@ -1,0 +1,15 @@
+{
+  "name": "Direct server public documents, demo profiles and country eligibility",
+  "mode": "contract",
+  "users": 16,
+  "iterations": 30,
+  "reuseContext": true,
+  "thresholds": { "errorRate": 0 },
+  "steps": [
+    { "name": "help", "path": "/help/active?lang=en", "expectedStatus": 200 },
+    { "name": "privacy", "path": "/privacy/active?lang=hu", "expectedStatus": 200 },
+    { "name": "terms", "path": "/terms/active?lang=en", "expectedStatus": 200 },
+    { "name": "country", "path": "/auth/eligibility?latitude=47.50&longitude=19.03", "expectedStatus": 200 },
+    { "name": "demo selector", "path": "/auth/demo-users?limit=8", "expectedStatus": 200 }
+  ]
+}

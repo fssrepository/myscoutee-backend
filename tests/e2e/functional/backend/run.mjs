@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // E2E mutation runs require the matching compose stack to be running first.
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { createHttpClient } from '@fssrepository/myscoutee-e2e/shared/http.mjs';
@@ -20,9 +21,21 @@ const args = parseCommonArgs(process.argv.slice(2));
 const baseUrl = process.env.E2E_SERVER_BASE_URL ?? 'https://127.0.0.1';
 const mode = process.env.E2E_SERVER_MODE ?? 'contract';
 
+// Functional requests share nginx's per-address 30 requests/s budget.
+// Wait before HTTP timing starts and keep 429 responses visible.
+const requestIntervalMs = 1000 / 30;
+let nextRequestAt = 0;
+async function headersForRequest(method, url, options) {
+  const wait = nextRequestAt - performance.now();
+  if (wait > 0) await delay(Math.ceil(wait));
+  nextRequestAt = performance.now() + requestIntervalMs;
+  return demoActorHeaders(method, url, options);
+}
+
 const ctx = {
   http: createHttpClient({
     baseUrl,
+    headersForRequest,
     timeoutMs: Number(process.env.E2E_HTTP_TIMEOUT_MS ?? 15000)
   }),
   mode,
@@ -227,6 +240,18 @@ async function ensureDemoUser(options = {}) {
   }
 }
 
+// The demo filter authenticates the selected actor independently of the payload.
+// Preserve explicit identities, session probes and anonymous requests.
+function demoActorHeaders(_method, url, { headers, json }) {
+  if (headers?.['X-App-Session-Kind'] !== 'demo'
+      || headers['X-Demo-User-Id'] || headers['X-App-Session-Id']) return {};
+  const target = new URL(url);
+  if (target.origin !== new URL(baseUrl).origin) return {};
+  const actor = target.searchParams.get('adminUserId') ?? target.searchParams.get('userId')
+    ?? json?.adminUserId ?? json?.userId ?? json?.actorUserId ?? json?.activeUserId;
+  return actor ? { 'X-Demo-User-Id': actor } : {};
+}
+
 function demoHeaders() {
   return {
     'X-App-Session-Kind': 'demo'
@@ -238,7 +263,8 @@ function candidateDemoUserIds() {
   const envPreferred = `${process.env.E2E_DEMO_USER_ID ?? ''}`.trim();
   return [
     envPreferred,
-    ctx.vars.userId,
+    // Mutation cases may leave a temporary, logged-out profile in userId.
+    users.find(user => user.id === ctx.vars.userId)?.id,
     ...users
       .filter(user => !user.deletedAtIso && user.profileStatus !== 'deleted')
       .map(user => user.id)

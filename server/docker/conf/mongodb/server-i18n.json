@@ -1,0 +1,2162 @@
+[
+  {
+    "_id": "i18n-message-de-account-feedback-error",
+    "key": "account.feedback.error",
+    "lang": "de",
+    "value": "Dein Feedback konnte nicht gesendet werden."
+  },
+  {
+    "_id": "i18n-message-en-account-feedback-error",
+    "key": "account.feedback.error",
+    "lang": "en",
+    "value": "Unable to send feedback."
+  },
+  {
+    "_id": "i18n-message-es-account-feedback-error",
+    "key": "account.feedback.error",
+    "lang": "es",
+    "value": "No se pudieron enviar los comentarios."
+  },
+  {
+    "_id": "i18n-message-hu-account-feedback-error",
+    "key": "account.feedback.error",
+    "lang": "hu",
+    "value": "Nem sikerült elküldeni a visszajelzést."
+  },
+  {
+    "_id": "i18n-message-de-account-login-region-unavailable",
+    "key": "account.login.region.unavailable",
+    "lang": "de",
+    "value": "Aus Sicherheitsgründen ist die Anmeldung aus deinem Land oder deiner Region derzeit nicht möglich. Bitte versuche es später erneut."
+  },
+  {
+    "_id": "i18n-message-en-account-login-region-unavailable",
+    "key": "account.login.region.unavailable",
+    "lang": "en",
+    "value": "Login is currently unavailable from your country or region for security reasons. Please come back later."
+  },
+  {
+    "_id": "i18n-message-es-account-login-region-unavailable",
+    "key": "account.login.region.unavailable",
+    "lang": "es",
+    "value": "Por motivos de seguridad, el inicio de sesión no está disponible en tu país o región en este momento. Vuelve a intentarlo más tarde."
+  },
+  {
+    "_id": "i18n-message-hu-account-login-region-unavailable",
+    "key": "account.login.region.unavailable",
+    "lang": "hu",
+    "value": "Biztonsági okokból az országodból vagy régiódból jelenleg nem lehet bejelentkezni. Kérjük, próbáld újra később."
+  },
+  {
+    "_id": "i18n-message-de-account-report-chat-visibility",
+    "key": "account.report.chat.visibility",
+    "lang": "de",
+    "value": "Du kannst nur Chatnachrichten melden, die du sehen kannst."
+  },
+  {
+    "_id": "i18n-message-en-account-report-chat-visibility",
+    "key": "account.report.chat.visibility",
+    "lang": "en",
+    "value": "Reports can only include chat messages you can view."
+  },
+  {
+    "_id": "i18n-message-es-account-report-chat-visibility",
+    "key": "account.report.chat.visibility",
+    "lang": "es",
+    "value": "Solo puedes denunciar mensajes de chat que puedas ver."
+  },
+  {
+    "_id": "i18n-message-hu-account-report-chat-visibility",
+    "key": "account.report.chat.visibility",
+    "lang": "hu",
+    "value": "Csak olyan üzenetet jelenthetsz be, amelyet láthatsz a beszélgetésben."
+  },
+  {
+    "_id": "i18n-message-de-account-report-duplicate",
+    "key": "account.report.duplicate",
+    "lang": "de",
+    "value": "Du hast diese Meldung bereits gesendet."
+  },
+  {
+    "_id": "i18n-message-en-account-report-duplicate",
+    "key": "account.report.duplicate",
+    "lang": "en",
+    "value": "Report already submitted."
+  },
+  {
+    "_id": "i18n-message-es-account-report-duplicate",
+    "key": "account.report.duplicate",
+    "lang": "es",
+    "value": "Ya has enviado esta denuncia."
+  },
+  {
+    "_id": "i18n-message-hu-account-report-duplicate",
+    "key": "account.report.duplicate",
+    "lang": "hu",
+    "value": "Ezt a bejelentést már elküldted."
+  },
+  {
+    "_id": "i18n-message-de-account-report-error",
+    "key": "account.report.error",
+    "lang": "de",
+    "value": "Die Meldung konnte nicht gesendet werden."
+  },
+  {
+    "_id": "i18n-message-en-account-report-error",
+    "key": "account.report.error",
+    "lang": "en",
+    "value": "Unable to submit report."
+  },
+  {
+    "_id": "i18n-message-es-account-report-error",
+    "key": "account.report.error",
+    "lang": "es",
+    "value": "No se pudo enviar la denuncia."
+  },
+  {
+    "_id": "i18n-message-hu-account-report-error",
+    "key": "account.report.error",
+    "lang": "hu",
+    "value": "Nem sikerült elküldeni a bejelentést."
+  },
+  {
+    "_id": "i18n-message-de-admin-help-audit-activate",
+    "key": "admin.help.audit.activate",
+    "lang": "de",
+    "value": "Version {{version}} aktiviert."
+  },
+  {
+    "_id": "i18n-message-en-admin-help-audit-activate",
+    "key": "admin.help.audit.activate",
+    "lang": "en",
+    "value": "Activated v{{version}}."
+  },
+  {
+    "_id": "i18n-message-es-admin-help-audit-activate",
+    "key": "admin.help.audit.activate",
+    "lang": "es",
+    "value": "Se ha activado la versión {{version}}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-help-audit-activate",
+    "key": "admin.help.audit.activate",
+    "lang": "hu",
+    "value": "A(z) {{version}}. verzió aktiválva."
+  },
+  {
+    "_id": "i18n-message-de-admin-help-audit-create",
+    "key": "admin.help.audit.create",
+    "lang": "de",
+    "value": "Version {{version}} erstellt."
+  },
+  {
+    "_id": "i18n-message-en-admin-help-audit-create",
+    "key": "admin.help.audit.create",
+    "lang": "en",
+    "value": "Created v{{version}}."
+  },
+  {
+    "_id": "i18n-message-es-admin-help-audit-create",
+    "key": "admin.help.audit.create",
+    "lang": "es",
+    "value": "Se ha creado la versión {{version}}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-help-audit-create",
+    "key": "admin.help.audit.create",
+    "lang": "hu",
+    "value": "A(z) {{version}}. verzió létrehozva."
+  },
+  {
+    "_id": "i18n-message-de-admin-help-audit-create-from",
+    "key": "admin.help.audit.create.from",
+    "lang": "de",
+    "value": "Version {{version}} aus {{source}} erstellt."
+  },
+  {
+    "_id": "i18n-message-en-admin-help-audit-create-from",
+    "key": "admin.help.audit.create.from",
+    "lang": "en",
+    "value": "Created v{{version}} from {{source}}."
+  },
+  {
+    "_id": "i18n-message-es-admin-help-audit-create-from",
+    "key": "admin.help.audit.create.from",
+    "lang": "es",
+    "value": "Se ha creado la versión {{version}} a partir de {{source}}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-help-audit-create-from",
+    "key": "admin.help.audit.create.from",
+    "lang": "hu",
+    "value": "A(z) {{version}}. verzió a(z) {{source}} változatból készült."
+  },
+  {
+    "_id": "i18n-message-de-admin-help-audit-delete",
+    "key": "admin.help.audit.delete",
+    "lang": "de",
+    "value": "Version {{version}} gelöscht."
+  },
+  {
+    "_id": "i18n-message-en-admin-help-audit-delete",
+    "key": "admin.help.audit.delete",
+    "lang": "en",
+    "value": "Deleted v{{version}}."
+  },
+  {
+    "_id": "i18n-message-es-admin-help-audit-delete",
+    "key": "admin.help.audit.delete",
+    "lang": "es",
+    "value": "Se ha eliminado la versión {{version}}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-help-audit-delete",
+    "key": "admin.help.audit.delete",
+    "lang": "hu",
+    "value": "A(z) {{version}}. verzió törölve."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-affinity-completed",
+    "key": "admin.jobs.run.detail.affinity.completed",
+    "lang": "de",
+    "value": "Die ausstehenden Aufgaben zur Neuberechnung der Affinität wurden verarbeitet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-affinity-completed",
+    "key": "admin.jobs.run.detail.affinity.completed",
+    "lang": "en",
+    "value": "Processed pending affinity recompute tasks."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-affinity-completed",
+    "key": "admin.jobs.run.detail.affinity.completed",
+    "lang": "es",
+    "value": "Se procesaron las tareas pendientes de recálculo de afinidad."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-affinity-completed",
+    "key": "admin.jobs.run.detail.affinity.completed",
+    "lang": "hu",
+    "value": "A várakozó affinitás-újraszámítási feladatok feldolgozása befejeződött."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-affinity-failed",
+    "key": "admin.jobs.run.detail.affinity.failed",
+    "lang": "de",
+    "value": "Die Neuberechnung der Affinität ist fehlgeschlagen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-affinity-failed",
+    "key": "admin.jobs.run.detail.affinity.failed",
+    "lang": "en",
+    "value": "Affinity recomputation failed."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-affinity-failed",
+    "key": "admin.jobs.run.detail.affinity.failed",
+    "lang": "es",
+    "value": "No se pudo recalcular la afinidad."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-affinity-failed",
+    "key": "admin.jobs.run.detail.affinity.failed",
+    "lang": "hu",
+    "value": "Az affinitás újraszámítása sikertelen."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-exchange-started",
+    "key": "admin.jobs.run.detail.exchange.started",
+    "lang": "de",
+    "value": "Die Aktualisierung der Wechselkurse wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-exchange-started",
+    "key": "admin.jobs.run.detail.exchange.started",
+    "lang": "en",
+    "value": "Exchange-rate refresh started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-exchange-started",
+    "key": "admin.jobs.run.detail.exchange.started",
+    "lang": "es",
+    "value": "Se inició la actualización de los tipos de cambio."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-exchange-started",
+    "key": "admin.jobs.run.detail.exchange.started",
+    "lang": "hu",
+    "value": "Az árfolyamok frissítése elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-graph-layout-completed",
+    "key": "admin.jobs.run.detail.graph.layout.completed",
+    "lang": "de",
+    "value": "Das Layout des Affinitätsgraphen wurde für {members} Mitglieder und {links} Verbindungen gespeichert."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-graph-layout-completed",
+    "key": "admin.jobs.run.detail.graph.layout.completed",
+    "lang": "en",
+    "value": "Materialized affinity graph layout with {members} members and {links} links."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-graph-layout-completed",
+    "key": "admin.jobs.run.detail.graph.layout.completed",
+    "lang": "es",
+    "value": "Se ha guardado el diseño del grafo de afinidad con {members} miembros y {links} enlaces."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-graph-layout-completed",
+    "key": "admin.jobs.run.detail.graph.layout.completed",
+    "lang": "hu",
+    "value": "A kapcsolati gráf elrendezése elkészült {members} taggal és {links} kapcsolattal."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-graph-layout-failed",
+    "key": "admin.jobs.run.detail.graph.layout.failed",
+    "lang": "de",
+    "value": "Die Neuberechnung des Affinitätsgraphen ist fehlgeschlagen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-graph-layout-failed",
+    "key": "admin.jobs.run.detail.graph.layout.failed",
+    "lang": "en",
+    "value": "Affinity graph layout rebuild failed."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-graph-layout-failed",
+    "key": "admin.jobs.run.detail.graph.layout.failed",
+    "lang": "es",
+    "value": "No se ha podido recalcular el diseño del grafo de afinidad."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-graph-layout-failed",
+    "key": "admin.jobs.run.detail.graph.layout.failed",
+    "lang": "hu",
+    "value": "A kapcsolati gráf elrendezésének újraszámítása sikertelen."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-graph-layout-started",
+    "key": "admin.jobs.run.detail.graph.layout.started",
+    "lang": "de",
+    "value": "Die geplante Neuberechnung des Affinitätsgraphen wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-graph-layout-started",
+    "key": "admin.jobs.run.detail.graph.layout.started",
+    "lang": "en",
+    "value": "Scheduled affinity graph layout rebuild started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-graph-layout-started",
+    "key": "admin.jobs.run.detail.graph.layout.started",
+    "lang": "es",
+    "value": "Se ha iniciado el recálculo programado del diseño del grafo de afinidad."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-graph-layout-started",
+    "key": "admin.jobs.run.detail.graph.layout.started",
+    "lang": "hu",
+    "value": "A kapcsolati gráf elrendezésének ütemezett újraszámítása elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-manual-busy",
+    "key": "admin.jobs.run.detail.manual.busy",
+    "lang": "de",
+    "value": "Dieser geplante Prozess läuft bereits."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-manual-busy",
+    "key": "admin.jobs.run.detail.manual.busy",
+    "lang": "en",
+    "value": "This scheduled process is already running."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-manual-busy",
+    "key": "admin.jobs.run.detail.manual.busy",
+    "lang": "es",
+    "value": "Este proceso programado ya está en ejecución."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-manual-busy",
+    "key": "admin.jobs.run.detail.manual.busy",
+    "lang": "hu",
+    "value": "Ez az ütemezett feladat már fut."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-manual-disabled",
+    "key": "admin.jobs.run.detail.manual.disabled",
+    "lang": "de",
+    "value": "Dieser geplante Prozess kann nicht manuell gestartet werden."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-manual-disabled",
+    "key": "admin.jobs.run.detail.manual.disabled",
+    "lang": "en",
+    "value": "This scheduled process does not support manual execution."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-manual-disabled",
+    "key": "admin.jobs.run.detail.manual.disabled",
+    "lang": "es",
+    "value": "Este proceso programado no se puede iniciar manualmente."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-manual-disabled",
+    "key": "admin.jobs.run.detail.manual.disabled",
+    "lang": "hu",
+    "value": "Ez az ütemezett feladat kézzel nem indítható."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-manual-suspended",
+    "key": "admin.jobs.run.detail.manual.suspended",
+    "lang": "de",
+    "value": "Dieser geplante Prozess ist ausgesetzt."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-manual-suspended",
+    "key": "admin.jobs.run.detail.manual.suspended",
+    "lang": "en",
+    "value": "This scheduled process is suspended."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-manual-suspended",
+    "key": "admin.jobs.run.detail.manual.suspended",
+    "lang": "es",
+    "value": "Este proceso programado está suspendido."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-manual-suspended",
+    "key": "admin.jobs.run.detail.manual.suspended",
+    "lang": "hu",
+    "value": "Ez az ütemezett feladat fel van függesztve."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-matched-failed",
+    "key": "admin.jobs.run.detail.matched.failed",
+    "lang": "de",
+    "value": "Die zufällige Gruppeneinteilung für die Veranstaltung ist fehlgeschlagen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-matched-failed",
+    "key": "admin.jobs.run.detail.matched.failed",
+    "lang": "en",
+    "value": "Unable to generate random event group plans."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-matched-failed",
+    "key": "admin.jobs.run.detail.matched.failed",
+    "lang": "es",
+    "value": "No se pudieron generar los grupos aleatorios del evento."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-matched-failed",
+    "key": "admin.jobs.run.detail.matched.failed",
+    "lang": "hu",
+    "value": "Nem sikerült elkészíteni az esemény véletlenszerű csoportbeosztását."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-active",
+    "key": "admin.jobs.run.detail.message.active",
+    "lang": "de",
+    "value": "Der Benutzer ist aktiv. Die Prüfung wurde verschoben."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-active",
+    "key": "admin.jobs.run.detail.message.active",
+    "lang": "en",
+    "value": "User active; rescheduled."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-active",
+    "key": "admin.jobs.run.detail.message.active",
+    "lang": "es",
+    "value": "El usuario está activo. Se reprogramó la comprobación."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-active",
+    "key": "admin.jobs.run.detail.message.active",
+    "lang": "hu",
+    "value": "A felhasználó aktív, az ellenőrzést átütemeztük."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-running",
+    "key": "admin.jobs.run.detail.message.campaign.running",
+    "lang": "de",
+    "value": "Geplante Regelverarbeitung gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-running",
+    "key": "admin.jobs.run.detail.message.campaign.running",
+    "lang": "en",
+    "value": "Scheduled rule worker started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-running",
+    "key": "admin.jobs.run.detail.message.campaign.running",
+    "lang": "es",
+    "value": "Se inició el procesamiento de la regla programada."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-running",
+    "key": "admin.jobs.run.detail.message.campaign.running",
+    "lang": "hu",
+    "value": "Az ütemezett szabály feldolgozása elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-sent",
+    "key": "admin.jobs.run.detail.message.campaign.sent",
+    "lang": "de",
+    "value": "Firebase-Benachrichtigung angenommen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-sent",
+    "key": "admin.jobs.run.detail.message.campaign.sent",
+    "lang": "en",
+    "value": "Firebase notification accepted."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-sent",
+    "key": "admin.jobs.run.detail.message.campaign.sent",
+    "lang": "es",
+    "value": "Notificación de Firebase aceptada."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-sent",
+    "key": "admin.jobs.run.detail.message.campaign.sent",
+    "lang": "hu",
+    "value": "A Firebase-értesítést elfogadták."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-skipped",
+    "key": "admin.jobs.run.detail.message.campaign.skipped",
+    "lang": "de",
+    "value": "Der ausgewählte Benutzer ist nicht per E-Mail erreichbar."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-skipped",
+    "key": "admin.jobs.run.detail.message.campaign.skipped",
+    "lang": "en",
+    "value": "No reachable email fallback for qualified user."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-skipped",
+    "key": "admin.jobs.run.detail.message.campaign.skipped",
+    "lang": "es",
+    "value": "El usuario seleccionado no está disponible por correo electrónico."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-skipped",
+    "key": "admin.jobs.run.detail.message.campaign.skipped",
+    "lang": "hu",
+    "value": "A feltételeknek megfelelő felhasználó e-mailben nem érhető el."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-started",
+    "key": "admin.jobs.run.detail.message.campaign.started",
+    "lang": "de",
+    "value": "Der geplante Lauf wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-started",
+    "key": "admin.jobs.run.detail.message.campaign.started",
+    "lang": "en",
+    "value": "Scheduled run started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-started",
+    "key": "admin.jobs.run.detail.message.campaign.started",
+    "lang": "es",
+    "value": "Se inició la ejecución programada."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-started",
+    "key": "admin.jobs.run.detail.message.campaign.started",
+    "lang": "hu",
+    "value": "Az ütemezett futás elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-summary",
+    "key": "admin.jobs.run.detail.message.campaign.summary",
+    "lang": "de",
+    "value": "Gesendete Benachrichtigungen {sent}, vorgemerkte E-Mails {queued}, fehlgeschlagen oder übersprungen {skipped}."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-summary",
+    "key": "admin.jobs.run.detail.message.campaign.summary",
+    "lang": "en",
+    "value": "Notifications sent: {sent}, emails queued: {queued}, failed/skipped: {skipped}."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-summary",
+    "key": "admin.jobs.run.detail.message.campaign.summary",
+    "lang": "es",
+    "value": "Notificaciones enviadas {sent}, correos en cola {queued}, fallidos u omitidos {skipped}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-summary",
+    "key": "admin.jobs.run.detail.message.campaign.summary",
+    "lang": "hu",
+    "value": "Elküldött értesítések száma {sent}, sorba állított e-mailek száma {queued}, sikertelen vagy kihagyott kézbesítések száma {skipped}."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-campaign-suspended",
+    "key": "admin.jobs.run.detail.message.campaign.suspended",
+    "lang": "de",
+    "value": "Die Regel ist deaktiviert oder ausgesetzt."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-campaign-suspended",
+    "key": "admin.jobs.run.detail.message.campaign.suspended",
+    "lang": "en",
+    "value": "Rule is disabled or suspended."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-campaign-suspended",
+    "key": "admin.jobs.run.detail.message.campaign.suspended",
+    "lang": "es",
+    "value": "La regla está desactivada o suspendida."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-campaign-suspended",
+    "key": "admin.jobs.run.detail.message.campaign.suspended",
+    "lang": "hu",
+    "value": "A szabály le van tiltva vagy fel van függesztve."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-change-summary",
+    "key": "admin.jobs.run.detail.message.change.summary",
+    "lang": "de",
+    "value": "Veranstaltungsänderung zugestellt. Benachrichtigungen {sent}, E-Mails in der Warteschlange {queued}, übersprungen {skipped}."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-change-summary",
+    "key": "admin.jobs.run.detail.message.change.summary",
+    "lang": "en",
+    "value": "Event change delivered: notifications {sent}, emails queued {queued}, skipped {skipped}."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-change-summary",
+    "key": "admin.jobs.run.detail.message.change.summary",
+    "lang": "es",
+    "value": "Cambio del evento enviado. Notificaciones {sent}, correos en cola {queued}, omitidos {skipped}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-change-summary",
+    "key": "admin.jobs.run.detail.message.change.summary",
+    "lang": "hu",
+    "value": "Eseménymódosítás elküldve. Értesítések száma {sent}, sorba állított e-mailek száma {queued}, kihagyva {skipped}."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-deactivated",
+    "key": "admin.jobs.run.detail.message.deactivated",
+    "lang": "de",
+    "value": "Das Profil wurde deaktiviert."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-deactivated",
+    "key": "admin.jobs.run.detail.message.deactivated",
+    "lang": "en",
+    "value": "Profile set to inactive."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-deactivated",
+    "key": "admin.jobs.run.detail.message.deactivated",
+    "lang": "es",
+    "value": "Se desactivó el perfil."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-deactivated",
+    "key": "admin.jobs.run.detail.message.deactivated",
+    "lang": "hu",
+    "value": "A profil inaktív lett."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-empty",
+    "key": "admin.jobs.run.detail.message.empty",
+    "lang": "de",
+    "value": "Die E-Mail-Vorlage ergab einen leeren Inhalt."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-empty",
+    "key": "admin.jobs.run.detail.message.empty",
+    "lang": "en",
+    "value": "Email template rendered empty content."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-empty",
+    "key": "admin.jobs.run.detail.message.empty",
+    "lang": "es",
+    "value": "La plantilla de correo generó contenido vacío."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-empty",
+    "key": "admin.jobs.run.detail.message.empty",
+    "lang": "hu",
+    "value": "Az e-mail-sablon üres tartalmat adott."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-failed",
+    "key": "admin.jobs.run.detail.message.failed",
+    "lang": "de",
+    "value": "Die geplante Aufgabe ist fehlgeschlagen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-failed",
+    "key": "admin.jobs.run.detail.message.failed",
+    "lang": "en",
+    "value": "Scheduled task failed."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-failed",
+    "key": "admin.jobs.run.detail.message.failed",
+    "lang": "es",
+    "value": "La tarea programada falló."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-failed",
+    "key": "admin.jobs.run.detail.message.failed",
+    "lang": "hu",
+    "value": "Az ütemezett feladat sikertelen."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-feedback",
+    "key": "admin.jobs.run.detail.message.feedback",
+    "lang": "de",
+    "value": "Die Rückmeldung zum Fall wurde vorbereitet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-feedback",
+    "key": "admin.jobs.run.detail.message.feedback",
+    "lang": "en",
+    "value": "Case feedback prepared."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-feedback",
+    "key": "admin.jobs.run.detail.message.feedback",
+    "lang": "es",
+    "value": "Se preparó la valoración del caso."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-feedback",
+    "key": "admin.jobs.run.detail.message.feedback",
+    "lang": "hu",
+    "value": "Az ügyhöz tartozó visszajelzés előkészítve."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-inactive",
+    "key": "admin.jobs.run.detail.message.inactive",
+    "lang": "de",
+    "value": "Das Profil ist bereits inaktiv."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-inactive",
+    "key": "admin.jobs.run.detail.message.inactive",
+    "lang": "en",
+    "value": "Profile already inactive."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-inactive",
+    "key": "admin.jobs.run.detail.message.inactive",
+    "lang": "es",
+    "value": "El perfil ya está inactivo."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-inactive",
+    "key": "admin.jobs.run.detail.message.inactive",
+    "lang": "hu",
+    "value": "A profil már inaktív."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-missing",
+    "key": "admin.jobs.run.detail.message.missing",
+    "lang": "de",
+    "value": "Benutzer nicht gefunden oder gelöscht."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-missing",
+    "key": "admin.jobs.run.detail.message.missing",
+    "lang": "en",
+    "value": "User not found or deleted."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-missing",
+    "key": "admin.jobs.run.detail.message.missing",
+    "lang": "es",
+    "value": "Usuario no encontrado o eliminado."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-missing",
+    "key": "admin.jobs.run.detail.message.missing",
+    "lang": "hu",
+    "value": "A felhasználó nem található vagy törölték."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-no-audience",
+    "key": "admin.jobs.run.detail.message.no.audience",
+    "lang": "de",
+    "value": "Die Veranstaltungsänderung hatte keine Empfänger."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-no-audience",
+    "key": "admin.jobs.run.detail.message.no.audience",
+    "lang": "en",
+    "value": "Event change notification had no audience."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-no-audience",
+    "key": "admin.jobs.run.detail.message.no.audience",
+    "lang": "es",
+    "value": "El cambio del evento no tenía destinatarios."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-no-audience",
+    "key": "admin.jobs.run.detail.message.no.audience",
+    "lang": "hu",
+    "value": "Az eseménymódosításnak nem volt címzettje."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-no-event",
+    "key": "admin.jobs.run.detail.message.no.event",
+    "lang": "de",
+    "value": "Keine Empfänger für die Veranstaltung verfügbar."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-no-event",
+    "key": "admin.jobs.run.detail.message.no.event",
+    "lang": "en",
+    "value": "No event audience available."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-no-event",
+    "key": "admin.jobs.run.detail.message.no.event",
+    "lang": "es",
+    "value": "No hay destinatarios disponibles para el evento."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-no-event",
+    "key": "admin.jobs.run.detail.message.no.event",
+    "lang": "hu",
+    "value": "Az esemény címzettjei nem érhetők el."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-no-stage-members",
+    "key": "admin.jobs.run.detail.message.no.stage.members",
+    "lang": "de",
+    "value": "Es gab keine bestätigten Mitglieder für die Phasenerinnerung."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-no-stage-members",
+    "key": "admin.jobs.run.detail.message.no.stage.members",
+    "lang": "en",
+    "value": "Stage reminder had no accepted members."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-no-stage-members",
+    "key": "admin.jobs.run.detail.message.no.stage.members",
+    "lang": "es",
+    "value": "No había miembros aceptados para el recordatorio de la etapa."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-no-stage-members",
+    "key": "admin.jobs.run.detail.message.no.stage.members",
+    "lang": "hu",
+    "value": "A szakaszemlékeztetőhöz nem volt elfogadott tag."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-poll-completed",
+    "key": "admin.jobs.run.detail.message.poll.completed",
+    "lang": "de",
+    "value": "Fällige Nachrichten wurden zur lokalen Ausführung eingeplant."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-poll-completed",
+    "key": "admin.jobs.run.detail.message.poll.completed",
+    "lang": "en",
+    "value": "Scheduled due message tasks for local execution."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-poll-completed",
+    "key": "admin.jobs.run.detail.message.poll.completed",
+    "lang": "es",
+    "value": "Se programó la ejecución local de los mensajes pendientes."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-poll-completed",
+    "key": "admin.jobs.run.detail.message.poll.completed",
+    "lang": "hu",
+    "value": "Az esedékes üzeneteket helyi végrehajtásra ütemeztük."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-poll-failed",
+    "key": "admin.jobs.run.detail.message.poll.failed",
+    "lang": "de",
+    "value": "Die geplanten Nachrichten konnten nicht gelesen werden."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-poll-failed",
+    "key": "admin.jobs.run.detail.message.poll.failed",
+    "lang": "en",
+    "value": "Unable to read scheduled messages."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-poll-failed",
+    "key": "admin.jobs.run.detail.message.poll.failed",
+    "lang": "es",
+    "value": "No se pudieron leer los mensajes programados."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-poll-failed",
+    "key": "admin.jobs.run.detail.message.poll.failed",
+    "lang": "hu",
+    "value": "Nem sikerült beolvasni az ütemezett üzeneteket."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-poll-started",
+    "key": "admin.jobs.run.detail.message.poll.started",
+    "lang": "de",
+    "value": "Die Suche nach geplanten Nachrichten wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-poll-started",
+    "key": "admin.jobs.run.detail.message.poll.started",
+    "lang": "en",
+    "value": "Scheduled message task poll started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-poll-started",
+    "key": "admin.jobs.run.detail.message.poll.started",
+    "lang": "es",
+    "value": "Se inició la búsqueda de mensajes programados."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-poll-started",
+    "key": "admin.jobs.run.detail.message.poll.started",
+    "lang": "hu",
+    "value": "Az ütemezett üzenetek keresése elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-queued",
+    "key": "admin.jobs.run.detail.message.queued",
+    "lang": "de",
+    "value": "Ersatz-E-Mail zur Zustellung vorgemerkt."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-queued",
+    "key": "admin.jobs.run.detail.message.queued",
+    "lang": "en",
+    "value": "Email fallback queued."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-queued",
+    "key": "admin.jobs.run.detail.message.queued",
+    "lang": "es",
+    "value": "Se puso en cola el correo alternativo."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-queued",
+    "key": "admin.jobs.run.detail.message.queued",
+    "lang": "hu",
+    "value": "A tartalék e-mail a küldési sorba került."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-sent",
+    "key": "admin.jobs.run.detail.message.sent",
+    "lang": "de",
+    "value": "Benachrichtigung angenommen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-sent",
+    "key": "admin.jobs.run.detail.message.sent",
+    "lang": "en",
+    "value": "Notification accepted."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-sent",
+    "key": "admin.jobs.run.detail.message.sent",
+    "lang": "es",
+    "value": "Notificación aceptada."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-sent",
+    "key": "admin.jobs.run.detail.message.sent",
+    "lang": "hu",
+    "value": "Értesítés elfogadva."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-skipped",
+    "key": "admin.jobs.run.detail.message.skipped",
+    "lang": "de",
+    "value": "Kein Zustellkanal aktiviert."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-skipped",
+    "key": "admin.jobs.run.detail.message.skipped",
+    "lang": "en",
+    "value": "No enabled delivery channel."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-skipped",
+    "key": "admin.jobs.run.detail.message.skipped",
+    "lang": "es",
+    "value": "No hay canales de entrega habilitados."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-skipped",
+    "key": "admin.jobs.run.detail.message.skipped",
+    "lang": "hu",
+    "value": "Nincs engedélyezett kézbesítési csatorna."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-stage-summary",
+    "key": "admin.jobs.run.detail.message.stage.summary",
+    "lang": "de",
+    "value": "Phasenerinnerung zugestellt. Benachrichtigungen {sent}, E-Mails in der Warteschlange {queued}, übersprungen {skipped}."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-stage-summary",
+    "key": "admin.jobs.run.detail.message.stage.summary",
+    "lang": "en",
+    "value": "Stage reminder delivered: notifications {sent}, emails queued {queued}, skipped {skipped}."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-stage-summary",
+    "key": "admin.jobs.run.detail.message.stage.summary",
+    "lang": "es",
+    "value": "Recordatorio de etapa enviado. Notificaciones {sent}, correos en cola {queued}, omitidos {skipped}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-stage-summary",
+    "key": "admin.jobs.run.detail.message.stage.summary",
+    "lang": "hu",
+    "value": "Szakaszemlékeztető elküldve. Értesítések száma {sent}, sorba állított e-mailek száma {queued}, kihagyva {skipped}."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-started",
+    "key": "admin.jobs.run.detail.message.started",
+    "lang": "de",
+    "value": "Die geplante Aufgabe wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-started",
+    "key": "admin.jobs.run.detail.message.started",
+    "lang": "en",
+    "value": "Scheduled task started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-started",
+    "key": "admin.jobs.run.detail.message.started",
+    "lang": "es",
+    "value": "Se inició la tarea programada."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-started",
+    "key": "admin.jobs.run.detail.message.started",
+    "lang": "hu",
+    "value": "Az ütemezett feladat elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-message-unknown",
+    "key": "admin.jobs.run.detail.message.unknown",
+    "lang": "de",
+    "value": "Unbekannte geplante Aktion."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-message-unknown",
+    "key": "admin.jobs.run.detail.message.unknown",
+    "lang": "en",
+    "value": "Unknown scheduled action."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-message-unknown",
+    "key": "admin.jobs.run.detail.message.unknown",
+    "lang": "es",
+    "value": "Acción programada desconocida."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-message-unknown",
+    "key": "admin.jobs.run.detail.message.unknown",
+    "lang": "hu",
+    "value": "Ismeretlen ütemezett művelet."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-scheduled-completed",
+    "key": "admin.jobs.run.detail.scheduled.completed",
+    "lang": "de",
+    "value": "Die geplante Verarbeitung wurde abgeschlossen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-scheduled-completed",
+    "key": "admin.jobs.run.detail.scheduled.completed",
+    "lang": "en",
+    "value": "Scheduled processing completed."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-scheduled-completed",
+    "key": "admin.jobs.run.detail.scheduled.completed",
+    "lang": "es",
+    "value": "Ha finalizado el procesamiento programado."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-scheduled-completed",
+    "key": "admin.jobs.run.detail.scheduled.completed",
+    "lang": "hu",
+    "value": "Az ütemezett feldolgozás befejeződött."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-scheduled-started",
+    "key": "admin.jobs.run.detail.scheduled.started",
+    "lang": "de",
+    "value": "Die geplante Verarbeitung wurde gestartet."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-scheduled-started",
+    "key": "admin.jobs.run.detail.scheduled.started",
+    "lang": "en",
+    "value": "Scheduled processing started."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-scheduled-started",
+    "key": "admin.jobs.run.detail.scheduled.started",
+    "lang": "es",
+    "value": "Ha comenzado el procesamiento programado."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-scheduled-started",
+    "key": "admin.jobs.run.detail.scheduled.started",
+    "lang": "hu",
+    "value": "Az ütemezett feldolgozás elindult."
+  },
+  {
+    "_id": "i18n-message-de-admin-jobs-run-detail-telemetry-failed",
+    "key": "admin.jobs.run.detail.telemetry.failed",
+    "lang": "de",
+    "value": "Die Verarbeitung der Verwaltungsstatistiken ist fehlgeschlagen."
+  },
+  {
+    "_id": "i18n-message-en-admin-jobs-run-detail-telemetry-failed",
+    "key": "admin.jobs.run.detail.telemetry.failed",
+    "lang": "en",
+    "value": "Admin telemetry processing failed."
+  },
+  {
+    "_id": "i18n-message-es-admin-jobs-run-detail-telemetry-failed",
+    "key": "admin.jobs.run.detail.telemetry.failed",
+    "lang": "es",
+    "value": "No se han podido procesar las estadísticas de administración."
+  },
+  {
+    "_id": "i18n-message-hu-admin-jobs-run-detail-telemetry-failed",
+    "key": "admin.jobs.run.detail.telemetry.failed",
+    "lang": "hu",
+    "value": "Az adminisztrációs statisztikák feldolgozása sikertelen."
+  },
+  {
+    "_id": "i18n-message-de-admin-params-notification-saved",
+    "key": "admin.params.notification.saved",
+    "lang": "de",
+    "value": "{actor} hat die Einstellungen für {section} gespeichert. Die Neuberechnung wurde eingeplant."
+  },
+  {
+    "_id": "i18n-message-en-admin-params-notification-saved",
+    "key": "admin.params.notification.saved",
+    "lang": "en",
+    "value": "{section} parameters saved by {actor}. Recompute tasks were queued."
+  },
+  {
+    "_id": "i18n-message-es-admin-params-notification-saved",
+    "key": "admin.params.notification.saved",
+    "lang": "es",
+    "value": "{actor} ha guardado los parámetros de {section}. Las tareas de recálculo se han añadido a la cola."
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-notification-saved",
+    "key": "admin.params.notification.saved",
+    "lang": "hu",
+    "value": "{actor} mentette a(z) {section} beállításait. Az újraszámítási feladatok bekerültek a várólistába."
+  },
+  {
+    "_id": "i18n-message-de-admin-params-policy-autoInviterScope",
+    "key": "admin.params.policy.autoInviterScope",
+    "lang": "de",
+    "value": "Hauptveranstaltung vor Turnierbeginn"
+  },
+  {
+    "_id": "i18n-message-en-admin-params-policy-autoInviterScope",
+    "key": "admin.params.policy.autoInviterScope",
+    "lang": "en",
+    "value": "Main event before tournament start"
+  },
+  {
+    "_id": "i18n-message-es-admin-params-policy-autoInviterScope",
+    "key": "admin.params.policy.autoInviterScope",
+    "lang": "es",
+    "value": "Evento principal antes del inicio del torneo"
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-policy-autoInviterScope",
+    "key": "admin.params.policy.autoInviterScope",
+    "lang": "hu",
+    "value": "A fő esemény a verseny kezdete előtt"
+  },
+  {
+    "_id": "i18n-message-de-admin-params-policy-stageProgression",
+    "key": "admin.params.policy.stageProgression",
+    "lang": "de",
+    "value": "Der Admin bestätigt die Ergebnisse vor der nächsten Phase"
+  },
+  {
+    "_id": "i18n-message-en-admin-params-policy-stageProgression",
+    "key": "admin.params.policy.stageProgression",
+    "lang": "en",
+    "value": "Admin finalizes scores before next stage"
+  },
+  {
+    "_id": "i18n-message-es-admin-params-policy-stageProgression",
+    "key": "admin.params.policy.stageProgression",
+    "lang": "es",
+    "value": "El administrador confirma los resultados antes de la siguiente fase"
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-policy-stageProgression",
+    "key": "admin.params.policy.stageProgression",
+    "lang": "hu",
+    "value": "Az admin a következő szakasz előtt véglegesíti a pontszámokat"
+  },
+  {
+    "_id": "i18n-message-de-admin-params-policy-tournamentStart",
+    "key": "admin.params.policy.tournamentStart",
+    "lang": "de",
+    "value": "Manueller Start der ersten Phase durch einen Admin"
+  },
+  {
+    "_id": "i18n-message-en-admin-params-policy-tournamentStart",
+    "key": "admin.params.policy.tournamentStart",
+    "lang": "en",
+    "value": "Manual admin start from first stage"
+  },
+  {
+    "_id": "i18n-message-es-admin-params-policy-tournamentStart",
+    "key": "admin.params.policy.tournamentStart",
+    "lang": "es",
+    "value": "Inicio manual de la primera fase por el administrador"
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-policy-tournamentStart",
+    "key": "admin.params.policy.tournamentStart",
+    "lang": "hu",
+    "value": "Az admin kézzel indítja az első szakaszt"
+  },
+  {
+    "_id": "i18n-message-de-admin-params-rule",
+    "key": "admin.params.rule",
+    "lang": "de",
+    "value": "Regel"
+  },
+  {
+    "_id": "i18n-message-en-admin-params-rule",
+    "key": "admin.params.rule",
+    "lang": "en",
+    "value": "Rule"
+  },
+  {
+    "_id": "i18n-message-es-admin-params-rule",
+    "key": "admin.params.rule",
+    "lang": "es",
+    "value": "Regla"
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-rule",
+    "key": "admin.params.rule",
+    "lang": "hu",
+    "value": "Szabály"
+  },
+  {
+    "_id": "i18n-message-de-admin-params-summary-version",
+    "key": "admin.params.summary.version",
+    "lang": "de",
+    "value": "Konfigurationsversion {version}."
+  },
+  {
+    "_id": "i18n-message-en-admin-params-summary-version",
+    "key": "admin.params.summary.version",
+    "lang": "en",
+    "value": "Config version {version}."
+  },
+  {
+    "_id": "i18n-message-es-admin-params-summary-version",
+    "key": "admin.params.summary.version",
+    "lang": "es",
+    "value": "Versión de configuración {version}."
+  },
+  {
+    "_id": "i18n-message-hu-admin-params-summary-version",
+    "key": "admin.params.summary.version",
+    "lang": "hu",
+    "value": "A beállítások verziója {version}."
+  },
+  {
+    "_id": "i18n-message-de-email-campaign-area",
+    "key": "email.campaign.area",
+    "lang": "de",
+    "value": "deine Umgebung"
+  },
+  {
+    "_id": "i18n-message-en-email-campaign-area",
+    "key": "email.campaign.area",
+    "lang": "en",
+    "value": "your area"
+  },
+  {
+    "_id": "i18n-message-es-email-campaign-area",
+    "key": "email.campaign.area",
+    "lang": "es",
+    "value": "tu zona"
+  },
+  {
+    "_id": "i18n-message-hu-email-campaign-area",
+    "key": "email.campaign.area",
+    "lang": "hu",
+    "value": "a környéked"
+  },
+  {
+    "_id": "i18n-message-de-email-campaign-country",
+    "key": "email.campaign.country",
+    "lang": "de",
+    "value": "dein Land"
+  },
+  {
+    "_id": "i18n-message-en-email-campaign-country",
+    "key": "email.campaign.country",
+    "lang": "en",
+    "value": "your country"
+  },
+  {
+    "_id": "i18n-message-es-email-campaign-country",
+    "key": "email.campaign.country",
+    "lang": "es",
+    "value": "tu país"
+  },
+  {
+    "_id": "i18n-message-hu-email-campaign-country",
+    "key": "email.campaign.country",
+    "lang": "hu",
+    "value": "az országod"
+  },
+  {
+    "_id": "i18n-message-de-email-campaign-greeting",
+    "key": "email.campaign.greeting",
+    "lang": "de",
+    "value": "du"
+  },
+  {
+    "_id": "i18n-message-en-email-campaign-greeting",
+    "key": "email.campaign.greeting",
+    "lang": "en",
+    "value": "there"
+  },
+  {
+    "_id": "i18n-message-es-email-campaign-greeting",
+    "key": "email.campaign.greeting",
+    "lang": "es",
+    "value": "amigo"
+  },
+  {
+    "_id": "i18n-message-hu-email-campaign-greeting",
+    "key": "email.campaign.greeting",
+    "lang": "hu",
+    "value": "Kedves Felhasználó"
+  },
+  {
+    "_id": "i18n-message-de-email-campaign-open",
+    "key": "email.campaign.open",
+    "lang": "de",
+    "value": "{product} öffnen"
+  },
+  {
+    "_id": "i18n-message-en-email-campaign-open",
+    "key": "email.campaign.open",
+    "lang": "en",
+    "value": "Open {product}"
+  },
+  {
+    "_id": "i18n-message-es-email-campaign-open",
+    "key": "email.campaign.open",
+    "lang": "es",
+    "value": "Abrir {product}"
+  },
+  {
+    "_id": "i18n-message-hu-email-campaign-open",
+    "key": "email.campaign.open",
+    "lang": "hu",
+    "value": "{product} megnyitása"
+  },
+  {
+    "_id": "i18n-message-de-notification-event-change-deleted",
+    "key": "notification.event.change.deleted",
+    "lang": "de",
+    "value": "Die Veranstaltung wurde gelöscht."
+  },
+  {
+    "_id": "i18n-message-en-notification-event-change-deleted",
+    "key": "notification.event.change.deleted",
+    "lang": "en",
+    "value": "The event was deleted."
+  },
+  {
+    "_id": "i18n-message-es-notification-event-change-deleted",
+    "key": "notification.event.change.deleted",
+    "lang": "es",
+    "value": "Se eliminó el evento."
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-change-deleted",
+    "key": "notification.event.change.deleted",
+    "lang": "hu",
+    "value": "Az eseményt törölték."
+  },
+  {
+    "_id": "i18n-message-de-notification-event-change-details",
+    "key": "notification.event.change.details",
+    "lang": "de",
+    "value": "Die Veranstaltungsdetails haben sich geändert."
+  },
+  {
+    "_id": "i18n-message-en-notification-event-change-details",
+    "key": "notification.event.change.details",
+    "lang": "en",
+    "value": "The event details changed."
+  },
+  {
+    "_id": "i18n-message-es-notification-event-change-details",
+    "key": "notification.event.change.details",
+    "lang": "es",
+    "value": "Cambiaron los detalles del evento."
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-change-details",
+    "key": "notification.event.change.details",
+    "lang": "hu",
+    "value": "Az esemény részletei megváltoztak."
+  },
+  {
+    "_id": "i18n-message-de-notification-event-change-schedule",
+    "key": "notification.event.change.schedule",
+    "lang": "de",
+    "value": "Der Zeitplan der Veranstaltung hat sich geändert."
+  },
+  {
+    "_id": "i18n-message-en-notification-event-change-schedule",
+    "key": "notification.event.change.schedule",
+    "lang": "en",
+    "value": "The event schedule changed."
+  },
+  {
+    "_id": "i18n-message-es-notification-event-change-schedule",
+    "key": "notification.event.change.schedule",
+    "lang": "es",
+    "value": "Cambió el horario del evento."
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-change-schedule",
+    "key": "notification.event.change.schedule",
+    "lang": "hu",
+    "value": "Az esemény időbeosztása megváltozott."
+  },
+  {
+    "_id": "i18n-message-de-notification-event-change-stages",
+    "key": "notification.event.change.stages",
+    "lang": "de",
+    "value": "Die Einstellungen der Teilveranstaltungen haben sich geändert."
+  },
+  {
+    "_id": "i18n-message-en-notification-event-change-stages",
+    "key": "notification.event.change.stages",
+    "lang": "en",
+    "value": "The sub-event setup changed."
+  },
+  {
+    "_id": "i18n-message-es-notification-event-change-stages",
+    "key": "notification.event.change.stages",
+    "lang": "es",
+    "value": "Cambió la configuración de los subeventos."
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-change-stages",
+    "key": "notification.event.change.stages",
+    "lang": "hu",
+    "value": "Az al-események beállításai megváltoztak."
+  },
+  {
+    "_id": "i18n-message-de-notification-event-change-unpublished",
+    "key": "notification.event.change.unpublished",
+    "lang": "de",
+    "value": "Die Veröffentlichung der Veranstaltung wurde zurückgenommen."
+  },
+  {
+    "_id": "i18n-message-en-notification-event-change-unpublished",
+    "key": "notification.event.change.unpublished",
+    "lang": "en",
+    "value": "The event was unpublished."
+  },
+  {
+    "_id": "i18n-message-es-notification-event-change-unpublished",
+    "key": "notification.event.change.unpublished",
+    "lang": "es",
+    "value": "Se retiró la publicación del evento."
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-change-unpublished",
+    "key": "notification.event.change.unpublished",
+    "lang": "hu",
+    "value": "Az esemény közzétételét visszavonták."
+  },
+  {
+    "_id": "i18n-message-de-notification-event-open",
+    "key": "notification.event.open",
+    "lang": "de",
+    "value": "Veranstaltung öffnen"
+  },
+  {
+    "_id": "i18n-message-en-notification-event-open",
+    "key": "notification.event.open",
+    "lang": "en",
+    "value": "Open event"
+  },
+  {
+    "_id": "i18n-message-es-notification-event-open",
+    "key": "notification.event.open",
+    "lang": "es",
+    "value": "Abrir evento"
+  },
+  {
+    "_id": "i18n-message-hu-notification-event-open",
+    "key": "notification.event.open",
+    "lang": "hu",
+    "value": "Esemény megnyitása"
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-local-state-invalid",
+    "key": "operator.registry.error.local.state.invalid",
+    "lang": "de",
+    "value": "Der signierte Registrierungsstatus oder die Belege konnten nicht geprüft werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-local-state-invalid",
+    "key": "operator.registry.error.local.state.invalid",
+    "lang": "en",
+    "value": "Signed registry state or receipts could not be validated."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-local-state-invalid",
+    "key": "operator.registry.error.local.state.invalid",
+    "lang": "es",
+    "value": "No se pudo validar el estado firmado del registro o sus recibos."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-local-state-invalid",
+    "key": "operator.registry.error.local.state.invalid",
+    "lang": "hu",
+    "value": "Nem ellenőrizhető a regisztráció aláírt állapota vagy valamelyik bizonylata."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-local-state-missing",
+    "key": "operator.registry.error.local.state.missing",
+    "lang": "de",
+    "value": "Der signierte Registrierungsstatus fehlt. Stelle die zugehörigen Statusdateien und Belege wieder her."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-local-state-missing",
+    "key": "operator.registry.error.local.state.missing",
+    "lang": "en",
+    "value": "Signed registry state is missing. Restore the matching state and receipt files."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-local-state-missing",
+    "key": "operator.registry.error.local.state.missing",
+    "lang": "es",
+    "value": "Falta el estado firmado del registro. Restaura los archivos de estado y los recibos correspondientes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-local-state-missing",
+    "key": "operator.registry.error.local.state.missing",
+    "lang": "hu",
+    "value": "Hiányzik az aláírt regisztráció. Állítsd vissza a hozzá tartozó állapotfájlt és bizonylatokat."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-node-identity-changed",
+    "key": "operator.registry.error.node.identity.changed",
+    "lang": "de",
+    "value": "Die Identität der Installation weicht vom gespeicherten Betreibereintrag ab."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-node-identity-changed",
+    "key": "operator.registry.error.node.identity.changed",
+    "lang": "en",
+    "value": "Deployment identity differs from the persisted operator record."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-node-identity-changed",
+    "key": "operator.registry.error.node.identity.changed",
+    "lang": "es",
+    "value": "La identidad de la instalación difiere del registro del operador."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-node-identity-changed",
+    "key": "operator.registry.error.node.identity.changed",
+    "lang": "hu",
+    "value": "A telepítés azonosítója eltér az üzemeltetői beállításokban tárolttól."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-node-identity-incomplete",
+    "key": "operator.registry.error.node.identity.incomplete",
+    "lang": "de",
+    "value": "Die Identität der Installation ist unvollständig. Stelle die passenden Schlüsseldateien wieder her."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-node-identity-incomplete",
+    "key": "operator.registry.error.node.identity.incomplete",
+    "lang": "en",
+    "value": "Deployment identity is incomplete. Restore the matching key files."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-node-identity-incomplete",
+    "key": "operator.registry.error.node.identity.incomplete",
+    "lang": "es",
+    "value": "La identidad de la instalación está incompleta. Restaura los archivos de clave correspondientes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-node-identity-incomplete",
+    "key": "operator.registry.error.node.identity.incomplete",
+    "lang": "hu",
+    "value": "A telepítés kulcspárja hiányos. Állítsd vissza a hozzá tartozó kulcsfájlokat."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-node-identity-invalid",
+    "key": "operator.registry.error.node.identity.invalid",
+    "lang": "de",
+    "value": "Die Identität der Installation konnte nicht geprüft werden. Stelle die passenden Schlüsseldateien wieder her."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-node-identity-invalid",
+    "key": "operator.registry.error.node.identity.invalid",
+    "lang": "en",
+    "value": "Deployment identity could not be validated. Restore the matching key files."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-node-identity-invalid",
+    "key": "operator.registry.error.node.identity.invalid",
+    "lang": "es",
+    "value": "No se pudo validar la identidad de la instalación. Restaura los archivos de clave correspondientes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-node-identity-invalid",
+    "key": "operator.registry.error.node.identity.invalid",
+    "lang": "hu",
+    "value": "A telepítés azonosítója nem ellenőrizhető. Állítsd vissza a hozzá tartozó kulcsfájlokat."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-node-identity-missing",
+    "key": "operator.registry.error.node.identity.missing",
+    "lang": "de",
+    "value": "Die Identität der Installation fehlt. Stelle die passenden Schlüsseldateien wieder her."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-node-identity-missing",
+    "key": "operator.registry.error.node.identity.missing",
+    "lang": "en",
+    "value": "Deployment identity is missing. Restore the matching key files."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-node-identity-missing",
+    "key": "operator.registry.error.node.identity.missing",
+    "lang": "es",
+    "value": "Falta la identidad de la instalación. Restaura los archivos de clave correspondientes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-node-identity-missing",
+    "key": "operator.registry.error.node.identity.missing",
+    "lang": "hu",
+    "value": "Hiányzik a telepítés azonosítója. Állítsd vissza a hozzá tartozó kulcsfájlokat."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-registry-identity-changed",
+    "key": "operator.registry.error.registry.identity.changed",
+    "lang": "de",
+    "value": "Die Identität des Registers stimmt nicht mehr mit dem bestätigten Fingerabdruck überein."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-registry-identity-changed",
+    "key": "operator.registry.error.registry.identity.changed",
+    "lang": "en",
+    "value": "Registry identity no longer matches the confirmed fingerprint."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-registry-identity-changed",
+    "key": "operator.registry.error.registry.identity.changed",
+    "lang": "es",
+    "value": "La identidad del registro ya no coincide con la huella confirmada."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-registry-identity-changed",
+    "key": "operator.registry.error.registry.identity.changed",
+    "lang": "hu",
+    "value": "A nyilvántartó kulcsának lenyomata eltér a jóváhagyottól."
+  },
+  {
+    "_id": "i18n-message-de-operator-registry-error-registry-unavailable",
+    "key": "operator.registry.error.registry.unavailable",
+    "lang": "de",
+    "value": "Das Register ist nicht erreichbar. Die Installation bleibt lokal und die Registrierung kann wiederholt werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-registry-error-registry-unavailable",
+    "key": "operator.registry.error.registry.unavailable",
+    "lang": "en",
+    "value": "Registry is unavailable. The deployment remains local and can be retried."
+  },
+  {
+    "_id": "i18n-message-es-operator-registry-error-registry-unavailable",
+    "key": "operator.registry.error.registry.unavailable",
+    "lang": "es",
+    "value": "El registro no está disponible. La instalación sigue funcionando en local y puedes volver a intentar el registro."
+  },
+  {
+    "_id": "i18n-message-hu-operator-registry-error-registry-unavailable",
+    "key": "operator.registry.error.registry.unavailable",
+    "lang": "hu",
+    "value": "A nyilvántartó nem érhető el. A telepítés helyben működik tovább, a regisztráció újrapróbálható."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-deployment_not_registered",
+    "key": "operator.reporting.deployment_not_registered",
+    "lang": "de",
+    "value": "Schließe vor dem Senden von Berichten die Knotenregistrierung ab."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-deployment_not_registered",
+    "key": "operator.reporting.deployment_not_registered",
+    "lang": "en",
+    "value": "Complete node registration before sending reports."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-deployment_not_registered",
+    "key": "operator.reporting.deployment_not_registered",
+    "lang": "es",
+    "value": "Completa el registro del nodo antes de enviar informes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-deployment_not_registered",
+    "key": "operator.reporting.deployment_not_registered",
+    "lang": "hu",
+    "value": "Jelentésküldés előtt fejezd be a csomópont regisztrációját."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-measurement_delivery_retry_scheduled",
+    "key": "operator.reporting.measurement_delivery_retry_scheduled",
+    "lang": "de",
+    "value": "Die Registry war nicht erreichbar. Ein neuer Versuch ist geplant."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-measurement_delivery_retry_scheduled",
+    "key": "operator.reporting.measurement_delivery_retry_scheduled",
+    "lang": "en",
+    "value": "The registry could not be reached. A retry is scheduled."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-measurement_delivery_retry_scheduled",
+    "key": "operator.reporting.measurement_delivery_retry_scheduled",
+    "lang": "es",
+    "value": "No se pudo contactar con el registro. Se ha programado un nuevo intento."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-measurement_delivery_retry_scheduled",
+    "key": "operator.reporting.measurement_delivery_retry_scheduled",
+    "lang": "hu",
+    "value": "A nyilvántartó nem érhető el. A rendszer később újrapróbálkozik."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-measurement_report_blocked",
+    "key": "operator.reporting.measurement_report_blocked",
+    "lang": "de",
+    "value": "Eine Messung für einen abgeschlossenen Zeitraum muss vom Betreiber geprüft werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-measurement_report_blocked",
+    "key": "operator.reporting.measurement_report_blocked",
+    "lang": "en",
+    "value": "A completed-period measurement requires operator review."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-measurement_report_blocked",
+    "key": "operator.reporting.measurement_report_blocked",
+    "lang": "es",
+    "value": "El operador debe revisar una medición de un período cerrado."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-measurement_report_blocked",
+    "key": "operator.reporting.measurement_report_blocked",
+    "lang": "hu",
+    "value": "Egy lezárt időszak mérése üzemeltetői ellenőrzést igényel."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-registry_disabled",
+    "key": "operator.reporting.registry_disabled",
+    "lang": "de",
+    "value": "Die Verbindung zur Registry ist deaktiviert."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-registry_disabled",
+    "key": "operator.reporting.registry_disabled",
+    "lang": "en",
+    "value": "The registry connection is disabled."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-registry_disabled",
+    "key": "operator.reporting.registry_disabled",
+    "lang": "es",
+    "value": "La conexión con el registro está desactivada."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-registry_disabled",
+    "key": "operator.reporting.registry_disabled",
+    "lang": "hu",
+    "value": "A nyilvántartóval való kapcsolat le van tiltva."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-registry_evidence_invalid",
+    "key": "operator.reporting.registry_evidence_invalid",
+    "lang": "de",
+    "value": "Die gespeicherte Registrierung konnte nicht geprüft werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-registry_evidence_invalid",
+    "key": "operator.reporting.registry_evidence_invalid",
+    "lang": "en",
+    "value": "The saved registration could not be verified."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-registry_evidence_invalid",
+    "key": "operator.reporting.registry_evidence_invalid",
+    "lang": "es",
+    "value": "No se pudo verificar el registro guardado."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-registry_evidence_invalid",
+    "key": "operator.reporting.registry_evidence_invalid",
+    "lang": "hu",
+    "value": "A mentett regisztráció ellenőrzése sikertelen."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-registry_not_configured",
+    "key": "operator.reporting.registry_not_configured",
+    "lang": "de",
+    "value": "Registriere diese Installation vor dem Senden von Berichten."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-registry_not_configured",
+    "key": "operator.reporting.registry_not_configured",
+    "lang": "en",
+    "value": "Register this deployment before sending reports."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-registry_not_configured",
+    "key": "operator.reporting.registry_not_configured",
+    "lang": "es",
+    "value": "Registra esta instalación antes de enviar informes."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-registry_not_configured",
+    "key": "operator.reporting.registry_not_configured",
+    "lang": "hu",
+    "value": "Jelentésküldés előtt regisztráld ezt a telepítést."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-registry_outbound_disabled",
+    "key": "operator.reporting.registry_outbound_disabled",
+    "lang": "de",
+    "value": "Die Installationsrichtlinie verbietet ausgehende Verbindungen zur Registry."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-registry_outbound_disabled",
+    "key": "operator.reporting.registry_outbound_disabled",
+    "lang": "en",
+    "value": "Outbound registry communication is disabled by the deployment policy."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-registry_outbound_disabled",
+    "key": "operator.reporting.registry_outbound_disabled",
+    "lang": "es",
+    "value": "La política de la instalación impide las conexiones salientes al registro."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-registry_outbound_disabled",
+    "key": "operator.reporting.registry_outbound_disabled",
+    "lang": "hu",
+    "value": "A telepítési szabályzat tiltja a kimenő kapcsolatot a nyilvántartóval."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-registry_read_failed",
+    "key": "operator.reporting.registry_read_failed",
+    "lang": "de",
+    "value": "Die Registry-Einstellungen konnten nicht gelesen werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-registry_read_failed",
+    "key": "operator.reporting.registry_read_failed",
+    "lang": "en",
+    "value": "Unable to read the registry settings."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-registry_read_failed",
+    "key": "operator.reporting.registry_read_failed",
+    "lang": "es",
+    "value": "No se pudo leer la configuración del registro."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-registry_read_failed",
+    "key": "operator.reporting.registry_read_failed",
+    "lang": "hu",
+    "value": "A nyilvántartó beállításai nem olvashatók."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-rejected",
+    "key": "operator.reporting.rejected",
+    "lang": "de",
+    "value": "Der Empfang des Berichts konnte nicht bestätigt werden. Prüfe den Bericht vor dem erneuten Senden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-rejected",
+    "key": "operator.reporting.rejected",
+    "lang": "en",
+    "value": "Report delivery could not be confirmed. Check the report before retrying."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-rejected",
+    "key": "operator.reporting.rejected",
+    "lang": "es",
+    "value": "No se pudo confirmar la entrega. Revisa el informe antes de volver a enviarlo."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-rejected",
+    "key": "operator.reporting.rejected",
+    "lang": "hu",
+    "value": "A jelentés átvétele nem igazolható. Újraküldés előtt ellenőrizd a jelentést."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-retry",
+    "key": "operator.reporting.retry",
+    "lang": "de",
+    "value": "Der Bericht konnte nicht gesendet werden. Ein neuer Versuch ist geplant."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-retry",
+    "key": "operator.reporting.retry",
+    "lang": "en",
+    "value": "Report delivery failed. A retry is scheduled."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-retry",
+    "key": "operator.reporting.retry",
+    "lang": "es",
+    "value": "No se pudo enviar el informe. Se ha programado un nuevo intento."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-retry",
+    "key": "operator.reporting.retry",
+    "lang": "hu",
+    "value": "A jelentés küldése sikertelen. A rendszer később újrapróbálkozik."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-revenue_delivery_pending",
+    "key": "operator.reporting.revenue_delivery_pending",
+    "lang": "de",
+    "value": "Die Umsatzberichte sind gespeichert und werden erneut gesendet."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-revenue_delivery_pending",
+    "key": "operator.reporting.revenue_delivery_pending",
+    "lang": "en",
+    "value": "Revenue reports are stored and will be retried."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-revenue_delivery_pending",
+    "key": "operator.reporting.revenue_delivery_pending",
+    "lang": "es",
+    "value": "Se han guardado los informes de ingresos. Se volverá a intentar el envío."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-revenue_delivery_pending",
+    "key": "operator.reporting.revenue_delivery_pending",
+    "lang": "hu",
+    "value": "A bevételi jelentések mentve vannak. A rendszer később újra megpróbálja elküldeni őket."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-revenue_outbox_blocked",
+    "key": "operator.reporting.revenue_outbox_blocked",
+    "lang": "de",
+    "value": "Ein Umsatzbericht muss vom Betreiber geprüft werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-revenue_outbox_blocked",
+    "key": "operator.reporting.revenue_outbox_blocked",
+    "lang": "en",
+    "value": "A revenue report requires operator review."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-revenue_outbox_blocked",
+    "key": "operator.reporting.revenue_outbox_blocked",
+    "lang": "es",
+    "value": "El operador debe revisar un informe de ingresos."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-revenue_outbox_blocked",
+    "key": "operator.reporting.revenue_outbox_blocked",
+    "lang": "hu",
+    "value": "Egy bevételi jelentés üzemeltetői ellenőrzést igényel."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-revenue_synchronization_failed",
+    "key": "operator.reporting.revenue_synchronization_failed",
+    "lang": "de",
+    "value": "Die Umsatzsynchronisierung ist fehlgeschlagen. Gespeicherte Berichte können erneut gesendet werden."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-revenue_synchronization_failed",
+    "key": "operator.reporting.revenue_synchronization_failed",
+    "lang": "en",
+    "value": "Revenue synchronization failed. Saved reports are available for retry."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-revenue_synchronization_failed",
+    "key": "operator.reporting.revenue_synchronization_failed",
+    "lang": "es",
+    "value": "No se pudieron sincronizar los ingresos. Los informes guardados se pueden volver a enviar."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-revenue_synchronization_failed",
+    "key": "operator.reporting.revenue_synchronization_failed",
+    "lang": "hu",
+    "value": "A bevételek szinkronizálása sikertelen. A mentett jelentések újraküldhetők."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-revenue_synchronized",
+    "key": "operator.reporting.revenue_synchronized",
+    "lang": "de",
+    "value": "Die Umsatzberichte wurden synchronisiert."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-revenue_synchronized",
+    "key": "operator.reporting.revenue_synchronized",
+    "lang": "en",
+    "value": "Revenue reports are synchronized."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-revenue_synchronized",
+    "key": "operator.reporting.revenue_synchronized",
+    "lang": "es",
+    "value": "Se han sincronizado los informes de ingresos."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-revenue_synchronized",
+    "key": "operator.reporting.revenue_synchronized",
+    "lang": "hu",
+    "value": "A bevételi jelentések szinkronizálása kész."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-synchronization_running",
+    "key": "operator.reporting.synchronization_running",
+    "lang": "de",
+    "value": "Die Berichtssynchronisierung läuft bereits."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-synchronization_running",
+    "key": "operator.reporting.synchronization_running",
+    "lang": "en",
+    "value": "Report synchronization is already running."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-synchronization_running",
+    "key": "operator.reporting.synchronization_running",
+    "lang": "es",
+    "value": "La sincronización de informes ya está en curso."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-synchronization_running",
+    "key": "operator.reporting.synchronization_running",
+    "lang": "hu",
+    "value": "A jelentések szinkronizálása már folyamatban van."
+  },
+  {
+    "_id": "i18n-message-de-operator-reporting-synchronized",
+    "key": "operator.reporting.synchronized",
+    "lang": "de",
+    "value": "Die Messungen für abgeschlossene Zeiträume wurden synchronisiert."
+  },
+  {
+    "_id": "i18n-message-en-operator-reporting-synchronized",
+    "key": "operator.reporting.synchronized",
+    "lang": "en",
+    "value": "Completed-period measurements are synchronized."
+  },
+  {
+    "_id": "i18n-message-es-operator-reporting-synchronized",
+    "key": "operator.reporting.synchronized",
+    "lang": "es",
+    "value": "Se han sincronizado las mediciones de períodos cerrados."
+  },
+  {
+    "_id": "i18n-message-hu-operator-reporting-synchronized",
+    "key": "operator.reporting.synchronized",
+    "lang": "hu",
+    "value": "A lezárt időszakok méréseinek szinkronizálása kész."
+  },
+  {
+    "_id": "i18n-message-de-stats-graph-value-unavailable",
+    "key": "stats.graph.value.unavailable",
+    "lang": "de",
+    "value": "k. A."
+  },
+  {
+    "_id": "i18n-message-en-stats-graph-value-unavailable",
+    "key": "stats.graph.value.unavailable",
+    "lang": "en",
+    "value": "n/a"
+  },
+  {
+    "_id": "i18n-message-es-stats-graph-value-unavailable",
+    "key": "stats.graph.value.unavailable",
+    "lang": "es",
+    "value": "s/d"
+  },
+  {
+    "_id": "i18n-message-hu-stats-graph-value-unavailable",
+    "key": "stats.graph.value.unavailable",
+    "lang": "hu",
+    "value": "nincs adat"
+  },
+  {
+    "_id": "i18n-message-de-stats-kpi-profile-visibility-caption",
+    "key": "stats.kpi.profile.visibility.caption",
+    "lang": "de",
+    "value": "Öffentlich {public} · Freunde {friends} · Gastgeber {host}"
+  },
+  {
+    "_id": "i18n-message-en-stats-kpi-profile-visibility-caption",
+    "key": "stats.kpi.profile.visibility.caption",
+    "lang": "en",
+    "value": "Public {public} · Friends {friends} · Host {host}"
+  },
+  {
+    "_id": "i18n-message-es-stats-kpi-profile-visibility-caption",
+    "key": "stats.kpi.profile.visibility.caption",
+    "lang": "es",
+    "value": "Público {public} · Amigos {friends} · Anfitrión {host}"
+  },
+  {
+    "_id": "i18n-message-hu-stats-kpi-profile-visibility-caption",
+    "key": "stats.kpi.profile.visibility.caption",
+    "lang": "hu",
+    "value": "Nyilvános {public} · Ismerősök {friends} · Házigazda {host}"
+  }
+]

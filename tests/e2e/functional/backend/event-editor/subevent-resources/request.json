@@ -5,7 +5,8 @@
   "method": "GET",
   "path": "/api/activities/events/subevent-resources",
   "headers": {
-    "X-App-Session-Kind": "demo"
+    "X-App-Session-Kind": "demo",
+    "X-Demo-User-Id": "bf057de7c586eede7e84bdc7"
   },
   "params": {
     "ownerId": "a11a802ee0714a21db94ed4e",

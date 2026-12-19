@@ -22,8 +22,8 @@ RUN install -d -m 0700 -o myscoutee -g myscoutee \
       /var/lib/myscoutee/update/requests \
       /var/lib/myscoutee/update/jobs
 
-ARG MYSCOUTEE_VERSION=1.5.2
-COPY --chown=myscoutee:myscoutee myscoutee-server-${MYSCOUTEE_VERSION}.jar /app/spring-boot-application.jar
+ARG MYSCOUTEE_VERSION=1.6.0
+COPY --chown=myscoutee:myscoutee myscoutee-server-${MYSCOUTEE_VERSION}-java.jar /app/spring-boot-application.jar
 
 USER ${MYSCOUTEE_API_UID}:${MYSCOUTEE_API_GID}
 

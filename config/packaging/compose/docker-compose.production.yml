@@ -16,7 +16,7 @@ services:
       - myscoutee
 
   mcp:
-    image: ${MCP_IMAGE:-myscoutee-mcp:1.5.2-prod}
+    image: ${MCP_IMAGE:-myscoutee-mcp:1.6.0-prod}
     pull_policy: never
     container_name: mcp
     hostname: mcp
@@ -44,7 +44,7 @@ services:
   nginx:
     container_name: nginx
     hostname: nginx
-    image: ${NGINX_PRODUCTION_IMAGE:-myscoutee-nginx:1.5.2-prod}
+    image: ${NGINX_PRODUCTION_IMAGE:-myscoutee-nginx:1.6.0-prod}
     pull_policy: never
     restart: unless-stopped
     environment:
@@ -132,7 +132,7 @@ services:
       start_period: 10s
 
   minio:
-    image: ${MINIO_PRODUCTION_IMAGE:-myscoutee-minio:1.5.2-prod}
+    image: ${MINIO_PRODUCTION_IMAGE:-myscoutee-minio:1.6.0-prod}
     pull_policy: never
     container_name: minio
     hostname: minio
@@ -162,7 +162,7 @@ services:
     extends:
       file: docker-compose.production-replicaset.yml
       service: server
-    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-server:1.5.2-prod}
+    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-server:1.6.0-java-prod}
     pull_policy: never
     container_name: myscoutee
     hostname: myscoutee
@@ -178,8 +178,7 @@ services:
       CHAT_CALL_STUN_URLS: "${CHAT_CALL_STUN_URLS:-}"
       CHAT_CALL_STUN_PORT: "${CHAT_CALL_STUN_PORT:-3478}"
       SPRING_PROFILES_ACTIVE: "prod"
-      SERVER_LANGUAGE: ${SERVER_LANGUAGE:-java}
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.2}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.6.0}"
       MONGODB_HOST: "mongodb"
       MONGODB_DATABASE: "${MONGO_REAL_DATABASE:-myscoutee_db}"
       MONGODB_DEMO_DATABASE: "${MONGO_DEMO_DATABASE:-demo_db}"
@@ -279,7 +278,7 @@ services:
       payment-simulator:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health | grep -q UP"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 30

@@ -13,7 +13,7 @@ services:
       - myscoutee
 
   mcp:
-    image: ${MCP_DEV_IMAGE:-myscoutee-mcp:1.5.2-dev}
+    image: ${MCP_DEV_IMAGE:-myscoutee-mcp:${MYSCOUTEE_VERSION:-1.6.0}-dev}
     build:
       context: ../config/mcp
       dockerfile: ../../server/docker/images/mcp/Dockerfile
@@ -57,7 +57,7 @@ services:
   nginx:
     container_name: nginx
     hostname: nginx
-    image: ${NGINX_IMAGE:-myscoutee-nginx:1.5.2-dev}
+    image: ${NGINX_IMAGE:-myscoutee-nginx:${MYSCOUTEE_VERSION:-1.6.0}-dev}
     pull_policy: build
     build:
       context: docker
@@ -172,7 +172,7 @@ services:
     networks:
       - myscoutee
   minio:
-    image: ${MINIO_DEV_IMAGE:-myscoutee-minio:1.5.2-dev}
+    image: ${MINIO_DEV_IMAGE:-myscoutee-minio:${MYSCOUTEE_VERSION:-1.6.0}-dev}
     pull_policy: build
     build:
       context: .
@@ -202,7 +202,7 @@ services:
       start_period: 20s
   runtime-directories:
     # Runs once before the unprivileged API; contains no application process.
-    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-server:1.5.2-dev}
+    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-server:${MYSCOUTEE_VERSION:-1.6.0}-${SERVER_LANGUAGE:-java}-dev}
     user: "0:0"
     network_mode: none
     restart: "no"
@@ -218,12 +218,15 @@ services:
     extends:
       file: docker-compose.replicaset.yml
       service: server
-    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-server:1.5.2-dev}
+    image: ${MYSCOUTEE_DEV_IMAGE:-myscoutee-server:${MYSCOUTEE_VERSION:-1.6.0}-${SERVER_LANGUAGE:-java}-dev}
     pull_policy: build
     build:
       context: .
       dockerfile: docker/images/server/${SERVER_LANGUAGE:-java}/dev/Dockerfile
+      additional_contexts:
+        server-base: ../../myscoutee-base/server/${SERVER_LANGUAGE:-java}
       args:
+        SERVER_LANGUAGE: ${SERVER_LANGUAGE:-java}
         TZ: ${CONTAINER_TIMEZONE:-Europe/Brussels}
     container_name: myscoutee
     hostname: myscoutee
@@ -231,14 +234,9 @@ services:
       - docker-dev.env
     working_dir: /workspace
     user: "${UID:-1000}:${GID:-1000}"
-    command:
-      - bash
-      - -lc
-      - /bin/sh /workspace/docker/scripts/ensure_operator_configuration_master_key.sh && exec bash /workspace/docker/scripts/start_server_dev.sh
     environment:
-      SERVER_LANGUAGE: ${SERVER_LANGUAGE:-java}
       MYSCOUTEE_RUNTIME_STATUS_ENABLED: "true"
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.2}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.6.0}"
       MYSCOUTEE_RUNTIME_STATUS_URL: http://nginx:9081/internal/runtime-status
       MYSCOUTEE_RUNTIME_STATUS_TOKEN_FILE: /run/myscoutee-runtime-status/token
       HOME: /workspace
@@ -340,7 +338,7 @@ services:
       release-simulator:
         condition: service_healthy
   frontend-sync:
-    image: ${FRONTEND_SYNC_IMAGE:-myscoutee-frontend-sync:1.5.2-dev}
+    image: ${FRONTEND_SYNC_IMAGE:-myscoutee-frontend-sync:${MYSCOUTEE_VERSION:-1.6.0}-dev}
     pull_policy: build
     build:
       context: .
@@ -355,7 +353,7 @@ services:
       bash -c "rm -f /workspace/nginx-html/.frontend-ready;
       exec bash /scripts/frontend_auto_watch.sh"
     environment:
-      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.5.2}"
+      MYSCOUTEE_VERSION: "${MYSCOUTEE_VERSION:-1.6.0}"
       FRONTEND_ROOT: /workspace/myscoutee-frontend
       FRONTEND_SOURCE_DIR: /workspace/myscoutee-frontend/dev
       FRONTEND_BUILD_CONFIGURATION: dev
@@ -418,7 +416,7 @@ services:
   release-simulator:
     container_name: release-simulator
     hostname: release-simulator
-    image: myscoutee-release-simulator:1.5.2-dev
+    image: myscoutee-release-simulator:${MYSCOUTEE_VERSION:-1.6.0}-dev
     build:
       context: docker/images/release-simulator
     user: "${UID:-1000}:${GID:-1000}"
