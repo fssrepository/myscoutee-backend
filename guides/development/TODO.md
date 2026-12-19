@@ -1,10 +1,368 @@
-# Follow-up work after MSC-133
+# Server stability and follow-up work
 
-## Pagination
+## MSC-134 · Stability fixes for 1.6.1
+
+Start with data access, ownership and payment errors. Reproduce each issue
+in isolation and compare the affected Java, Go and Rust paths. Keep each
+fix and its regression test together. Unchecked items include observations
+that still need confirmation.
+
+Keep MSC-134 server-only. Preserve existing client contracts and fix
+correctness issues before performance work. If a task requires checking or
+changing any client, move it to MSC-135. Reserve all pagination work,
+including database queries and API cursors, for MSC-136.
+
+### 1. Fix access and ownership errors
+
+#### Rating ownership
+
+- [ ] Backend — Verify the authenticated actor on Java 1.5.2
+  `POST /user-rates/sync` with two accounts in the same workspace.
+  The service checks participant membership and resolves an existing
+  record by natural key or sync key. Test a different owner's ID and
+  reuse of an unrelated sync key, preserving legitimate updates to a
+  shared meeting by either participant. Go and Rust restrict the owner
+  to the signed-in user and check the existing record before replacing it.
+
+#### Profile suggestions
+
+- [ ] Backend — Verify workspace isolation in the three social modes of
+  `/game-cards/query` with two workspaces in one database. Java 1.5.2
+  loads the candidate pool by profile status. The single-card path checks
+  `WorkspaceContext.sameWorkspace` explicitly. Check whether a shared
+  friend or an outside-network pair can expose another workspace's profiles
+  before changing Java. Go and Rust restrict the pool to the viewer's workspace.
+
+#### Assignment ownership
+
+- [ ] Backend — Check who may change an existing assignment's
+  `addedByUserId` or the contributor on an existing supply entry. Java
+  `ActivitiesResourcesService.replace` checks the previous manager when
+  removing an assignment, but reads these IDs from the request when the
+  assignment stays. Verify manager transfers, organizer edits on behalf of
+  another participant and the identity displayed in notifications.
+
+#### Profile status and affinity jobs
+
+- [ ] Backend — Check how Java restores an event or asset after an account
+  becomes active again. A moderation decision also writes status `B`.
+  Verify that a profile update cannot undo an outstanding moderation
+  decision, including when a second admin takes over. The native workers
+  leave a moderation block in place during automatic restoration.
+- [ ] Backend — Exercise termination of the worker after it claims a task
+  and before it records completion. All three workers record `leaseUntilIso`
+  and read the pending queue on reconnect. Check recovery of an expired
+  running task separately, including pending counts, notifications and
+  attachment updates when a previous run partly succeeded.
+
+#### Member list replacement
+
+- [ ] Backend — Check mismatched membership keys and user IDs in
+  `ActivitiesMembersService.replaceResolved` against Java 1.5.2. Validation
+  groups entries by user ID, while the write path first matches the sync key.
+  Verify that a stale entry cannot carry another user's attendance or ticket
+  history across a replacement. Include repeated user IDs in the same request.
+- [ ] Backend — Compare removing an asset member with and without a booking
+  scope. `ActivitiesMembersService.toRemovedMember` writes `removed`.
+  `AssetsService.normalizeMemberStatus` treats every value except `pending`
+  and `deleted` as accepted. Check the resulting asset request, counters and
+  ticket before changing how either status is persisted.
+- [ ] Backend — Check new members on a paid booking in
+  `AssetsService.syncScopedRequestsFromMemberEntries`. Verify which fields
+  may be shared when copying booking details, especially payment references
+  and accepted policies. Cover two bookings by one person and two new entries
+  without request IDs.
+- [ ] Backend — Check repeated asset membership saves after removal. Java
+  `enqueueAssetMembershipTransitionNotifications` iterates older requests
+  including deleted entries. Verify that a later save does not send a second
+  removal message to a former participant.
+
+#### Asset identifiers
+
+- [ ] Backend — Verify isolation if two owners submit the same asset ID through
+  `upsert` or `replace`. The unique index covers `ownerUserId` and `assetId`
+  together, but `findByAssetId` and `assetRequestProjectionId` omit the owner.
+  Check existing duplicates and concurrent creates before changing the index.
+
+### 2. Protect payments and booking data
+
+#### Event synchronization
+
+These are checks against Java 1.5.2. The end-to-end outcomes are unverified.
+
+- [ ] Backend — Verify the payer, event and slot before saving an event
+  with a payment session. `ActivitiesEventsService.sync` calls
+  `PaymentService.recordEventJoin` without a user ID. Trace the existing
+  binding through `recordBooking` and confirm that a rejected request leaves
+  both records unchanged. Include retries of the original booking.
+- [ ] Backend — Check event ID collisions during creation. The initial lookup
+  uses owner and source ID, while membership and runtime updates use source ID.
+  Distinguish intentional copies of the same event from unrelated events
+  with the same identifier. Verify permissions, workspace boundaries and
+  concurrent creation before changing any index or stored data.
+
+#### Booking cancellations and payment providers
+
+- [ ] Backend — Verify payer and asset ownership before a request changes a
+  payment in Java. `PaymentService.recordBooking` sets the payer and source
+  from the request. Also test removing a paid request through `saveRequests`.
+  `preserveRequestAudits` retains deleted IDs and `syncAssetRequestPayments`
+  can skip cancellation when an ID remains with an unchanged or empty session.
+  Check which flows have already settled the payment before changing this.
+
+- [ ] Backend — Trace the provider outcome for the Java v1.5.2
+  `PaymentService.cancelBooking` path used by `cancelAssetBooking` and
+  `cancelEventBooking`. It can record a policy refund and its history locally.
+  An authorized payment keeps its hold with the note
+  `Authorization release pending.` The unit tests check the local fields.
+  Verify the matching refund or release at the simulator, including a retry
+  after interruption and a previous partial refund. Check this separately
+  from `completeEventCancellation`, which calls the provider refund flow.
+
+#### Asset manager changes
+
+- [ ] Backend — Test an interrupted handover of a paid assignment. In
+  `takeOverScopedBorrowedAsset` the resource manager changes before the
+  booking and refund finish. A retry can see the new manager and return
+  early. Verify the stored assignment, both payments and the refund after
+  a lost reply at each write. Avoid repeating a completed refund.
+
+- [ ] Backend — Check concurrent changes during `AssetsService.makeManager`.
+  The membership write happens before the asset version check. The existing
+  Java test checks that a conflict sends no notification or affinity task.
+  Verify the persisted role and booking data after a conflict as well, including
+  revocation when the grant changes between the read and the delete.
+
+#### Asset calendars
+
+- [ ] Backend — Check the calendar for a signed-in workspace profile whose
+  user ID differs from its account ID. `AssetsService` looks up owned assets
+  by account, while `AssetAvailabilityService.readActor` uses the profile ID
+  for the owner filter on `assetRequests`. Verify expected visibility for
+  linked profiles and unrelated users before changing that filter.
+- [ ] Backend — Check existing handovers for booking rows in `assetRequests`
+  that still refer to the former owner. The MSC-133 fix transfers rows on new
+  takeovers. Check recovery if a write fails between updating the asset and
+  its bookings.
+
+### 3. Fix event processing and background jobs
+
+#### Event expiry and ratings
+
+- [ ] Backend — Check the Java expiry job with a member whose stored status is
+  `removed`. Its status fallback treats that value as accepted, while the
+  event membership code explicitly excludes it. Verify counter consistency
+  on the next expiry after removal. Go and Rust reuse the membership status.
+- [ ] Backend — Check meetings between people who already have a campaign
+  rating. The Java meeting upsert matches either orientation of a single
+  rating without filtering by campaign. Verify which record should hold
+  the event when ordinary and campaign ratings coexist.
+
+#### Tournament results for recurring events
+
+- [ ] Backend — Check the final-stage audience and winner lookup across two
+  events with the same stage ID and two occurrences with different winners.
+  In Java 1.5.2, `tournamentStageAudienceUserIds` searches legacy group IDs by
+  stage prefix and falls back to the event audience. Room memberships use
+  event-qualified IDs. `applyGeneratedSlotStageAction` also passes the parent
+  to `resolveTournamentResultSummary`, while score entries belong to the
+  occurrence. Verify which stored membership takes precedence before changing
+  recipients, result notifications or the winner announcement in chat.
+
+#### Scheduled tournament advancement
+
+- [ ] Backend — Compare the next round after an organizer starts it and after
+  the scheduled review runs without a signed-in user. In Java 1.5.2 the
+  leaderboard reads room membership through `queryMembers`, which checks the
+  current actor. Stored room rows prevent fallback to group membership even
+  when the viewer gets an empty list. Verify advancement and outcome notices
+  with room-only participants before changing the scheduler's access path.
+
+#### Background batches
+
+- [ ] Both products — Check large chats in `ChatPrivacyService`. Account
+  cleanup makes two passes in pages of 100 ordered by send time. Verify
+  that concurrent arrivals and tied timestamps cannot leave messages or
+  quoted text behind. Keep this separate from interactive chat pagination.
+- [ ] Backend — Check `CommunityAnnouncementsService.closeDue`,
+  `CommunityCaseCounterWork` and `CommunityVoteCounterWork` with more than
+  one batch. Verify coverage when records leave the query during processing.
+
+#### Integration delivery and scheduled messages
+
+- [ ] Backend — Compare multiple rapid saves of the same event, asset or
+  participant with Java's save callbacks. Go and Rust read the current row
+  for each change stream key. Check intermediate values, deletes and writes
+  during a database outage before promising historical snapshots or replay.
+- [ ] Backend — Compare the two native cron parsers with Spring before using
+  custom expressions with `L`, `W`, `#`, Sunday 7 or both day fields set.
+  Check cancellation during a recipient batch and recovery after a worker
+  exits with an email in the sending state. Use an isolated delivery provider.
+- [ ] Both products — Review remaining notification and operator configuration
+  fallback text against the cached i18n catalog. Verify language selection for
+  persisted messages and replies when a translation is missing.
+
+### 4. Verify service boundaries
+
+- [ ] Compare the native service calls with the Java contracts in
+  `config/microservices/transport/bindings.json`. Check the chat device and
+  inbox delivery paths and the backend-specific account cleanup steps first.
+  Some native handlers still use local domain code with a shared database.
+  Check behavior with a missing owner, stale sessions and distinct REAL and
+  DEMO data. A successful public or session check does not exercise each
+  internal API. Use isolated disposable data for account deletion.
+
+### 5. Measure query and HTTP performance
+
+Announce load tests before starting them on a shared machine. Use a quiet
+host, record background CPU, memory and disk activity, and run one profile
+or npm build at a time. Repeat trials disrupted by other workloads.
+After a substantial change to request handling, background work or memory
+use, repeat the affected scenarios and update the
+[performance report](reference/server-performance-1.6.0.md). Keep the
+Java 1.5.2 control and the previous results. Identify the revisions,
+fixtures, CPU limits and any differences in the test setup.
+
+#### Active help document reads
+
+- [ ] Both products — Check Java help revision selection against the
+  [1.6.0 measurements](reference/server-performance-1.6.0.md). Preserve
+  group, language and legacy revision defaults when narrowing the MongoDB
+  query. Compare results and latency with the same seeds and five reads.
+
+#### Template demo profile selector
+
+- [ ] Trace the high KVM p95 across languages for `/auth/demo-users?limit=8`
+  using the same profile count and role in monolith and KVM. The template's
+  `HomeUserProfileService.queryDemoUserListItems` loads whole user documents
+  before filtering. The backend uses a projection. Compare query, mapping,
+  location checks and transport costs before narrowing the read. Keep ordering,
+  role selection, workspace exclusions and the location flag identical.
+
+#### Backend memory at startup
+
+- [ ] Compare the Go and Rust backends with the same seeded database, worker
+  counts and five public reads from the [1.6.0 benchmark](reference/server-performance-1.6.0.md).
+  The initial RSS samples were 57.5 and 124.7 MiB respectively. Measure live
+  allocations after loading the startup caches, file-backed pages and memory
+  retained by the allocator before changing any cache or pool sizes.
+
+#### HTTP servers and frameworks
+
+- [ ] Compare the current Go `net/http` server and `http.ServeMux` with
+  `fasthttp` in an isolated benchmark. Start with identical payloads and
+  an in-memory handler. Then add routing, middleware and the same five
+  application reads on identical fixtures. Keep CPU limits, GOMAXPROCS,
+  keep-alive, concurrency, warmup and trial length fixed. Record throughput,
+  p50, p95, p99, errors, CPU, RSS and allocations per request. Measure any
+  adapter cost separately. Check streaming, cancellation, headers, timeouts
+  and WebSocket behavior before considering a server change.
+- [ ] Isolate Axum's contribution to Rust memory and latency.
+  Keep the release build, allocator, Tokio worker count, host and input fixed.
+  Compare a minimal Hyper handler with the same response served by Axum,
+  then add the application routes and middleware, pools, translation catalogs
+  and workers in stages. Record idle and warmed RSS, private and shared pages,
+  CPU time, throughput and p95. Compare real traffic on the same fixtures
+  in both products. In KVM, separate per-service caches from framework cost.
+
+## MSC-135 · Client dependencies and integration
+
+Keep each change together with its affected clients, including web, mobile
+and installed update tools. Check both products wherever they share the flow.
+Capture the loading baseline before touching JavaScript or imports.
+
+### JavaScript loading at sign-in and on first use
+
+- [ ] Both products — Apply these checks whenever code is moved into a shared
+  module, a change affects other consumers, or an import, re-export or dependency
+  is added or changed. Include imports in otherwise local files, package entry
+  points, shared services, components and utilities such as `AppUtils`. Identify
+  every affected entry point and lazy route, including indirect consumers.
+  Capture the baseline in Chrome DevTools **before editing**. Use the same
+  release build profile, account, data and navigation sequence in both runs.
+  1. In Network, preserve the log and filter by JS. Record the sign-in page,
+     sign-in itself and the first opening of each affected route separately.
+     Start each route comparison from the same entry point so a previously
+     visited screen cannot hide a new shared dependency.
+     Start with a hard reload (`Ctrl+Shift+R`) and **Disable cache** checked.
+  2. Uncheck **Disable cache**, warm the cache, then repeat with a normal reload
+     (`Ctrl+R`) and the same sign-in and navigation steps. Clear only the request
+     log between captures. Keep the browser cache for the warm run.
+  3. For each step and cache condition, record script requests, chunk names,
+     transferred bytes, resource sizes and cache hits. Use **Initiator** to
+     trace unexpected requests. Check the build's module graph or source maps
+     for unrelated classes included inside an existing chunk. Check that
+     type-only imports such as `ListQuery` and `PageResult` emit no runtime import.
+  4. Repeat both runs after the change. Compare each step with its baseline,
+     including code that moved from first use to sign-in. Resolve unexpected
+     dependencies in the shared implementation and keep the same behavior on
+     every affected screen. Avoid screen-specific workarounds.
+
+### Update client
+
+#### Debian updates with multiple server languages
+
+- [ ] Both products — Qualify upgrades from the unsuffixed Java package and
+  same-language upgrades for each 1.6.0 package before enabling unattended
+  updates. The current release format has one signed `myscoutee-update.json`
+  with one artifact URL per release. The host checks the installed variant.
+  Publishing three Debian files together would leave two variants without
+  matching update metadata. Check rollback and reject a mismatched package
+  before downloading it. Keep partial image updates in the registry.
+
+### API contracts used by clients
+
+#### Event membership and booking visibility
+
+- [ ] Backend — Review access to `POST /activities/events/members/summaries`.
+  Java returns accepted and pending user IDs through `querySummary`. The
+  controller and service for summaries lack the explicit event membership
+  check used for the detailed list and sync. Check which callers need these
+  IDs for private events before changing the contract.
+- [ ] Backend — Compare the individual state and contributions reads in
+  `ActivitiesResourcesController` with `ActivitiesResourcesService.queryScope`.
+  The scope checks `resource.assign.subject`. Verify access for participants,
+  organizers, asset owners and unrelated profiles across workspaces. Confirm
+  which viewer should be used to select the visible fields of an asset.
+  Include the payment session ID and accepted policy IDs returned by
+  `AssetsService.toRequestBookingDto` for other participants' bookings.
+
+#### Member identifiers
+
+- [ ] Backend — Verify that a supplied event or slot belongs to the group,
+  stage or booking being edited before using event administration rights in
+  `canManageOwnerMembers`. Cover local, recurring and imported owner IDs.
+  Confirm the accepted formats before changing the Java contract.
+
+#### Article image ownership
+
+- [ ] Backend — Verify how the editor identifies a newly uploaded, unsaved
+  image when it is removed. `IdeaPostsService.removedManagedImages` also
+  accepts explicit `removedImageUrls` outside the previous article gallery.
+  Check all three servers with isolated test data and a fake object store.
+  An editor must not be able to delete another workspace's image. Preserve
+  cleanup of the editor's own abandoned uploads and retained image sizes.
+
+#### Event feedback targets
+
+- [ ] Backend — Review target validation for ordinary events in
+  `FeedbackService.submit`. Mingle checks the card ID, kind and target against
+  the server-generated cards before saving. For other modes that check only
+  limits notification recipients. Answers and affinity tasks can still reference
+  a target outside the displayed cards. Check existing clients and historical
+  card identifiers before changing validation across the three implementations.
+
+## MSC-136 · Pagination across servers and clients
+
+Leave this work until MSC-134 and MSC-135 are complete. Address one screen
+at a time. Check the HTTP and local implementations together, including
+the [client load baseline](#javascript-loading-at-sign-in-and-on-first-use).
+
+### Pagination
 
 These observations come from the Java `v1.5.2` tags in `myscoutee-server`
-and `myscoutee-template-server`. Keep that behavior as the comparison baseline
-for MSC-133. Address each change separately.
+and `myscoutee-template-server`. Use the recorded behavior as the comparison
+baseline for each change.
 
 - [ ] Both products — `domain/chat/service/ChatService.java` counts matching
   chats and passes a numeric offset to MongoDB with `skip(offset)`. Message
@@ -71,300 +429,3 @@ for MSC-133. Address each change separately.
 For any future client change, check HTTP and local IndexedDB behavior separately.
 Verify that only the requested page is read and that opening the affected lazy
 route does not pull in unrelated runtime dependencies.
-
-## JavaScript loading at sign-in and on first use
-
-- [ ] Both products — Apply these checks whenever code is moved into a shared
-  module, a change affects other consumers, or an import, re-export or dependency
-  is added or changed. Include imports in otherwise local files, package entry
-  points, shared services, components and utilities such as `AppUtils`. Identify
-  every affected entry point and lazy route, including indirect consumers.
-  Capture the baseline in Chrome DevTools **before editing**. Use the same
-  release build profile, account, data and navigation sequence in both runs.
-  1. In Network, preserve the log and filter by JS. Record the sign-in page,
-     sign-in itself and the first opening of each affected route separately.
-     Start each route comparison from the same entry point so a previously
-     visited screen cannot hide a new shared dependency.
-     Start with a hard reload (`Ctrl+Shift+R`) and **Disable cache** checked.
-  2. Uncheck **Disable cache**, warm the cache, then repeat with a normal reload
-     (`Ctrl+R`) and the same sign-in and navigation steps. Clear only the request
-     log between captures. Keep the browser cache for the warm run.
-  3. For each step and cache condition, record script requests, chunk names,
-     transferred bytes, resource sizes and cache hits. Use **Initiator** to
-     trace unexpected requests. Check the build's module graph or source maps
-     for unrelated classes included inside an existing chunk. Check that
-     type-only imports such as `ListQuery` and `PageResult` emit no runtime import.
-  4. Repeat both runs after the change. Compare each step with its baseline,
-     including code that moved from first use to sign-in. Resolve unexpected
-     dependencies in the shared implementation and keep the same behavior on
-     every affected screen. Avoid screen-specific workarounds.
-
-## Background batches
-
-- [ ] Both products — Check large chats in `ChatPrivacyService`. Account
-  cleanup makes two passes in pages of 100 ordered by send time. Verify
-  that concurrent arrivals and tied timestamps cannot leave messages or
-  quoted text behind. Keep this separate from interactive chat pagination.
-- [ ] Backend — Check `CommunityAnnouncementsService.closeDue`,
-  `CommunityCaseCounterWork` and `CommunityVoteCounterWork` with more than
-  one batch. Verify coverage when records leave the query during processing.
-
-## Event membership visibility
-
-- [ ] Backend — Review access to `POST /activities/events/members/summaries`.
-  Java returns accepted and pending user IDs through `querySummary`. The
-  controller and service for summaries lack the explicit event membership
-  check used for the detailed list and sync. Check which callers need these
-  IDs for private events before changing the contract.
-- [ ] Backend — Compare the individual state and contributions reads in
-  `ActivitiesResourcesController` with `ActivitiesResourcesService.queryScope`.
-  The scope checks `resource.assign.subject`. Verify access for participants,
-  organizers, asset owners and unrelated profiles across workspaces. Confirm
-  which viewer should be used to select the visible fields of an asset.
-  Include the payment session ID and accepted policy IDs returned by
-  `AssetsService.toRequestBookingDto` for other participants' bookings.
-- [ ] Backend — Check who may change an existing assignment's
-  `addedByUserId` or the contributor on an existing supply entry. Java
-  `ActivitiesResourcesService.replace` checks the previous manager when
-  removing an assignment, but reads these IDs from the request when the
-  assignment stays. Verify manager transfers, organizer edits on behalf of
-  another participant and the identity displayed in notifications.
-
-## Event feedback targets
-
-- [ ] Backend — Review target validation for ordinary events in
-  `FeedbackService.submit`. Mingle checks the card ID, kind and target against
-  the server-generated cards before saving. For other modes that check only
-  limits notification recipients. Answers and affinity tasks can still reference
-  a target outside the displayed cards. Check existing clients and historical
-  card identifiers before changing validation across the three implementations.
-
-## Booking cancellations and payment providers
-
-- [ ] Backend — Verify payer and asset ownership before a request changes a
-  payment in Java. `PaymentService.recordBooking` sets the payer and source
-  from the request. Also test removing a paid request through `saveRequests`.
-  `preserveRequestAudits` retains deleted IDs and `syncAssetRequestPayments`
-  can skip cancellation when an ID remains with an unchanged or empty session.
-  Check which flows have already settled the payment before changing this.
-
-- [ ] Backend — Trace the provider outcome for the Java v1.5.2
-  `PaymentService.cancelBooking` path used by `cancelAssetBooking` and
-  `cancelEventBooking`. It can record a policy refund and its history locally.
-  An authorized payment keeps its hold with the note
-  `Authorization release pending.` The unit tests check the local fields.
-  Verify the matching refund or release at the simulator, including a retry
-  after interruption and a previous partial refund. Check this separately
-  from `completeEventCancellation`, which calls the provider refund flow.
-
-## Tournament results for recurring events
-
-- [ ] Backend — Check the final-stage audience and winner lookup across two
-  events with the same stage ID and two occurrences with different winners.
-  In Java 1.5.2, `tournamentStageAudienceUserIds` searches legacy group IDs by
-  stage prefix and falls back to the event audience. Room memberships use
-  event-qualified IDs. `applyGeneratedSlotStageAction` also passes the parent
-  to `resolveTournamentResultSummary`, while score entries belong to the
-  occurrence. Verify which stored membership takes precedence before changing
-  recipients, result notifications or the winner announcement in chat.
-
-## Scheduled tournament advancement
-
-- [ ] Backend — Compare the next round after an organizer starts it and after
-  the scheduled review runs without a signed-in user. In Java 1.5.2 the
-  leaderboard reads room membership through `queryMembers`, which checks the
-  current actor. Stored room rows prevent fallback to group membership even
-  when the viewer gets an empty list. Verify advancement and outcome notices
-  with room-only participants before changing the scheduler's access path.
-
-## Asset identifiers
-
-- [ ] Backend — Verify isolation if two owners submit the same asset ID through
-  `upsert` or `replace`. The unique index covers `ownerUserId` and `assetId`
-  together, but `findByAssetId` and `assetRequestProjectionId` omit the owner.
-  Check existing duplicates and concurrent creates before changing the index.
-
-## Asset calendars
-
-- [ ] Backend — Check the calendar for a signed-in workspace profile whose
-  user ID differs from its account ID. `AssetsService` looks up owned assets
-  by account, while `AssetAvailabilityService.readActor` uses the profile ID
-  for the owner filter on `assetRequests`. Verify expected visibility for
-  linked profiles and unrelated users before changing that filter.
-- [ ] Backend — Check existing handovers for booking rows in `assetRequests`
-  that still refer to the former owner. The MSC-133 fix transfers rows on new
-  takeovers. Check recovery if a write fails between updating the asset and
-  its bookings.
-
-## Asset manager changes
-
-- [ ] Backend — Test an interrupted handover of a paid assignment. In
-  `takeOverScopedBorrowedAsset` the resource manager changes before the
-  booking and refund finish. A retry can see the new manager and return
-  early. Verify the stored assignment, both payments and the refund after
-  a lost reply at each write. Avoid repeating a completed refund.
-
-- [ ] Backend — Check concurrent changes during `AssetsService.makeManager`.
-  The membership write happens before the asset version check. The existing
-  Java test checks that a conflict sends no notification or affinity task.
-  Verify the persisted role and booking data after a conflict as well, including
-  revocation when the grant changes between the read and the delete.
-
-## Member list replacement
-
-- [ ] Backend — Check mismatched membership keys and user IDs in
-  `ActivitiesMembersService.replaceResolved` against Java 1.5.2. Validation
-  groups entries by user ID, while the write path first matches the sync key.
-  Verify that a stale entry cannot carry another user's attendance or ticket
-  history across a replacement. Include repeated user IDs in the same request.
-- [ ] Backend — Verify that a supplied event or slot belongs to the group,
-  stage or booking being edited before using event administration rights in
-  `canManageOwnerMembers`. Cover local, recurring and imported owner IDs.
-  Confirm the accepted formats before changing the Java contract.
-- [ ] Backend — Compare removing an asset member with and without a booking
-  scope. `ActivitiesMembersService.toRemovedMember` writes `removed`.
-  `AssetsService.normalizeMemberStatus` treats every value except `pending`
-  and `deleted` as accepted. Check the resulting asset request, counters and
-  ticket before changing how either status is persisted.
-- [ ] Backend — Check new members on a paid booking in
-  `AssetsService.syncScopedRequestsFromMemberEntries`. Verify which fields
-  may be shared when copying booking details, especially payment references
-  and accepted policies. Cover two bookings by one person and two new entries
-  without request IDs.
-- [ ] Backend — Check repeated asset membership saves after removal. Java
-  `enqueueAssetMembershipTransitionNotifications` iterates older requests
-  including deleted entries. Verify that a later save does not send a second
-  removal message to a former participant.
-
-## Event synchronization
-
-These are checks against Java 1.5.2. The end-to-end outcomes are unverified.
-
-- [ ] Backend — Verify the payer, event and slot before saving an event
-  with a payment session. `ActivitiesEventsService.sync` calls
-  `PaymentService.recordEventJoin` without a user ID. Trace the existing
-  binding through `recordBooking` and confirm that a rejected request leaves
-  both records unchanged. Include retries of the original booking.
-- [ ] Backend — Check event ID collisions during creation. The initial lookup
-  uses owner and source ID, while membership and runtime updates use source ID.
-  Distinguish intentional copies of the same event from unrelated events
-  with the same identifier. Verify permissions, workspace boundaries and
-  concurrent creation before changing any index or stored data.
-
-## Profile suggestions
-
-- [ ] Backend — Verify workspace isolation in the three social modes of
-  `/game-cards/query` with two workspaces in one database. Java 1.5.2
-  loads the candidate pool by profile status. The single-card path checks
-  `WorkspaceContext.sameWorkspace` explicitly. Check whether a shared
-  friend or an outside-network pair can expose another workspace's profiles
-  before changing Java. Go and Rust restrict the pool to the viewer's workspace.
-
-## Rating ownership
-
-- [ ] Backend — Verify the authenticated actor on Java 1.5.2
-  `POST /user-rates/sync` with two accounts in the same workspace.
-  The service checks participant membership and resolves an existing
-  record by natural key or sync key. Test a different owner's ID and
-  reuse of an unrelated sync key, preserving legitimate updates to a
-  shared meeting by either participant. Go and Rust restrict the owner
-  to the signed-in user and check the existing record before replacing it.
-
-## Event expiry and ratings
-
-- [ ] Backend — Check the Java expiry job with a member whose stored status is
-  `removed`. Its status fallback treats that value as accepted, while the
-  event membership code explicitly excludes it. Verify counter consistency
-  on the next expiry after removal. Go and Rust reuse the membership status.
-- [ ] Backend — Check meetings between people who already have a campaign
-  rating. The Java meeting upsert matches either orientation of a single
-  rating without filtering by campaign. Verify which record should hold
-  the event when ordinary and campaign ratings coexist.
-
-## Article image ownership
-
-- [ ] Backend — Verify how the editor identifies a newly uploaded, unsaved
-  image when it is removed. `IdeaPostsService.removedManagedImages` also
-  accepts explicit `removedImageUrls` outside the previous article gallery.
-  Check all three servers with isolated test data and a fake object store.
-  An editor must not be able to delete another workspace's image. Preserve
-  cleanup of the editor's own abandoned uploads and retained image sizes.
-
-## Profile status and affinity jobs
-
-- [ ] Backend — Check how Java restores an event or asset after an account
-  becomes active again. A moderation decision also writes status `B`.
-  Verify that a profile update cannot undo an outstanding moderation
-  decision, including when a second admin takes over. The native workers
-  leave a moderation block in place during automatic restoration.
-- [ ] Backend — Exercise termination of the worker after it claims a task
-  and before it records completion. All three workers record `leaseUntilIso`
-  and read the pending queue on reconnect. Check recovery of an expired
-  running task separately, including pending counts, notifications and
-  attachment updates when a previous run partly succeeded.
-
-## Integration delivery and scheduled messages
-
-- [ ] Backend — Compare multiple rapid saves of the same event, asset or
-  participant with Java's save callbacks. Go and Rust read the current row
-  for each change stream key. Check intermediate values, deletes and writes
-  during a database outage before promising historical snapshots or replay.
-- [ ] Backend — Compare the two native cron parsers with Spring before using
-  custom expressions with `L`, `W`, `#`, Sunday 7 or both day fields set.
-  Check cancellation during a recipient batch and recovery after a worker
-  exits with an email in the sending state. Use an isolated delivery provider.
-- [ ] Both products — Review remaining notification and operator configuration
-  fallback text against the cached i18n catalog. Verify language selection for
-  persisted messages and replies when a translation is missing.
-
-## Active help document reads
-
-- [ ] Both products — Check Java help revision selection against the
-  [1.6.0 measurements](reference/server-performance-1.6.0.md). Preserve
-  group, language and legacy revision defaults when narrowing the MongoDB
-  query. Compare results and latency with the same seeds and five reads.
-
-## Template demo profile selector
-
-- [ ] MSC-134 — Trace the high KVM p95 across languages for `/auth/demo-users?limit=8`
-  using the same profile count and role in monolith and KVM. The template's
-  `HomeUserProfileService.queryDemoUserListItems` loads whole user documents
-  before filtering. The backend uses a projection. Compare query, mapping,
-  location checks and transport costs before narrowing the read. Keep ordering,
-  role selection, workspace exclusions and the location flag identical.
-
-## Backend memory at startup
-
-- [ ] Compare the Go and Rust backends with the same seeded database, worker
-  counts and five public reads from the [1.6.0 benchmark](reference/server-performance-1.6.0.md).
-  The initial RSS samples were 57.5 and 124.7 MiB respectively. Measure live
-  allocations after loading the startup caches, file-backed pages and memory
-  retained by the allocator before changing any cache or pool sizes.
-
-- [ ] MSC-134 — Isolate Axum's contribution to Rust memory and latency.
-  Keep the release build, allocator, Tokio worker count, host and input fixed.
-  Compare a minimal Hyper handler with the same response served by Axum,
-  then add the application routes and middleware, pools, translation catalogs
-  and workers in stages. Record idle and warmed RSS, private and shared pages,
-  CPU time, throughput and p95. Compare real traffic on the same fixtures
-  in both products. In KVM, separate per-service caches from framework cost.
-
-## KVM service boundaries
-
-- [ ] MSC-134 — Compare the native service calls with the Java contracts in
-  `config/microservices/transport/bindings.json`. Check the chat device and
-  inbox delivery paths and the backend-specific account cleanup steps first.
-  Some native handlers still use local domain code with a shared database.
-  Check behavior with a missing owner, stale sessions and distinct REAL and
-  DEMO data. A successful public or session check does not exercise each
-  internal API. Use isolated disposable data for account deletion.
-
-## Debian updates with multiple server languages
-
-- [ ] Both products — Qualify upgrades from the unsuffixed Java package and
-  same-language upgrades for each 1.6.0 package before enabling unattended
-  updates. The current release format has one signed `myscoutee-update.json`
-  with one artifact URL per release. The host checks the installed variant.
-  Publishing three Debian files together would leave two variants without
-  matching update metadata. Check rollback and reject a mismatched package
-  before downloading it. Keep partial image updates in the registry.
