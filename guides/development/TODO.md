@@ -7,9 +7,9 @@
 | MSC-136 · Pagination | 0 / 13 | — | [136.01](#pagination) |
 
 Keep item numbers stable when priorities change. Check an item off after
-the affected implementations have passed their focused checks. Group the remaining
-MSC-134 fixes for the next monolith run and verify KVM once at the end
-of MSC-134. Keep profiles and npm builds serial.
+the affected implementations have passed their focused checks. Aim for
+10–20 items per monolith run. Verify KVM once at the end of MSC-134.
+Keep profiles and npm builds serial.
 
 The first batch covers 134.01–04, 134.06–09 and 134.19–20. It passed
 321 focused Java tests and the Go and Rust service tests. Each backend
@@ -93,7 +93,9 @@ including database queries and API cursors, for MSC-136.
 - [ ] **134.10** Backend — Verify isolation if two owners submit the same asset ID through
   `upsert` or `replace`. The unique index covers `ownerUserId` and `assetId`
   together, but `findByAssetId` and `assetRequestProjectionId` omit the owner.
-  Check existing duplicates and concurrent creates before changing the index.
+  The local demo and E2E seeds have 50 and 300 distinct IDs respectively,
+  with no duplicates. The production seed is empty. Check deployed data
+  and concurrent creates before changing the index.
 
 ### 2. Protect payments and booking data
 
