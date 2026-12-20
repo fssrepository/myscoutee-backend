@@ -1,0 +1,7 @@
+Could AI change which programming languages we choose for production?
+
+I used GPT Astra 6.3 in Codex to port MyScoutee’s Java backend to Go and Rust, then expanded the comparison to seven languages on MyScoutee Template.
+
+In the article below, I walk through the migration, compare speed and memory use, and explain why I’d choose a different language for MyScoutee today.
+
+#MyScoutee #AI #SoftwareEngineering #BackendDevelopment

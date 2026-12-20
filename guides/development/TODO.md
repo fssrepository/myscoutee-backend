@@ -3,8 +3,7 @@
 | Work | Status |
 | --- | --- |
 | [MSC-139 · Template React](#msc-139--template-react-client) | On hold |
-| [MSC-140 · LinkedIn article](#msc-140--linkedin-article-on-ai-assisted-migration) | Planned |
-| [MSC-141 · Major redesigns](#msc-141--major-redesigns) | After MSC-140 |
+| [MSC-141 · Major redesigns](#msc-141--major-redesigns) | After the LinkedIn article is published |
 
 Keep item numbers stable when priorities change. Check an item off after
 the affected implementations pass their focused checks. Run deployment
@@ -15,25 +14,9 @@ profiles and npm builds one at a time.
 - [ ] **139.01** On hold. Revisit React as a build-time client choice for
   the template only after a separate decision on scope and repository.
 
-## MSC-140 · LinkedIn article on AI-assisted migration
-
-- [ ] **140.01** Build the article around the original Java application,
-  the Go and Rust migration, and the four additional template ports.
-  If AI makes switching languages easier, how much weight should developer
-  convenience carry? Use the seven-way comparison to show where throughput,
-  latency and memory use would change the choice and where they would not.
-  Reuse the December 19 Codex session *Vizsgáld meg a MyScoutee-t* and its saved conversation
-  *Backendnyelvek piaci részesedése*. For Python, identify which expensive
-  operations run in native C/C++ libraries and which business logic the
-  migration actually replaces. Explain how that split affects the results.
-  Distinguish public website deployments, developer survey responses and
-  language popularity. Could AI-assisted migration shift language choices
-  for new projects faster than the installed base changes? Label forecasts
-  separately from measured trends.
-
 ## MSC-141 · Major redesigns
 
-After the [LinkedIn article](#msc-140--linkedin-article-on-ai-assisted-migration), revisit these only if the smaller changes cannot meet the need.
+Revisit these only if the smaller changes cannot meet the need.
 Review the scope before implementation and repeat the [Chrome checks](#javascript-loading-at-sign-in-and-on-first-use)
 for any affected client.
 

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyScoutee · One Java backend, six AI-assisted ports</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #172433; background: #fff; font: 18px/1.58 system-ui, sans-serif }
+  main, nav { max-width: 760px; margin: auto; padding: 0 20px }
+  header { background: #071429; color: white; padding: 14px 0 }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px }
+  nav strong { margin-right: auto }
+  nav a { color: white; margin-right: 5px }
+  button { font: inherit; font-weight: 600; cursor: pointer; background: white; color: #071429; border: 0; border-radius: 6px; padding: 8px 14px }
+  button[data-copy="body"] { background: #ffda36 }
+  button:focus-visible { outline: 3px solid #45bcff; outline-offset: 2px }
+  output { display: block; width: 100%; color: #dfebfb; font-size: 14px }
+  h1, h2 { line-height: 1.16; text-wrap: balance; color: #071429 }
+  h1 { font-size: clamp(30px,5vw,43px); letter-spacing: -.03em }
+  h2 { font-size: 26px; margin: 1.65em 0 .65em; letter-spacing: -.015em }
+  p { margin: 1em 0 }
+  a { color: #005aa9; text-underline-offset: .15em }
+  ul { padding-left: 1.1em; font-variant-numeric: tabular-nums }
+  li { margin: .55em 0 }
+  li span { margin-left: .35em }
+  @media(max-width: 600px) {
+    body { font-size: 16px }
+    nav strong { width: 100% }
+    button { font-size: 14px; padding: 8px 12px }
+    li { margin: .9em 0; text-wrap: pretty }
+    li span { display: block; margin: 0; font-size: clamp(14px, 4vw, 16px) }
+    h2 { font-size: 23px }
+  }
+  @media print { header { display: none } }
+</style>
+</head>
+<body>
+<header>
+<nav aria-label="LinkedIn article tools">
+  <strong>LinkedIn article</strong>
+  <a href="cover.png" download>Download cover</a>
+  <button data-copy="title">Copy title</button>
+  <button data-copy="body">Copy formatted article</button>
+  <output aria-live="polite">Paste the title and article separately with Ctrl+V. Upload cover.png as the cover image.</output>
+</nav>
+</header>
+<main>
+<h1 id="title">If AI could port your backend in a day, would you still choose the same language?</h1>
+<article id="body">
+<p>I used AI to port a Java backend to six other languages. Along the way, I made two predictions about memory. Rust would use less memory than Go. Node.js would use less than Java.</p>
+
+<p><strong>Both predictions were wrong in the single-server tests.</strong> When I split the larger application into services, Rust used less memory than Go. After I stopped sending requests, Go used less again.</p>
+
+<p>That’s why I wanted to run this experiment. Most of the time, when I pick a backend language, I know exactly how comfortable I am writing it. I have much less evidence about what it will cost to run <em>my</em> application in it for the next five years.</p>
+
+<p>For MyScoutee, I want to keep the service free for users. I still have to pay for the machine. So I kept coming back to one question.</p>
+
+<p><strong>If AI can do much of the work of changing languages, how much am I willing to spend every month for the convenience of writing code in my favorite language?</strong></p>
+
+<h2>🛠️ What I got in two days</h2>
+
+<p>I started with a working Java application, its database, an Angular client and an existing test suite. I used <strong>GPT Astra 6.3 in Codex</strong> to port the server to Go and Rust. Both had to work in two products, as a single application and as separately deployed services.</p>
+
+<p>About <strong>45 hours</strong> later, both ports had passed that first round, including the virtual-machine deployments. The recorded credit balance had fallen by about <strong>19,400 credits</strong>. That’s elapsed time with builds, tests, interruptions and my own interventions included.</p>
+
+<p>Then I added C#, JavaScript, Python and PHP to <a href="https://github.com/fssrepository/myscoutee-template">MyScoutee Template</a>. It’s a smaller, reusable application with authentication, profiles, chat, calls, media, notifications and administration. The <a href="https://github.com/fssrepository/myscoutee-backend">full product</a> also has features such as events, communities and matching. It stayed on the three original stacks.</p>
+
+<p>The second round had a head start. I already had the client, database fixtures, example ports and a build system that could select a server with one variable. Setting <strong>SERVER_LANGUAGE=rust</strong> builds an image containing the Rust server. Each language gets its own image.</p>
+
+<p>Building those four extra ports and running the first checks took a little over four hours. <strong>Reviewing the result and fixing what we’d missed took longer than that.</strong> The full timeline is in the data section below.</p>
+
+<h2>⚙️ What actually changes when a request arrives?</h2>
+
+<p>Imagine a member opening a screen. The server asks MongoDB for a document. While it waits, another thousand requests arrive. Where do they wait? What can run in parallel? What stays in memory after they finish?</p>
+
+<p><strong>Six of the seven runtimes have a garbage collector.</strong> But they disagree on when an object becomes garbage, how to find it and how much work to do at once. They also differ in how many requests can share one heap. That combination matters as much as the yes-or-no answer about GC.</p>
+
+<p>I’ll follow those differences through the code we actually deployed. The other projects linked below illustrate where each language is used. They have their own architectures and workloads.</p>
+
+<h2>☕ Java and C# can share a heap across many cores</h2>
+
+<p><strong>Java · Spring Boot.</strong> In the Java server, Spring MVC calls a handler that can make a synchronous database query. The code reads in a straight line. The thread handling that call stays occupied until it returns. Enough slow queries can leave requests waiting for a thread even when the CPU has room to spare.</p>
+
+<p>The JVM can <a href="https://docs.oracle.com/en/java/javase/25/vm/java-hotspot-virtual-machine-performance-enhancements.html">compile hot code at runtime</a> and <a href="https://docs.oracle.com/en/java/javase/25/gctuning/introduction-garbage-collection-tuning.html">reclaim unreachable objects</a>. That makes warmup, heap sizing and allocation patterns part of the performance story. Java also has virtual threads. I didn’t run a separate virtual-thread comparison. A familiar example of Java in a long-lived server is the <a href="https://github.com/elastic/elasticsearch/blob/main/server/src/main/java/org/elasticsearch/node/Node.java">Elasticsearch node</a>.</p>
+
+<p><strong>C# · ASP.NET Core.</strong> Our build shipped a .NET assembly. The runtime can <a href="https://learn.microsoft.com/en-us/dotnet/standard/managed-execution-process">compile methods just in time</a>. A handler can await a database operation and let the thread pool serve another request. On completion, a thread picks up the continuation. A synchronous wait in the middle of that path can <a href="https://learn.microsoft.com/en-us/aspnet/core/fundamentals/best-practices">exhaust the pool</a>. The .NET runtime also uses <a href="https://learn.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals">generational garbage collection</a>. You can see C# running a very different server in <a href="https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Server/Program.cs">Jellyfin</a>.</p>
+
+<p>On the template, ASP.NET Core came close enough to Go on throughput that I’d happily keep C# on a team that already knew it. Memory was the stronger reason to look at Go.</p>
+
+<h2>🦀 Go and Rust both compile to native code. Who frees the memory?</h2>
+
+<p><strong>Go · net/http.</strong> I can write a handler that looks sequential. When its goroutine waits on network I/O, the <a href="https://go.dev/doc/effective_go#goroutines">Go scheduler</a> can run other goroutines on the available OS threads. A goroutine is a unit of work. It doesn’t reserve a CPU core. The <a href="https://go.dev/doc/gc-guide">garbage collector</a> follows references to find live objects. Keeping a large graph of pointers alive can make that work expensive. The <a href="https://github.com/kubernetes/kubernetes/blob/master/cmd/kube-apiserver/apiserver.go">Kubernetes API server</a> is a real-world Go example.</p>
+
+<p><strong>Rust · Axum and Tokio.</strong> Tokio runs many asynchronous tasks on <a href="https://docs.rs/tokio/latest/tokio/runtime/index.html">worker threads</a>. At an await point, a task can yield while it waits for I/O. A long calculation that never yields can occupy a worker and delay unrelated requests.</p>
+
+<p>Rust checks <a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">ownership</a> at compile time. Values are normally dropped when their owner goes out of scope. Shared ownership can extend their lifetime. There’s no general tracing garbage collector. The compiler can point an AI agent straight to an invalid borrow. It still takes a design decision to determine how long the application should keep a cache entry alive.</p>
+
+<p>Consider <a href="https://discord.com/blog/why-discord-is-switching-from-go-to-rust">Discord’s Read States service</a>. It tracked which messages people had read and kept a large cache in memory. Discord traced recurring latency spikes to garbage collection in its Go implementation and moved that service to Rust. MyScoutee also has chat. Our timed requests were public reads. Borrowing Discord’s conclusion would have been a stretch.</p>
+
+<h2>🔬 What happened to the memory Rust freed?</h2>
+
+<p>On the full product, the Rust monolith used more than twice the resident memory of the Go process in the first comparison. I wanted to know where those bytes had gone.</p>
+
+<p><strong>Freeing an object and returning its memory to Linux are two different events.</strong> The allocator can hold on to the space for the next allocation. In a separate instrumented Rust build, free space inside the allocator grew much faster during part of startup than the amount still allocated. Those samples gave us a lead. They couldn’t reconstruct every byte in the original run.</p>
+
+<p>Tokio workers are OS threads. The operating system decides which core runs each thread, and other processes can use that core too. We tried fewer Tokio workers. Memory went up in one comparison. We limited the number of memory pools used by the system allocator. That reduced memory, but it also reduced throughput and made slow requests slower. We kept both settings automatic.</p>
+
+<p>Then we changed the work itself. The server read translation records from MongoDB in smaller batches and extracted workspace IDs directly from the database’s binary document format. Both changes went into the same build. Across the eight services, the combined change saved <strong>about 139 MiB</strong>. Almost the entire difference was visible before the first timed request.</p>
+
+<p>That last detail matters. If I’d only profiled the endpoint under load, I could have spent a week improving the wrong code.</p>
+
+<h2>🔄 Six services that received no benchmark traffic decided the result</h2>
+
+<p>Even before that optimization, the split deployment had reversed the Go and Rust memory ranking. Just two services handled the timed requests, Identity and Help. Add their resident memory together and Go still had the advantage.</p>
+
+<p>But my machine also had to run the other six services. Each had its own process. Across the eight services, six independently loaded the translation catalog. Across the whole deployment Rust came out ahead. After a short idle period, Go’s footprint fell below Rust’s again in that run.</p>
+
+<p>For a service that stays busy all day, I care about memory under sustained load. For a small community app that’s quiet most of the night, I also care about what stays resident between visits. A single screenshot of a dashboard can answer either question badly.</p>
+
+<h2>🌐 JavaScript, Python and PHP put a price on the worker model</h2>
+
+<p><strong>JavaScript · Node.js and Fastify.</strong> The V8 engine can <a href="https://v8.dev/blog/maglev">compile hot JavaScript to machine code</a>. A worker’s event loop can keep many network operations in flight. If a callback spends a long time calculating matches, the other callbacks on that loop wait. MyScoutee used <a href="https://nodejs.org/api/cluster.html">multiple processes</a> to use more cores. Each brought its own V8 heap, <a href="https://v8.dev/blog/trash-talk">garbage collector</a> and application state. The <a href="https://docs.ghost.org/install/ubuntu">Ghost publishing platform</a> is one example of a Node.js server.</p>
+
+<p>That’s what my initial prediction missed. I was picturing a lightweight Node process. I measured a whole deployment with a primary process and a group of workers. Its combined resident memory was higher than Java’s. Shared pages can be counted more than once, so I wouldn’t turn that ratio directly into a hosting bill.</p>
+
+<p><strong>Python · Starlette and Uvicorn.</strong> An async worker can serve other requests while MongoDB is busy. In the standard CPython build we used, the <a href="https://docs.python.org/3.13/library/threading.html#gil-and-performance-considerations">global interpreter lock</a> limits parallel execution of Python bytecode within an interpreter. Separate processes can use multiple cores. CPython uses <a href="https://docs.python.org/3.13/library/gc.html">reference counting and a cycle collector</a>. A production example of Python handling an API request is <a href="https://github.com/getsentry/sentry/blob/master/src/sentry/api/endpoints/organization_details.py">Sentry’s organization endpoint</a>.</p>
+
+<p>How much work would I actually move by replacing Python? Take <a href="https://github.com/fssrepository/myscoutee-base/blob/3685fa22db40463ddc88c01ce061cbf6bf5df193/server/python/domain/help/documents.py">our privacy page</a>. Python picks the language, constructs the query and decides which sections can be optional. The <a href="https://github.com/MagicStack/httptools">HTTP parser</a> uses C, <a href="https://github.com/MagicStack/uvloop">uvloop</a> uses libuv for I/O, and <a href="https://github.com/mongodb/mongo/blob/master/src/mongo/db/query/plan_executor_impl.cpp">MongoDB executes the query in C++</a> in another process.</p>
+
+<p>The distinction gets even sharper in scientific software. A single <a href="https://numpy.org/doc/stable/reference/generated/numpy.dot.html">NumPy dot product</a> can hand the expensive part to an optimized BLAS library. Translating the Python line into Rust may leave almost all the computation untouched. A loop scoring thousands of candidates in Python bytecode would be a different migration. We didn’t benchmark either of those workloads.</p>
+
+<p><strong>PHP · Workerman.</strong> Many people picture PHP starting each request with fresh application state. Our PHP 8.4 build used the opcode cache with the <a href="https://www.php.net/manual/en/opcache.configuration.php">default JIT setting of disabled</a>. Its event-driven <a href="https://github.com/walkor/workerman">Workerman</a> workers stayed alive. They could reuse connections across requests. They could also accidentally retain a previous user’s data if a developer stored it in process-wide state. PHP combines reference counting with <a href="https://www.php.net/manual/en/features.gc.collecting-cycles.php">cycle collection</a>. A collector can’t tell you that a still-reachable user object should have been forgotten.</p>
+
+<p><a href="https://wordpress.org/about/requirements/">WordPress</a> helps explain why PHP is so visible across the public web. The performance of this particular long-running PHP server tells me very little about a WordPress installation.</p>
+
+<h2>💬 The eighth model I’d want to test for chat</h2>
+
+<p>Imagine a chat room with a slow recipient. Messages keep arriving. Where do they queue? If the recipient’s connection handler crashes, what else has to restart?</p>
+
+<p>Erlang and Elixir run on the BEAM virtual machine. You can model each connection as a lightweight <a href="https://www.erlang.org/doc/system/conc_prog.html">process with a mailbox</a>. These processes live inside the VM. They have their own heaps and <a href="https://www.erlang.org/doc/apps/erts/garbagecollection.html">garbage collection</a>. An <a href="https://www.erlang.org/doc/system/sup_princ.html">OTP supervisor</a> decides which failed children to restart.</p>
+
+<p>That gives a chat server a useful way to contain failures. It still needs a policy for slow consumers. An ever-growing mailbox can exhaust memory, and restarting a process won’t recover messages that existed only in its memory.</p>
+
+<p><a href="https://www.rabbitmq.com/docs/which-erlang">RabbitMQ</a> uses Erlang/OTP. <a href="https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users">Discord described using Elixir</a> for large numbers of concurrent connections. The same company chose Rust for its read-state cache. I find those two choices together more instructive than either story on its own.</p>
+
+<p>We didn’t build a BEAM version. I’d test it with long-lived connections, slow readers and reconnect storms. Our five HTTP reads would miss the very reason to choose it.</p>
+
+<h2>🧪 Was I measuring Java or a bad query?</h2>
+
+<p>Why had Java fallen so far behind on the full product when it was competitive on the template? One clue was an unexpectedly slow help page.</p>
+
+<p>The two products had the same endpoint. Java fetched a group of revisions and picked the active English document in application code. The template’s group was small enough to hide the cost. The full product had more than thirty times as many revisions. The Go and Rust ports asked MongoDB to do the filtering.</p>
+
+<p>We moved those filters into the Java server’s MongoDB query. The help page got dramatically faster. I needed that fix before I could fairly ask whether changing languages was still worth it.</p>
+
+<p>I also tried changing Go’s HTTP server. A direct fasthttp implementation looked impressive serving pre-recorded responses. With real database queries, the advantage shrank and then reversed in a repeat. I kept net/http.</p>
+
+<p><strong>It’s easy to make one implementation win a benchmark by giving it less work.</strong> It’s much more useful to find out why another implementation was doing that work in the first place.</p>
+
+<h2>📒 The numbers behind the experiment</h2>
+
+<p><strong>What the clock covered</strong></p>
+
+<p>I started with MyScoutee 1.5.2. Both servers targeted Java 25. Using cloc, I counted about 184,000 lines of Java in the full server, 31,000 in the template server and 9,700 in the shared library. I excluded tests, comments and blank lines. The two products shared some behavior. Those totals don’t measure unique logic or how much code AI wrote.</p>
+
+<ul>
+<li><strong>Go and Rust, both products.</strong> About 45 hours and 19,398 credits through the first monolith and KVM checks.</li>
+<li><strong>Work between porting rounds.</strong> About 16 hours and 10,152 credits on fixes, tuning, client work, database migration and environment maintenance.</li>
+<li><strong>Four more template ports.</strong> 4 h 17 min and 2,132 credits through the initial deployment checks.</li>
+<li><strong>Follow-up review.</strong> 5 h 16 min and 3,145 credits for missing behavior, shared Java code, packaging and another round of checks.</li>
+</ul>
+
+<p>From December 17 to 20, 2026, the full window spanned about <strong>70½ hours</strong>. The balance dropped by about <strong>34,800 credits</strong>. I took the first account balance sample after each milestone. Included usage and overlapping activity can affect the balance. These figures describe this project, with pauses and human review included. I didn’t run a manual port as a control.</p>
+
+<p><strong>What the benchmark covered</strong></p>
+
+<p>The <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/tests/e2e/stress/backend/scenarios/server-public-reads.json">five equally weighted reads</a> requested help, privacy, terms, country eligibility and up to eight demo profiles. I compared the decoded JSON against Java within each product and deployment. Across the monolith and KVM tests the four later ports returned HTTP 200 on all 387,530 timed requests. Authenticated chat, media permissions and WebSockets had separate functional checks.</p>
+
+<p>Each stack ran alone on the same Linux machine with 12 logical CPUs. The monolith used fresh fixtures and a direct connection. The KVM lab kept its own data, capped each service at two CPUs and routed timed requests through SSH tunnels. Java, Go and Rust were measured earlier than the other four. Application and schema changes intervened. These are development measurements made before the final code review. Compare rows within a group and treat small differences cautiously.</p>
+
+<p><strong>How to read the results</strong></p>
+
+<p>Each row gives throughput, p95 response time and application resident memory. At p95, 95% of requests finished within the time shown. Each metric is the median of three 12-second trials after 15 seconds of warmup, except for the longer warmup noted below.</p>
+
+<p>RSS was sampled every 250 ms and summed across application processes. Shared pages may appear more than once. The figures exclude MongoDB, Redis, the proxy and the load generator. The monolith ran one process for Java, Go, Rust or C#, compared with 13 for Node.js, 14 for Python and 15 for PHP, including supervisors.</p>
+
+<p><strong>Template · Monolith · 16 clients</strong></p>
+<ul>
+<li><strong>Java</strong> <span>2,367&nbsp;req/s · 10.45&nbsp;ms · 699.26&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>3,100&nbsp;req/s · 8.35&nbsp;ms · 27.32&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>3,196&nbsp;req/s · 8.25&nbsp;ms · 35.07&nbsp;MiB</span></li>
+<li><strong>C#</strong> <span>3,011&nbsp;req/s · 8.96&nbsp;ms · 155.55&nbsp;MiB</span></li>
+<li><strong>JavaScript</strong> <span>2,280&nbsp;req/s · 10.57&nbsp;ms · 1,725.72&nbsp;MiB</span></li>
+<li><strong>Python</strong> <span>2,300&nbsp;req/s · 12.28&nbsp;ms · 1,015.84&nbsp;MiB</span></li>
+<li><strong>PHP</strong> <span>2,565&nbsp;req/s · 14.87&nbsp;ms · 397.82&nbsp;MiB</span></li>
+</ul>
+
+<p><strong>Template · Four services on KVM · 8 clients</strong></p>
+<ul>
+<li><strong>Java</strong> <span>105&nbsp;req/s · 365.06&nbsp;ms · 1,157.32&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>115&nbsp;req/s · 347.95&nbsp;ms · 89.25&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>117&nbsp;req/s · 348.89&nbsp;ms · 90.03&nbsp;MiB</span></li>
+<li><strong>C#</strong> <span>118&nbsp;req/s · 304.64&nbsp;ms · 543.99&nbsp;MiB</span></li>
+<li><strong>JavaScript</strong> <span>114&nbsp;req/s · 347.30&nbsp;ms · 1,323.57&nbsp;MiB</span></li>
+<li><strong>Python</strong> <span>116&nbsp;req/s · 330.01&nbsp;ms · 1,005.44&nbsp;MiB</span></li>
+<li><strong>PHP</strong> <span>69&nbsp;req/s · 279.21&nbsp;ms · 523.15&nbsp;MiB</span></li>
+</ul>
+
+<p><strong>Full product · Monolith · 16 clients</strong></p>
+<ul>
+<li><strong>Java</strong> <span>612&nbsp;req/s · 67.16&nbsp;ms · 893.43&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>1,720&nbsp;req/s · 24.44&nbsp;ms · 60.84&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>1,792&nbsp;req/s · 23.02&nbsp;ms · 132.72&nbsp;MiB</span></li>
+</ul>
+
+<p><strong>Full product · Eight services on KVM · 8 clients · 60-second warmup</strong></p>
+<ul>
+<li><strong>Java</strong> <span>344&nbsp;req/s · 72.81&nbsp;ms · 2,721.54&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>740&nbsp;req/s · 34.97&nbsp;ms · 681.54&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>799&nbsp;req/s · 31.34&nbsp;ms · 516.04&nbsp;MiB</span></li>
+</ul>
+
+<p><strong>Three follow-up checks</strong></p>
+
+<ul>
+<li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#why-the-backend-and-template-differ">Java help lookup</a> · The group filter matched 38 revisions in the template and 1,210 in the full product. In the full product’s Java implementation, help p95 fell from 546.41 ms in the first MyScoutee 1.6.0 test to 34.66 ms in the later series.</li>
+<li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#http-server-decision">Go HTTP server</a> · Direct fasthttp gained 23.1% with recorded responses and 4.9% in the first full-product database series. The repeat favored net/http.</li>
+<li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#msc-13436-rust-code-changes">Rust on KVM</a> · The later build reduced RSS from 516.04 to 377.00 MiB. Median throughput rose from 799 to 844 req/s, but the trial ranges overlapped. The difference was visible before load, too. In a separate monolith test, <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#rust-monolith-controls">limiting the allocator</a> with the default worker count cut RSS from 84.61 to 75.45 MiB while p95 rose from 24.95 to 29.08 ms.</li>
+</ul>
+
+<p>The <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#msc-138-template-server-comparison">full benchmark report</a> includes the trial conditions, memory diagnostics and deployment checks. The <a href="https://github.com/fssrepository/myscoutee-template">template repository</a> has the build instructions for all seven implementations.</p>
+
+<h2>📈 What the popularity charts can actually tell us</h2>
+
+<p>When I tried to put these results next to market share, I found I could make either Go or Rust look more popular simply by changing the question.</p>
+
+<p><strong>Which languages do backend developers use?</strong> In <a href="https://www.developernation.net/blog/exploring-the-adoption-of-go-and-rust-among-backend-developers/">SlashData’s Q3 2024 survey</a> of more than 2,700 backend developers, 11% reported Go and 5% Rust. Java was at 39% and Python at 37%.</p>
+
+<p><strong>What do developers use across all fields?</strong> The <a href="https://survey.stackoverflow.co/2026/technology/data/languages-timeseries">Stack Overflow Developer Survey</a> tells a different story. Here are the shares of respondents who reported using each language, in 2021, 2025 and 2026 respectively.</p>
+
+<ul>
+<li><strong>JavaScript</strong> <span>65.0% → 66.0% → 62.0%</span></li>
+<li><strong>Python</strong> <span>48.2% → 57.9% → 58.0%</span></li>
+<li><strong>Java</strong> <span>35.4% → 29.4% → 27.6%</span></li>
+<li><strong>C#</strong> <span>27.9% → 27.8% → 27.1%</span></li>
+<li><strong>Rust</strong> <span>8.3% → 14.9% → 18.0%</span></li>
+<li><strong>PHP</strong> <span>22.0% → 18.8% → 17.7%</span></li>
+<li><strong>Go</strong> <span>9.6% → 16.4% → 16.5%</span></li>
+</ul>
+
+<p>That puts Rust ahead of Go in this survey. The samples and dates differ, and people can select several languages. You can’t infer that backend teams switched from Go to Rust. A shrinking percentage can also coexist with a growing number of developers.</p>
+
+<p><strong>Which technologies run public websites?</strong> In the <a href="https://w3techs.com/technologies/history_overview/programming_language/ms/y">December 2026 W3Techs snapshot</a>, PHP appeared on 67.3% of sites with a detectable server-side language, down from 79.1% in January 2021. Python went from 1.4% to 1.3%. A private API behind a mobile app may never show up in that count.</p>
+
+<p>Meanwhile, reported use of FastAPI rose from 9.9% in 2024 to 18.5% in 2026 among <a href="https://survey.stackoverflow.co/2026/technology/data/web-framework-timeseries">Stack Overflow’s web technology respondents</a>. A team can add a Python service behind a PHP site without changing the technology a public crawler sees. The same team might write a TypeScript frontend and count toward <a href="https://github.blog/ai-and-ml/llms/why-ai-is-pushing-developers-toward-typed-languages/">GitHub’s TypeScript contributor totals</a>. Each measure can be accurate and still tell me very little about the language chosen for their next backend.</p>
+
+<h2>🔮 How AI could change backend choices in 2027</h2>
+
+<p>Java had one advantage no benchmark could capture. <strong>I’d already written the backend in it.</strong></p>
+
+<p>With AI, it took about 45 hours to get Go and Rust through the same checks. Both handled more requests with lower p95 latency and less memory than Java. For MyScoutee, I’d choose Go for the monolith and Rust for the eight services. I’d retire the Java backend.</p>
+
+<p><strong>My bet for 2027 is that Go and Rust will gain ground in new production backends</strong> long before that shift shows up in surveys of existing websites.</p>
+
+<p>If trying another language takes a day or two, the language you know best may still be the one you start with. Will it be the one you ship?</p>
+
+<p>#SoftwareEngineering #AI #BackendDevelopment</p>
+</article>
+</main>
+<script>
+  const statusLine = document.querySelector("output");
+  for (const button of document.querySelectorAll("button[data-copy]")) {
+    button.addEventListener("click", async () => {
+      const section = document.getElementById(button.dataset.copy);
+      const rich = section.tagName === "ARTICLE";
+      try {
+        if (rich) {
+          const content = {
+            "text/html": new Blob([section.innerHTML], { type: "text/html" }),
+            "text/plain": new Blob([section.innerText], { type: "text/plain" })
+          };
+          await navigator.clipboard.write([new ClipboardItem(content)]);
+        } else {
+          await navigator.clipboard.writeText(section.innerText);
+        }
+        statusLine.textContent = (rich ? "Article copied with formatting and hashtags." : "Title copied.") + " Paste into LinkedIn with Ctrl+V.";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(section);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        statusLine.textContent = "Text selected. Press Ctrl+C to copy, then Ctrl+V to paste into LinkedIn.";
+      }
+    });
+  }
+</script>
+</body>
+</html>

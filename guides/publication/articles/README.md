@@ -1,10 +1,11 @@
 # Articles and social posts
 
-Each subject owns its text, sharing copy, cover and generation prompts.
+Each subject has its own directory for the publication text and artwork.
 A directory is a publication package, not a source-code backup.
 
 | Subject | Material |
 | --- | --- |
+| [One Java backend, six AI-assisted ports](one-app-seven-backends-linkedin) | Formatted LinkedIn article, short post and cover |
 | [MyScoutee introduction](myscoutee-introduction) | Article, Facebook/LinkedIn copy and cover images |
 | [Template introduction](template-introduction-linkedin) | LinkedIn article draft, short post and editable cover |
 | [MyScoutee launch](myscoutee-launch-linkedin) | Launch post and cover |
