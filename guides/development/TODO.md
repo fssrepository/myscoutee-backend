@@ -3,7 +3,7 @@
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
 | MSC-137 · Small client fixes | 5 / 5 | — | [Results](reference/server-performance-1.6.0.md#msc-137-javascript-loading-and-page-requests) |
-| MSC-138 · Template servers | Planned | — | [138.01](#msc-138--template-server-languages) |
+| MSC-138 · Template servers | 2 / 2 | — | [Results](reference/server-performance-1.6.0.md#msc-138-template-server-comparison) |
 | MSC-139 · Template React | On hold | — | [139.01](#msc-139--template-react-client) |
 | MSC-140 · LinkedIn article | Planned | — | [140.01](#msc-140--linkedin-article-on-ai-assisted-migration) after the comparison |
 | MSC-141 · Major redesigns | After MSC-140 | — | [141.01](#msc-141--major-redesigns) |
@@ -63,12 +63,12 @@ across the affected screens. Run profiles and npm builds serially.
 
 ## MSC-138 · Template server languages
 
-- [ ] **138.01** After stabilizing the existing Java, Go and Rust versions,
+- [x] **138.01** After stabilizing the existing Java, Go and Rust versions,
   port the template server to four more stacks — Python, Node.js,
   ASP.NET Core on current .NET and PHP. Choose the framework for each
   before porting. Keep build-time language selection and group the ports
   by feature so they share fixtures and need fewer server restarts.
-- [ ] **138.02** Close each port by checking its responses and recording
+- [x] **138.02** Close each port by checking its responses and recording
   throughput, p95 latency, errors and memory use with the original template
   workload. Add the four results to the [existing measurements](reference/server-performance-1.6.0.md).
   Reuse the recorded Java, Go and Rust results. Document any differences

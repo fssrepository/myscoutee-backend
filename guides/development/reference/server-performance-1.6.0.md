@@ -21,7 +21,8 @@ results, the [HTTP server decision](#http-server-decision) and the
 compares the monolith with the eight services on KVM. The
 [code comparison](#msc-13436-rust-code-changes) separates first starts
 from restarts. See [backend list latency](#msc-136-backend-list-latency)
-for the MSC-136 comparison.
+for the MSC-136 comparison. The [seven-language Template comparison](#msc-138-template-server-comparison)
+includes Python, Node.js, ASP.NET Core and PHP on both deployments.
 
 ## Monolith public reads
 
@@ -911,3 +912,101 @@ and Rust returned matching counts for the same viewer's 91 visible ratings.
 The first page includes the counts and subsequent cursors omit them. The
 server still filters the viewer's ratings in memory. Offline fallback can
 only display downloaded rows and pending changes.
+
+## MSC-138 Template server comparison
+
+The four new Template servers used Python 3.13 with Starlette and Uvicorn,
+Node.js 24 with Fastify, ASP.NET Core on .NET 11 and PHP 8.4 with Workerman.
+The Java, Go and Rust rows come from the MSC-134 [monolith](#monolith-measurements-after-the-fixes)
+and [KVM](#kvm-measurements-after-the-fixes) runs. They were recorded earlier
+on the same development host. Small differences between runs are inconclusive.
+
+### Template monolith with 16 clients
+
+| Server | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 2,367 | 4.48 | 10.45 | 15.19 | 699.26 | 2.27 | 84,375 | 0 |
+| Go | 3,100 | 3.15 | 8.35 | 13.74 | 27.32 | 1.52 | 109,875 | 0 |
+| Rust | 3,196 | 3.01 | 8.25 | 13.28 | 35.07 | 1.04 | 115,925 | 0 |
+| ASP.NET Core | 3,011 | 3.24 | 8.96 | 14.22 | 155.55 | 1.66 | 108,615 | 0 |
+| Node.js | 2,280 | 4.80 | 10.57 | 15.33 | 1,725.72 | 3.27 | 82,250 | 0 |
+| Python | 2,300 | 5.04 | 12.28 | 16.79 | 1,015.84 | 2.48 | 82,955 | 0 |
+| PHP | 2,565 | 3.95 | 14.87 | 21.79 | 397.82 | 0.61 | 98,125 | 0 |
+
+ASP.NET Core had the highest median throughput among the four new monoliths.
+The Python and Node.js trial ranges overlapped. PHP delivered 2,220, 2,565
+and 3,372 requests/s in succession. Its median hides a large change across
+the three short trials.
+
+### Template KVM with eight clients
+
+| Server | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 105 | 14.49 | 365.06 | 462.26 | 1,157.32 | 0.71 | 3,845 | 0 |
+| Go | 115 | 9.01 | 347.95 | 412.98 | 89.25 | 0.09 | 4,215 | 0 |
+| Rust | 117 | 8.98 | 348.89 | 416.47 | 90.03 | 0.07 | 4,265 | 0 |
+| ASP.NET Core | 118 | 15.80 | 304.64 | 403.71 | 543.99 | 0.16 | 4,300 | 0 |
+| Node.js | 114 | 10.02 | 347.30 | 417.75 | 1,323.57 | 0.29 | 4,225 | 0 |
+| Python | 116 | 11.62 | 330.01 | 408.75 | 1,005.44 | 0.29 | 4,205 | 0 |
+| PHP | 69 | 98.23 | 279.21 | 306.99 | 523.15 | 0.05 | 2,855 | 0 |
+
+The ASP.NET Core, Node.js and Python medians were within four requests/s
+of one another on KVM. Their slowest endpoint at p95 was the demo selector
+(404–418 ms). PHP served 69, 68 and 93 requests/s. Its document requests
+had the highest p95 (290–294 ms), and half of all requests took at least
+98 ms in the median trial. These timings do not isolate a cause.
+
+### Workload and checks
+
+The [public read scenario](../../../tests/e2e/stress/backend/scenarios/server-public-reads.json)
+cycles through help, privacy, terms, eligibility and demo users in equal
+proportions. Each server warmed up for 15 seconds and ran three 12-second
+trials. The tables report the median of each trial statistic and the sum of
+requests and errors. The four new implementations returned HTTP 200 on all
+371,945 monolith and 15,585 KVM requests. Before each series we compared
+all five decoded JSON responses with the Java control for that deployment.
+All matched.
+
+The host ran Linux 6.8.0-149-generic on an Intel Core i5-1335U with 12 logical
+CPUs. The monolith client connected directly to the E2E server with fresh
+data and no container CPU or memory quota. KVM kept the lab data and used
+SSH forwards to the identity and help services. Each service had a two-core
+CPU quota. Functional checks used the gateway. The MSC-138 data includes
+the 1.6.0 MongoDB migration and the intervening application changes.
+Profiles ran serially. The timings predate the final contact-chat opening
+and mobile response header changes.
+
+We sampled the application every 250 ms. Mean cores are CPU seconds per
+elapsed second. The new measurements sum resident memory (RSS) for all
+processes in the application container or in all four KVM service containers.
+This includes supervisors and background workers. Shared pages can count
+more than once. Earlier servers used a single process per container.
+The database, cache, proxy and load generator are excluded.
+
+| Runtime | Monolith processes | KVM processes across four services |
+| --- | ---: | ---: |
+| ASP.NET Core | 1 | 4 |
+| Node.js | 13 | 12 |
+| Python | 14 | 16 |
+| PHP | 15 | 18 |
+
+### Template deployment checks
+
+For each of the four new servers the final build passed 19 backend E2E
+cases, 27 gateway checks in each of the local dev and prod profiles, and
+37 checks on KVM. The four application services per language started from
+their own locked images and recorded zero restarts. Additional E2E checks
+covered access to private media, contact approval and reopening, mobile
+build headers, WebSocket messages and calls, account cleanup and delivery
+retries.
+
+The prod profile used isolated local volumes. Operator update checks used
+a signed test catalog and stopped at host approval. Mail delivery used a
+local test receiver. These runs did not install a production package or
+send live Firebase, Huawei or SendGrid messages.
+
+One negative check differed across implementations. With a valid media
+cookie and an empty key, Java checks access first and returns HTTP 403.
+The four new servers validate the key first and return HTTP 400, following
+Go and Rust. All four returned HTTP 401 without a session. No response
+exposed private content.
