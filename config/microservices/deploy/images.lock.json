@@ -17,10 +17,10 @@
     },
     "communication": {
       "source": "myscoutee-service-communication:1.6.0-java",
-      "id": "sha256:5257f28f64d2e87b2ce6cd1e6d0f49d6e68b44693837d40f7b31c4e33d981430",
-      "contentFingerprint": "sha256:3248e63200eddcab91476a94ab9d055c334edd7bbc1b95082043aed174283d46",
+      "id": "sha256:0a85cc55c5ddc1e8f346e62891e29a66a2ccca4ced2b473b2cdbd66de9be81a1",
+      "contentFingerprint": "sha256:c32f84218d5973d56b31dfa685bbaf766819c35c0bef459661f36b48d0fef75d",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-communication:1.6.0-java-5257f28f64d2"
+      "reference": "docker.io/library/myscoutee-service-communication:1.6.0-java-0a85cc55c5dd"
     },
     "assets": {
       "source": "myscoutee-service-assets:1.6.0-java",
@@ -38,10 +38,10 @@
     },
     "affinity": {
       "source": "myscoutee-service-affinity:1.6.0-java",
-      "id": "sha256:75a72faa576435103258673c6e1fc3d77f9ee042f41d1204b8fa7dc108f8edd1",
-      "contentFingerprint": "sha256:73fdd0a56a2fa6a83e1ddb5474d690a937fa3d71dd3e4145739ffbc61b6a7dba",
+      "id": "sha256:f8ec6b6c5726d2d2d5421a4a674be3c8806ba3386acd7c73265749549ac8aed2",
+      "contentFingerprint": "sha256:a2541cb0748db6a7e9250b3fb734f606526d11871fe010fc54b95caf36ae32a2",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-affinity:1.6.0-java-75a72faa5764"
+      "reference": "docker.io/library/myscoutee-service-affinity:1.6.0-java-f8ec6b6c5726"
     },
     "help": {
       "source": "myscoutee-service-help:1.6.0-java",
@@ -59,10 +59,10 @@
     },
     "frontend": {
       "source": "myscoutee-service-frontend:1.6.0-java",
-      "id": "sha256:676413031b485fbb9cf76f0920a118d8d64498ac399450e68a52a2c603ac2fa6",
-      "contentFingerprint": "sha256:ea35addb8c712fc5bb346785c9ec23fc055c26075089ad2f2d3ef5d839668b44",
+      "id": "sha256:e9fc2de8a25d9239465e4d67a6088386c8deb0714f43633217c62283999cf404",
+      "contentFingerprint": "sha256:e7fceaeb6ae9841795cd85db99acae56229bdc60cafeb45f14a6aa3aa17ff18d",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-frontend:1.6.0-java-676413031b48"
+      "reference": "docker.io/library/myscoutee-service-frontend:1.6.0-java-e9fc2de8a25d"
     },
     "mongodb": {
       "source": "mongo:8.0.4",

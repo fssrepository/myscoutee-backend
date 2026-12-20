@@ -870,3 +870,44 @@ decoded sizes matched between runs. Use these measurements as the baseline for c
 | | Sign-in | 5 | 216,868 | 935,418 | 0 | 5 |
 | | Chat list | 0 | 0 | 0 | 0 | 0 |
 | | Conversation | 0 | 0 | 0 | 0 | 0 |
+
+## MSC-137 JavaScript loading and page requests
+
+Headless Chrome recorded each route separately on the production clients
+with Java E2E servers and the same demo accounts. The backend client went
+from `09d755b8a123` to `344d79a92` and Template from `ca8e9c9cfed6` to
+`6dbc52d`. Each cell with an arrow shows before → after. Counts refer to
+additional scripts at that step. The hard reload disabled caching. The
+warm run followed a cache-priming visit. The local certificate prevented
+service worker registration, so cache hits measure Chrome's HTTP cache.
+
+| Step | Scripts | Cold transfer B | Decoded B | Warm hits |
+| --- | ---: | ---: | ---: | ---: |
+| Backend entry | 3 | 447,039 → 446,880 | 1,747,512 | 3 |
+| Sign-in | 6 | 574,103 → 574,180 | 2,442,995 → 2,443,159 | 6 |
+| Ratings | 3 | 82,566 → 82,778 | 383,597 → 384,256 | 3 |
+| Admin entry | 14 | 2,254,973 → 2,254,986 | 10,268,603 → 10,269,049 | 14–15 of 15 |
+| Reports | 1 | 34,578 → 34,536 | 201,244 → 201,068 | 1 |
+| Feedback | 1 | 6,458 → 6,465 | 22,503 → 22,547 | 1 |
+| Template entry | 3 | 376,150 → 376,145 | 1,470,842 | 3 |
+| Sign-in | 5 | 216,868 → 216,929 | 935,418 → 935,586 | 5 |
+| Sample cards | 0 | 0 | 0 | 0 |
+
+Warm transfers were zero except on admin entry, where the existing
+5,003,826-byte script sometimes transferred about 948 kB again. Chrome
+traced it to another admin chunk. The Angular build graphs had identical
+module membership across all 244 backend and 90 Template JavaScript outputs.
+The first-use files followed the pattern `chunk-<hash>.js`.
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Ratings | 5ad0bfba, 237d69c1, 4d6eb275 | c731e8a8, 237d69c1, bd89e38f |
+| Reports | bfe4698d | 1c2ca6db |
+| Feedback | 18494de7 | 70d7ace1 |
+
+Opening Ratings made one `GET /activities/rates/page` on both runs after the
+change. The previous client also fetched `GET /activities/rates`. Java, Go
+and Rust returned matching counts for the same viewer's 91 visible ratings.
+The first page includes the counts and subsequent cursors omit them. The
+server still filters the viewer's ratings in memory. Offline fallback can
+only display downloaded rows and pending changes.

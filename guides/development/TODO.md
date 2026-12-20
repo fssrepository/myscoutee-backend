@@ -2,7 +2,7 @@
 
 | Work | Done | In progress | Next |
 | --- | ---: | --- | --- |
-| MSC-137 · Small client fixes | 0 / 5 | — | [137.01](#msc-137--small-client-fixes) |
+| MSC-137 · Small client fixes | 5 / 5 | — | [Results](reference/server-performance-1.6.0.md#msc-137-javascript-loading-and-page-requests) |
 | MSC-138 · Template servers | Planned | — | [138.01](#msc-138--template-server-languages) |
 | MSC-139 · Template React | On hold | — | [139.01](#msc-139--template-react-client) |
 | MSC-140 · LinkedIn article | Planned | — | [140.01](#msc-140--linkedin-article-on-ai-assisted-migration) after the comparison |
@@ -19,11 +19,11 @@ keep the initial IndexedDB load, in-memory lookups and batched writes.
 Use existing indexes and map only the selected rows. Compare HTTP and local
 results where both exist. Flag larger changes for [MSC-141](#msc-141--major-redesigns).
 
-- [ ] **137.01** Backend · Reported messages — The support link drops the
+- [x] **137.01** Backend · Reported messages — The support link drops the
   chat and message IDs. Pass both to the existing chat view. Remove the
   unused 50-message reads per report from HTTP and local dashboards while
   preserving access checks. Test an older report and denied access.
-- [ ] **137.02** Backend · Ratings — Use one `GET /activities/rates/page`
+- [x] **137.02** Backend · Ratings — Use one `GET /activities/rates/page`
   per page, including the first. Remove the full-list GET from
   `HttpRatesService.queryActivitiesRatePage`. Return `rateCounters` for the
   filters in Java, Go and Rust following the `chatCounters` and `eventCounters`
@@ -36,14 +36,14 @@ results where both exist. Flag larger changes for [MSC-141](#msc-141--major-rede
   score visible on the open card through batch acknowledgement. On reload,
   hide the suggestion for A only. A sees **Single Given** and B sees
   **Single Received**. B keeps the suggestion until B votes.
-- [ ] **137.03** Backend · Local service providers — For `serviceIds`, use
+- [x] **137.03** Backend · Local service providers — For `serviceIds`, use
   the existing in-memory lookup by ID. Match the visibility and ordering
   of the server query in `ServiceOfferingsService` (136.02).
-- [ ] **137.04** Backend · Admin lists — Reports and feedback repeat rows
+- [x] **137.04** Backend · Admin lists — Reports and feedback repeat rows
   11–20 after an initial 20. Continue after the last displayed row.
   Avoid reloading the dashboard on each page of reports, feedback and
   blocked users. Keep refreshes on filter changes, actions and reloads.
-- [ ] **137.05** Template · Sample cards — The desktop day list requests
+- [x] **137.05** Template · Sample cards — The desktop day list requests
   page 0 of size 20, then page 1 of size 10. Prevent duplicate cards in
   HTTP and local mode. Preserve the week and month views.
 
