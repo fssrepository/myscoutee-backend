@@ -1,0 +1,13 @@
+{
+  "libraries": [
+    "bouncycastle"
+  ],
+  "starters": [
+    "web",
+    "actuator",
+    "security",
+    "validation",
+    "data-mongodb",
+    "cache"
+  ]
+}

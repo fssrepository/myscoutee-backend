@@ -9,6 +9,7 @@
       "propertyPrefix": "localization",
       "credential": "localizationToken",
       "consumerDomains": [
+        "accounts",
         "email"
       ]
     },
@@ -74,7 +75,10 @@
       "package": "chat",
       "configuration": "ChatDirectory",
       "propertyPrefix": "chat-directory",
-      "credential": "chatDirectoryToken"
+      "credential": "chatDirectoryToken",
+      "consumerDomains": [
+        "access"
+      ]
     },
     {
       "domain": "notifications",
@@ -322,6 +326,7 @@
       "credential": "configurationCatalogToken",
       "consumerApis": [
         "com.raxim.myscoutee.domain.platform.api.SchedulingParameters",
+        "com.raxim.myscoutee.domain.platform.api.JobSchedulingPolicy",
         "com.raxim.myscoutee.domain.platform.api.SchedulingPolicy",
         "com.raxim.myscoutee.domain.platform.api.NotificationPolicy",
         "com.raxim.myscoutee.domain.platform.api.JobTargetResolver"
@@ -409,7 +414,10 @@
       "configuration": "NotificationDelivery",
       "propertyPrefix": "notification-delivery",
       "credential": "notificationDeliveryToken",
-      "credentialProperty": "command-token"
+      "credentialProperty": "command-token",
+      "consumerDomains": [
+        "chat"
+      ]
     },
     {
       "domain": "groups",
@@ -455,7 +463,11 @@
       "package": "platform",
       "configuration": "AdministratorSettings",
       "propertyPrefix": "administrator-settings",
-      "credential": "administratorSettingsToken"
+      "credential": "administratorSettingsToken",
+      "consumerDomains": [
+        "accounts",
+        "integrations"
+      ]
     },
     {
       "domain": "chat",
@@ -511,7 +523,10 @@
       "package": "email",
       "configuration": "EmailRendering",
       "propertyPrefix": "email-rendering",
-      "credential": "emailRenderingToken"
+      "credential": "emailRenderingToken",
+      "consumerDomains": [
+        "accounts"
+      ]
     },
     {
       "domain": "payments",
@@ -794,6 +809,7 @@
       "domain": "access",
       "api": "AccessPermissions",
       "providedApis": [
+        "ResourcePermissions",
         "ConsentAuthorization"
       ],
       "package": "access",
@@ -1701,6 +1717,9 @@
       "producerDomains": [
         "payments",
         "integrations"
+      ],
+      "consumerDomains": [
+        "integrations"
       ]
     },
     {
@@ -2167,6 +2186,9 @@
       "producerDomains": [
         "content",
         "accounts"
+      ],
+      "consumerDomains": [
+        "accounts"
       ]
     },
     {
@@ -2205,6 +2227,9 @@
           "method": "POST",
           "path": "/_internal/v1/notifications/notification-reads/unread"
         }
+      ],
+      "consumerDomains": [
+        "integrations"
       ]
     },
     {
@@ -2456,6 +2481,9 @@
       "credential": "emailSendingToken",
       "credentialProperty": "command-token",
       "producerDomains": [
+        "accounts"
+      ],
+      "consumerDomains": [
         "accounts"
       ]
     },
@@ -2864,6 +2892,9 @@
           "method": "POST",
           "path": "/_internal/v1/chat/chat-queries/querymessagespage_3"
         }
+      ],
+      "consumerDomains": [
+        "integrations"
       ]
     },
     {
@@ -3282,12 +3313,17 @@
       "domain": "administration",
       "api": "AdministratorClassification",
       "configuration": "SharedProfilePoliciesConfiguration",
-      "reason": "Complete stateless classification is defined once in the canonical API; it has no owner database or runtime state."
+      "reason": "Complete stateless classification is defined once in the canonical API; it has no owner database or runtime state.",
+      "consumerDomains": [
+        "content",
+        "integrations"
+      ]
     },
     {
       "domain": "platform",
-      "api": "SchedulingPolicy",
+      "api": "JobSchedulingPolicy",
       "providedApis": [
+        "SchedulingPolicy",
         "NotificationPolicy"
       ],
       "includeOwner": true,
@@ -3298,7 +3334,10 @@
       "domain": "media",
       "api": "MediaSessionAccess",
       "configuration": "SharedMediaSessionConfiguration",
-      "reason": "The canonical HTTP cookie adapter uses native or remote account session operations; servlet request/response and Authentication never cross HTTP as serialized values. Media owner imports the same adapter through canonical MediaSessionConfiguration."
+      "reason": "The canonical HTTP cookie adapter uses native or remote account session operations; servlet request/response and Authentication never cross HTTP as serialized values. Media owner imports the same adapter through canonical MediaSessionConfiguration.",
+      "consumerDomains": [
+        "accounts"
+      ]
     }
   ]
 }

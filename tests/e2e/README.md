@@ -70,14 +70,21 @@ tests/e2e/functional/backend/SERVER_ENDPOINT_COVERAGE.md
 
 ## Server Contract Mode
 
+Run `tests/e2e/start.sh` from the repository root for a local source build.
+It rebuilds the selected server, MongoDB seed and supporting images sequentially
+before starting Compose. The Docker cache can reuse unchanged layers. A tag alone
+cannot identify a build made before a schema change. For unpublished Java modules,
+stage Base with `./gradlew publishRelease` and export `MYSCOUTEE_BASE_REPOSITORY`
+as the absolute `file://` URI of its `build/repository` directory.
+
 Contract mode is safe by default and does not run mutation cases. All backend,
 UI, mutation, and stress collections use the same standalone E2E stack; they
 never require the dev compose stack, Gradle `bootRun`, frontend sync, or a file
 watcher.
 
 ```bash
+tests/e2e/start.sh
 cd server
-docker compose -f docker-compose.e2e.yml up --build --wait
 docker compose -f docker-compose.e2e.yml \
   cp nginx:/etc/nginx/keys/nginx.crt /tmp/myscoutee-e2e-nginx-ca.pem
 

@@ -1,0 +1,12 @@
+{
+  "libraries": [],
+  "starters": [
+    "web",
+    "actuator",
+    "security",
+    "validation",
+    "data-mongodb",
+    "data-redis",
+    "cache"
+  ]
+}

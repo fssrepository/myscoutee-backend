@@ -21,20 +21,6 @@
         "platform",
         "integrations"
       ],
-      "libraries": [
-        "firebase",
-        "bouncycastle"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "data-redis",
-        "cache",
-        "data-rest"
-      ],
       "memoryMiB": 1024,
       "heapMiB": 512,
       "runtimeStage": "jre-runtime"
@@ -48,19 +34,6 @@
         "content",
         "feedback"
       ],
-      "libraries": [
-        "jsoup"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "data-redis",
-        "cache",
-        "data-rest"
-      ],
       "memoryMiB": 1024,
       "heapMiB": 512,
       "runtimeStage": "jre-runtime"
@@ -72,19 +45,6 @@
         "email",
         "localization"
       ],
-      "libraries": [
-        "firebase"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "data-redis",
-        "cache",
-        "websocket"
-      ],
       "memoryMiB": 768,
       "heapMiB": 384,
       "runtimeStage": "jre-runtime"
@@ -94,18 +54,6 @@
         "assets",
         "media"
       ],
-      "libraries": [
-        "s3",
-        "s3.http"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "cache"
-      ],
       "memoryMiB": 768,
       "heapMiB": 384,
       "runtimeStage": "media-runtime"
@@ -113,17 +61,6 @@
     "payments": {
       "domains": [
         "payments"
-      ],
-      "libraries": [
-        "stripe"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "cache"
       ],
       "memoryMiB": 768,
       "heapMiB": 384,
@@ -133,16 +70,6 @@
       "domains": [
         "affinity"
       ],
-      "libraries": [],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "data-redis",
-        "cache"
-      ],
       "memoryMiB": 768,
       "heapMiB": 384,
       "runtimeStage": "jre-runtime"
@@ -150,17 +77,6 @@
     "help": {
       "domains": [
         "help"
-      ],
-      "libraries": [
-        "jsoup"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "cache"
       ],
       "memoryMiB": 512,
       "heapMiB": 256,
@@ -170,17 +86,6 @@
       "domains": [
         "operator",
         "registry"
-      ],
-      "libraries": [
-        "bouncycastle"
-      ],
-      "starters": [
-        "web",
-        "actuator",
-        "security",
-        "validation",
-        "data-mongodb",
-        "cache"
       ],
       "memoryMiB": 768,
       "heapMiB": 384,
