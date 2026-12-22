@@ -285,7 +285,7 @@ The Base entry page keeps action sizing and the live Explore action in one menu 
 | `accordion`, `copy-link`, `deployment-brand` and `indicator` | Verified | The list owns the shared outlet with and without a row icon. Branding uses the live provider. Clipboard feedback follows the enabled value. Progress uses a single 0–100 SVG scale. |
 | `directives`, `pipes`, `scheduler` and remaining `foundation` utilities | Verified | Specs cover translation changes, counter limits, lazy images, visibility, polling and task scheduling. The visibility directive ignores queued callbacks from replaced observers. List and menu sliders use the same progress bounds. |
 
-The checkpoints below record decisions and client checks. The remaining app-specific template review is tracked in [142.05](TODO.md#msc-142--161-stabilization-and-redesigns).
+The checkpoints below record decisions and client checks. The [rendering review](#msc-14205--rendering-review) records the app-specific template measurements.
 
 ### Styles across all component groups
 
@@ -937,7 +937,7 @@ small React 19 and Vite hike invitation. It reuses the Base launcher
 artwork. It needs no Components package, account or server-side state.
 The template supplies the title and version. The monolith keeps its
 checked-in route policy for this single page. It has no client router.
-The full React client in MSC-143 remains on hold.
+The [full React client proposal](reference/archived-proposals.md#msc-143--reusable-components-and-react-template) was cancelled.
 
 The native extraction in Base `1383dec`, frontend `ea2cd41` and template
 `6015783` used the same Angular output directory. Android and Huawei now
