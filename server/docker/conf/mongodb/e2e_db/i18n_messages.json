@@ -220534,5 +220534,29 @@
     "key": "rating.edit",
     "lang": "hu",
     "value": "Értékelés módosítása"
+  },
+  {
+    "_id": "i18n-message-de-moderation-warning-default",
+    "key": "moderation.warning.default",
+    "lang": "de",
+    "value": "Bitte ändere das gemeldete Verhalten, bevor dein Konto gesperrt wird."
+  },
+  {
+    "_id": "i18n-message-en-moderation-warning-default",
+    "key": "moderation.warning.default",
+    "lang": "en",
+    "value": "Please update the reported behavior before your account is blocked."
+  },
+  {
+    "_id": "i18n-message-es-moderation-warning-default",
+    "key": "moderation.warning.default",
+    "lang": "es",
+    "value": "Cambia la conducta denunciada para evitar que bloqueemos tu cuenta."
+  },
+  {
+    "_id": "i18n-message-hu-moderation-warning-default",
+    "key": "moderation.warning.default",
+    "lang": "hu",
+    "value": "Kérjük, változtass a bejelentett viselkedéseden, hogy elkerüld a fiókod letiltását."
   }
 ]

@@ -34,23 +34,23 @@ Record completed checks and remaining gaps in the release notes.
   `AccessControlServiceTest` and `MediaPolicyFactsTest`. All 116 new cases
   passed locally with and without `-race`. The affected packages passed
   `go vet`. The Java comparison covers the selected rules above.
-- [ ] **Backend packaging.** Localize the default chat moderation warning,
+- [x] **Backend packaging.** Localize the default chat moderation warning,
   regenerate the four language catalogs and rerun the seed audit.
-- [ ] **Template packaging.** Resolve shared chat and branding fixtures from
+- [x] **Template packaging.** Resolve shared chat and branding fixtures from
   the installed Base Angular package. Keep sample cards in the Template.
   Verify both products' 1.6.0 migration archives and checksums.
-- [ ] **141.06** Test the VMware upgrade before 141.01. Check the installed
+- [x] **141.06** Test the VMware upgrade before 141.01. Check the installed
   package and both database schemas. Take a complete backup and exercise
   the updater with the release candidate. Verify migration receipts,
-  Go API health, the Angular entry point and
-  the served build ID before publishing and deploying to Netcup.
+  Go API health, the Angular entry point and the served build ID before
+  publishing and deploying to Netcup.
 
 ### Release and deployment
 
 - [ ] **141.01** Prepare the 1.6.0 release from the verified revisions.
-  Replace snapshot locks with published dependencies. Verify the backend's
-  `FRONTEND_RELEASE_TOKEN` can publish the pinned frontend revision. Confirm
-  each app's origin and the backend's `ANDROID_GOOGLE_SERVICES_BASE64`
+  Replace snapshot locks with published dependencies. Verify the frontend and
+  server releases against the pinned revisions. Confirm each app's origin
+  and the frontend repository's `ANDROID_GOOGLE_SERVICES_BASE64`
   client configuration. Keep `ANDROID_SIGN` off on GitHub. Verify the
   unsigned APK in the calling repository's Maven registry and the web and
   Android files in the frontend owner's release. Both use the same version.
@@ -60,8 +60,9 @@ Record completed checks and remaining gaps in the release notes.
   and publish the signed artifacts and update metadata on GitHub Releases.
   Publish the Base React example alongside the other Base packages.
   Keep `FRONTEND_FRAMEWORK` unset or set to `angular` for the application release.
-  Trigger the GitHub Actions frontend matrix once per release. Use the pinned
-  frontend submodule for the backend and the embedded frontend for the template.
+  Run the frontend matrix once per release in its owning repository. Use
+  the verified web and server packages for the backend. The Template builds
+  its own web and server from the embedded sources.
   The owner signs the verified APK manually and handles store submission.
   Keep the unsigned APK out of update notifications. Advertise each build only after
   verifying availability to everyone on that channel. Use the existing
