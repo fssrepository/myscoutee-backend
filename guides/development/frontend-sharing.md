@@ -94,7 +94,7 @@ These files contain product behavior, data or tests. The counts measure path ove
 | [Frontend assets (139.02)](#frontend-assets-and-mobile-packaging) | Verified locally | Both production and Pages builds passed. The template ships no profile images. Both apps install the same eight branding files from Base. |
 | [Mobile packaging and template APK (139.03)](#msc-13903--standalone-angular-and-mobile-builds) | Verified | Both frontends built independently using the Base mobile package. |
 | [Matrix builds (139.04)](#msc-13904--matrix-verification) | Verified | Local checks, GitHub Actions and GitLab CI passed. Production publication belongs to MSC-141. |
-| [Final checks (139.05)](#msc-13905--browser-and-android-verification) | Verified locally | Both apps passed desktop and mobile browser checks and Android demo sign-in, permissions and direct APK updates. Manual Firebase checks follow the Netcup update in 141.03. |
+| [Final checks (139.05)](#msc-13905--browser-and-android-verification) | Verified locally | Both apps passed desktop and mobile browser checks and Android demo sign-in, permissions and direct APK updates. See the [1.6.0 phone check](releases/v1.6.0.md#android) for the deployed version. |
 | [Dating Lite on Go (139.06)](#msc-13906--dating-lite-on-go) | Verified locally | Scheduling, matching, account and chat checks passed. The system welcome message now contributes to unread counts once. |
 
 Local checkpoint 1 uses Base `4aeba86` and template `a564180`. The tarball SHA-1 is `f09744c5786bd8771ff57f10f6dde282da022b70`.
