@@ -3,7 +3,7 @@
   "info": {
     "title": "Operational telemetry",
     "version": "1.0.0",
-    "description": "Invokes native administration telemetry, preserving native enabled flag, normalization, timestamps, Redis retention and REAL/DEMO/group scope. Receipt means owner invocation completed, not durable delivery: native Redis errors remain best effort, logged; transport failures are logged with no retry. Request 64 KiB, response 2 MiB; 128 tags maximum."
+    "description": "Administration telemetry and projection inputs use the selected REAL or DEMO database. Requests are limited to 64 KiB. Operational events accept up to 128 tags."
   },
   "paths": {
     "/_internal/v1/administration/operational-telemetry": {
@@ -91,6 +91,84 @@
           },
           "415": {
             "description": "JSON content type required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Owner unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Records an operational event. The owner handles Redis failures on a best-effort basis. The caller does not retry transport errors."
+      }
+    },
+    "/_internal/v1/administration/operational-telemetry/projection-inputs": {
+      "post": {
+        "operationId": "operational_telemetry_projection_inputs",
+        "description": "Record the highest revision per producer and input. Replaying a signal or receiving an older revision preserves the latest value. The producer retains pending signals until the owner confirms handling.",
+        "security": [
+          {
+            "serviceCapability": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-MyScoutee-Session-Mode",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "REAL",
+                "DEMO"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectionInputs"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Canonical owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or session mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong service capability",
             "content": {
               "application/json": {
                 "schema": {
@@ -223,6 +301,46 @@
         "properties": {
           "handled": {
             "const": true
+          }
+        }
+      },
+      "ProjectionInputs": {
+        "type": "object",
+        "required": [
+          "signal"
+        ],
+        "properties": {
+          "signal": {
+            "type": "object",
+            "required": [
+              "producer",
+              "revisions"
+            ],
+            "properties": {
+              "producer": {
+                "type": "string",
+                "enum": [
+                  "affinity",
+                  "events",
+                  "notifications"
+                ]
+              },
+              "revisions": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {
+                  "enum": [
+                    "DERIVED",
+                    "QUEUES"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9223372036854775807
+                }
+              }
+            }
           }
         }
       }

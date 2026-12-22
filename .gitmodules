@@ -1,5 +1,5 @@
 [submodule "frontend"]
-	path = myscoutee-frontend
+	path = frontend
 	url = https://github.com/fssrepository/myscoutee-frontend.git
 	branch = master
 [submodule "myscoutee-server"]

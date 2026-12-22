@@ -5,18 +5,16 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
-	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
 	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
-	eventsapi "github.com/fssrepository/myscoutee-server/go/domain/events/controller"
+	memberships "github.com/fssrepository/myscoutee-server/go/domain/events/transport"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	paymentconfig "github.com/fssrepository/myscoutee-server/go/domain/payments/config"
 	paymentapi "github.com/fssrepository/myscoutee-server/go/domain/payments/controller"
 	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
 	paymentsprivacy "github.com/fssrepository/myscoutee-server/go/domain/payments/transport"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )
@@ -35,7 +33,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}); err != nil {
 		return err
 	}
-	labels, err := localization.Caches(ctx, db)
+	labels, err := localization.Caches(db)
 	if err != nil {
 		return err
 	}
@@ -45,16 +43,25 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}
 	auth.Notifications = jobs.Routing{Parameters: config.NotificationParameters, Workspaces: community.NotificationWorkspaces}
 	chatState := devices.ClientState(auth, db.Redis, chatconfig.Presentation())
+	if err := paymentsprivacy.RegisterCheckout(mux, db, auth.Notifications); err != nil {
+		return err
+	}
+	client, err := memberships.CheckoutMemberships.Client()
+	if err != nil {
+		return err
+	}
 	registries := jobs.ScheduledJobs(db, true)
 	for _, registry := range registries {
 		outbox := jobs.Outbox{DB: registry.DB, Demo: registry.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}
-		payments.WatchCancellations(db.Changes[registry.DB], registry, outbox, db.Real == db.Demo, func(ctx context.Context, box jobs.Outbox, profile bson.M, id, uid string) int {
-			_, code := eventsapi.ApplyEventRemoval(ctx, box, db.Redis, chatState, profile, id, uid)
-			return code
+		remote := client.For(registry.Demo)
+		payments.WatchPaymentCancellations(db.Changes[registry.DB], registry, outbox, func(ctx context.Context, job jobs.JobRule) error {
+			return memberships.SendMembership(ctx, remote, job.Group, "", "", "")
 		})
 		payments.WatchExchangeRates(db.Changes[registry.DB], registry, outbox)
 		payments.WatchCardExpiry(db.Changes[registry.DB], registry, outbox)
-		payments.WatchBasketExpiry(db.Changes[registry.DB], registry, auth.Notifications, profile.RefreshEventCounters)
+		payments.WatchBasketExpiry(db.Changes[registry.DB], registry, auth.Notifications, func(ctx context.Context, _ *mongo.Database, group *string, id, uid, now string) error {
+			return memberships.SendMembership(ctx, remote, group, id, uid, now)
+		})
 	}
 	paymentapi.Register(mux, auth, labels)
 	paymentapi.RegisterMethods(mux, auth, db.Demo)

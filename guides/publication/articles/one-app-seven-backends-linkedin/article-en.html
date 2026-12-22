@@ -24,6 +24,13 @@
   ul { padding-left: 1.1em; font-variant-numeric: tabular-nums }
   li { margin: .55em 0 }
   li span { margin-left: .35em }
+  .timings strong { display: inline-block; min-width: 6.1em }
+  .timings span { display: inline-block; white-space: nowrap }
+  .timings .mono { min-width: 13.5em }
+  @media(max-width: 675px) {
+    .timings span { display: block; margin-left: 0 }
+    .timings .divider { display: none }
+  }
   @media(max-width: 600px) {
     body { font-size: 16px }
     nav strong { width: 100% }
@@ -50,7 +57,7 @@
 <article id="body">
 <p>I used AI to port a Java backend to six other languages. Along the way, I made two predictions about memory. Rust would use less memory than Go. Node.js would use less than Java.</p>
 
-<p><strong>Both predictions were wrong in the single-server tests.</strong> When I split the larger application into services, Rust used less memory than Go. After I stopped sending requests, Go used less again.</p>
+<p>Both predictions were wrong in the first single-server tests. When I split the larger application into eight services, Rust used 165 MiB less memory than Go. Then we changed how the services got their translations and repeated the test. <strong>Go now used 33 MiB less than Rust.</strong></p>
 
 <p>That’s why I wanted to run this experiment. Most of the time, when I pick a backend language, I know exactly how comfortable I am writing it. I have much less evidence about what it will cost to run <em>my</em> application in it for the next five years.</p>
 
@@ -96,6 +103,8 @@
 
 <p>Rust checks <a href="https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html">ownership</a> at compile time. Values are normally dropped when their owner goes out of scope. Shared ownership can extend their lifetime. There’s no general tracing garbage collector. The compiler can point an AI agent straight to an invalid borrow. It still takes a design decision to determine how long the application should keep a cache entry alive.</p>
 
+<p><strong>Rust was painfully slow to compile on this project.</strong> In the latest eight-service build, Cargo spent 5 minutes 19 seconds compiling the optimized release. The entire Go image build and deployment took about 2 minutes 28 seconds with the service images already available in the guest.</p>
+
 <p>Consider <a href="https://discord.com/blog/why-discord-is-switching-from-go-to-rust">Discord’s Read States service</a>. It tracked which messages people had read and kept a large cache in memory. Discord traced recurring latency spikes to garbage collection in its Go implementation and moved that service to Rust. MyScoutee also has chat. Our timed requests were public reads. Borrowing Discord’s conclusion would have been a stretch.</p>
 
 <h2>🔬 What happened to the memory Rust freed?</h2>
@@ -110,13 +119,15 @@
 
 <p>That last detail matters. If I’d only profiled the endpoint under load, I could have spent a week improving the wrong code.</p>
 
-<h2>🔄 Six services that received no benchmark traffic decided the result</h2>
+<h2>🔄 How the memory ranking flipped twice</h2>
 
-<p>Even before that optimization, the split deployment had reversed the Go and Rust memory ranking. Just two services handled the timed requests, Identity and Help. Add their resident memory together and Go still had the advantage.</p>
+<p>Only two services handled the timed reads, Identity and Help. In the first eight-service test, those two together used less memory in Go. Once I counted the other six processes, Rust came out ahead. Its eight processes used 516 MiB under load, compared with 682 MiB for Go.</p>
 
-<p>But my machine also had to run the other six services. Each had its own process. Across the eight services, six independently loaded the translation catalog. Across the whole deployment Rust came out ahead. After a short idle period, Go’s footprint fell below Rust’s again in that run.</p>
+<p>Six services were each loading the translation catalog. Java already had one service, Communication, supply the translations. We brought Go and Rust in line with Java and ran the same five reads again. Other code changed between builds, so I can’t assign every byte saved to that one change.</p>
 
-<p>For a service that stays busy all day, I care about memory under sustained load. For a small community app that’s quiet most of the night, I also care about what stays resident between visits. A single screenshot of a dashboard can answer either question badly.</p>
+<p><strong>Go went from 682 to 236 MiB. Rust went from 516 to 377 to 270 MiB.</strong> Most of the difference was already there before the load test. I stopped sending requests for 35 seconds and checked again. Go was at 237 MiB and Rust at 270 MiB.</p>
+
+<p>Would 236 MiB be enough to run the whole site? After those 35 seconds, the operating system inside the virtual machine reported about <strong>1.87 GiB in use with Go, 1.81 GiB with Rust and 4.17 GiB with Java</strong>. Those snapshots include the database, Kubernetes and the rest of the system. The small gap between Go and Rust at that point tells me very little about which would need a bigger machine at peak traffic.</p>
 
 <h2>🌐 JavaScript, Python and PHP put a price on the worker model</h2>
 
@@ -154,6 +165,8 @@
 
 <p>We moved those filters into the Java server’s MongoDB query. The help page got dramatically faster. I needed that fix before I could fairly ask whether changing languages was still worth it.</p>
 
+<p>In the latest run the Java monolith served 1,428 requests per second. The earlier series was still speeding up as it ended. Both the code and the test data changed in between, so I can’t pin the improvement on a single fix.</p>
+
 <p>I also tried changing Go’s HTTP server. A direct fasthttp implementation looked impressive serving pre-recorded responses. With real database queries, the advantage shrank and then reversed in a repeat. I kept net/http.</p>
 
 <p><strong>It’s easy to make one implementation win a benchmark by giving it less work.</strong> It’s much more useful to find out why another implementation was doing that work in the first place.</p>
@@ -177,11 +190,11 @@
 
 <p>The <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/tests/e2e/stress/backend/scenarios/server-public-reads.json">five equally weighted reads</a> requested help, privacy, terms, country eligibility and up to eight demo profiles. I compared the decoded JSON against Java within each product and deployment. Across the monolith and KVM tests the four later ports returned HTTP 200 on all 387,530 timed requests. Authenticated chat, media permissions and WebSockets had separate functional checks.</p>
 
-<p>Each stack ran alone on the same Linux machine with 12 logical CPUs. The monolith used fresh fixtures and a direct connection. The KVM lab kept its own data, capped each service at two CPUs and routed timed requests through SSH tunnels. Java, Go and Rust were measured earlier than the other four. Application and schema changes intervened. These are development measurements made before the final code review. Compare rows within a group and treat small differences cautiously.</p>
+<p>Each stack ran alone on the same Linux machine with 12 logical CPUs. The monolith used fresh fixtures and a direct connection. The KVM lab kept its own data, capped each service at two CPUs and routed timed requests through SSH tunnels. I reran all three full-product servers on December 20. The template numbers come from earlier rounds with changes in between. Compare rows within a group and treat small differences cautiously.</p>
 
 <p><strong>How to read the results</strong></p>
 
-<p>Each row gives throughput, p95 response time and application resident memory. At p95, 95% of requests finished within the time shown. Each metric is the median of three 12-second trials after 15 seconds of warmup, except for the longer warmup noted below.</p>
+<p>Each row gives requests per second, p95 response time and resident memory. I took the median of three 12-second trials for each figure. For memory, that means the median of the three trial medians. For p95, I took the time by which 95% of requests finished in each trial and kept the middle of those three values. Warmup lasted 15 seconds except where indicated.</p>
 
 <p>RSS was sampled every 250 ms and summed across application processes. Shared pages may appear more than once. The figures exclude MongoDB, Redis, the proxy and the load generator. The monolith ran one process for Java, Go, Rust or C#, compared with 13 for Node.js, 14 for Python and 15 for PHP, including supervisors.</p>
 
@@ -209,16 +222,16 @@
 
 <p><strong>Full product · Monolith · 16 clients</strong></p>
 <ul>
-<li><strong>Java</strong> <span>612&nbsp;req/s · 67.16&nbsp;ms · 893.43&nbsp;MiB</span></li>
-<li><strong>Go</strong> <span>1,720&nbsp;req/s · 24.44&nbsp;ms · 60.84&nbsp;MiB</span></li>
-<li><strong>Rust</strong> <span>1,792&nbsp;req/s · 23.02&nbsp;ms · 132.72&nbsp;MiB</span></li>
+<li><strong>Java</strong> <span>1,428&nbsp;req/s · 25.31&nbsp;ms · 861.16&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>1,993&nbsp;req/s · 18.14&nbsp;ms · 60.79&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>2,019&nbsp;req/s · 17.96&nbsp;ms · 114.84&nbsp;MiB</span></li>
 </ul>
 
 <p><strong>Full product · Eight services on KVM · 8 clients · 60-second warmup</strong></p>
 <ul>
-<li><strong>Java</strong> <span>344&nbsp;req/s · 72.81&nbsp;ms · 2,721.54&nbsp;MiB</span></li>
-<li><strong>Go</strong> <span>740&nbsp;req/s · 34.97&nbsp;ms · 681.54&nbsp;MiB</span></li>
-<li><strong>Rust</strong> <span>799&nbsp;req/s · 31.34&nbsp;ms · 516.04&nbsp;MiB</span></li>
+<li><strong>Java</strong> <span>409&nbsp;req/s · 60.99&nbsp;ms · 2,640.90&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>835&nbsp;req/s · 30.25&nbsp;ms · 236.44&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>870&nbsp;req/s · 28.06&nbsp;ms · 269.72&nbsp;MiB</span></li>
 </ul>
 
 <p><strong>Three follow-up checks</strong></p>
@@ -226,10 +239,10 @@
 <ul>
 <li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#why-the-backend-and-template-differ">Java help lookup</a> · The group filter matched 38 revisions in the template and 1,210 in the full product. In the full product’s Java implementation, help p95 fell from 546.41 ms in the first MyScoutee 1.6.0 test to 34.66 ms in the later series.</li>
 <li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#http-server-decision">Go HTTP server</a> · Direct fasthttp gained 23.1% with recorded responses and 4.9% in the first full-product database series. The repeat favored net/http.</li>
-<li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#msc-13436-rust-code-changes">Rust on KVM</a> · The later build reduced RSS from 516.04 to 377.00 MiB. Median throughput rose from 799 to 844 req/s, but the trial ranges overlapped. The difference was visible before load, too. In a separate monolith test, <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#rust-monolith-controls">limiting the allocator</a> with the default worker count cut RSS from 84.61 to 75.45 MiB while p95 rose from 24.95 to 29.08 ms.</li>
+<li><a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#msc-13436-rust-code-changes">Rust on KVM</a> · The first change brought RSS from 516.04 to 377.00 MiB. The latest build used 269.72 MiB. In a separate monolith test, <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#rust-monolith-controls">limiting the allocator</a> cut RSS from 84.61 to 75.45 MiB while p95 rose from 24.95 to 29.08 ms.</li>
 </ul>
 
-<p>The <a href="https://github.com/fssrepository/myscoutee-backend/blob/3984156bac1744e26146fc5a077a48b288117810/guides/development/reference/server-performance-1.6.0.md#msc-138-template-server-comparison">full benchmark report</a> includes the trial conditions, memory diagnostics and deployment checks. The <a href="https://github.com/fssrepository/myscoutee-template">template repository</a> has the build instructions for all seven implementations.</p>
+<p>The <a href="https://github.com/fssrepository/myscoutee-backend/blob/feature/msc-139-frontend-base/guides/development/reference/server-performance-1.6.0.md">full benchmark report</a> includes the test conditions, memory measurements, build times and image sizes. The <a href="https://github.com/fssrepository/myscoutee-template">template repository</a> has the build instructions for all seven implementations.</p>
 
 <h2>📈 What the popularity charts can actually tell us</h2>
 
@@ -255,11 +268,75 @@
 
 <p>Meanwhile, reported use of FastAPI rose from 9.9% in 2024 to 18.5% in 2026 among <a href="https://survey.stackoverflow.co/2026/technology/data/web-framework-timeseries">Stack Overflow’s web technology respondents</a>. A team can add a Python service behind a PHP site without changing the technology a public crawler sees. The same team might write a TypeScript frontend and count toward <a href="https://github.blog/ai-and-ml/llms/why-ai-is-pushing-developers-toward-typed-languages/">GitHub’s TypeScript contributor totals</a>. Each measure can be accurate and still tell me very little about the language chosen for their next backend.</p>
 
+<h2>⏱️ How long before I could test a change?</h2>
+
+<p>My Rust monolith image took <strong>3 minutes 42 seconds in the earlier run and 3 minutes 41 seconds this time.</strong> The Go build went from 55 seconds to just 8. Go could reuse compiled packages. The Rust build kept third-party dependencies but rebuilt both our shared library and the server.</p>
+
+<p>I paired each image build with a separate startup of those images. Each line shows <strong>image build + startup → estimated total</strong> in seconds. If the images are ready, the middle number is the wait that matters.</p>
+
+<p><strong>Full product · One monolith or eight services on KVM</strong></p>
+<ul class="timings">
+<li><strong>Java</strong> <span class="mono">Monolith 35 + 90 → 125&nbsp;s</span> <span class="divider">·</span> <span>KVM 222 + 113 → 335&nbsp;s</span></li>
+<li><strong>Go</strong> <span class="mono">Monolith 8 + 81 → 89&nbsp;s</span> <span class="divider">·</span> <span>KVM 93 + 55 → 148&nbsp;s</span></li>
+<li><strong>Rust</strong> <span class="mono">Monolith 221 + 81 → 302&nbsp;s</span> <span class="divider">·</span> <span>KVM 368 + 55 → 423&nbsp;s</span></li>
+</ul>
+
+<p><strong>Template · One monolith or four services on KVM</strong></p>
+<ul class="timings">
+<li><strong>Java</strong> <span class="mono">Monolith 23 + 40 → 63&nbsp;s</span> <span class="divider">·</span> <span>KVM 79 + 89 → 168&nbsp;s</span></li>
+<li><strong>Go</strong> <span class="mono">Monolith 19 + 39 → 58&nbsp;s</span> <span class="divider">·</span> <span>KVM 34 + 54 → 88&nbsp;s</span></li>
+<li><strong>Rust</strong> <span class="mono">Monolith 86 + 35 → 121&nbsp;s</span> <span class="divider">·</span> <span>KVM 121 + 55 → 176&nbsp;s</span></li>
+<li><strong>C#</strong> <span class="mono">Monolith 6 + 40 → 46&nbsp;s</span> <span class="divider">·</span> <span>KVM 16 + 89 → 105&nbsp;s</span></li>
+<li><strong>JavaScript</strong> <span class="mono">Monolith 4 + 34 → 38&nbsp;s</span> <span class="divider">·</span> <span>KVM 22 + 79 → 101&nbsp;s</span></li>
+<li><strong>Python</strong> <span class="mono">Monolith 6 + 34 → 40&nbsp;s</span> <span class="divider">·</span> <span>KVM 19 + 101 → 120&nbsp;s</span></li>
+<li><strong>PHP</strong> <span class="mono">Monolith 8 + 34 → 42&nbsp;s</span> <span class="divider">·</span> <span>KVM 24 + 103 → 127&nbsp;s</span></li>
+</ul>
+
+<p>The monolith started with fresh test data. On KVM I timed deployment to a running virtual machine until Kubernetes reported the services ready. The full product’s images were already in the guest. The earlier template runs included image transfers. Resuming the virtual machine added about 25 seconds once per batch.</p>
+
+<p>These are individual builds with different cache histories. I estimated the Java monolith build from its log and image timestamp. The PHP monolith build includes a syntax check. A clean build or a different edit could change these times considerably.</p>
+
+<h2>💾 How much space did the Docker images take?</h2>
+
+<p>On the full product, switching from Java to Go saved just 9.7 MiB on the monolith. <strong>With eight services, the gap grew to 611.9 MiB.</strong> The Go images took 54% less space than Java’s and 31% less than Rust’s.</p>
+
+<p>I compared the monolith image built for end-to-end testing with the complete set of backend images for KVM. I counted each uncompressed Docker layer once per set, including the runtime and dependencies. These figures exclude the frontend, database and virtual machine itself.</p>
+
+<p><strong>Full product · Monolith → eight services on KVM</strong></p>
+<ul>
+<li><strong>Java</strong> <span>378.5&nbsp;MiB → 1,125.9&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>368.8&nbsp;MiB → 514.0&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>435.0&nbsp;MiB → 741.3&nbsp;MiB</span></li>
+</ul>
+
+<p>Where did the extra space go? Each Java service had its own dependency layer. Those eight layers alone added up to 850.4 MiB. Go and Rust shared the same 324.1 MiB base layer. Each service added one executable.</p>
+
+<p><strong>Template · Monolith → four services on KVM</strong></p>
+<ul>
+<li><strong>Java</strong> <span>351.6&nbsp;MiB → 666.8&nbsp;MiB</span></li>
+<li><strong>Go</strong> <span>356.2&nbsp;MiB → 410.6&nbsp;MiB</span></li>
+<li><strong>Rust</strong> <span>381.4&nbsp;MiB → 470.0&nbsp;MiB</span></li>
+<li><strong>C#</strong> <span>526.1&nbsp;MiB → 526.1&nbsp;MiB</span></li>
+<li><strong>JavaScript</strong> <span>512.6&nbsp;MiB → 512.6&nbsp;MiB</span></li>
+<li><strong>Python</strong> <span>439.0&nbsp;MiB → 439.0&nbsp;MiB</span></li>
+<li><strong>PHP</strong> <span>817.0&nbsp;MiB → 817.0&nbsp;MiB</span></li>
+</ul>
+
+<p>Java had the smallest template monolith. With four services, Go came in 38% below Java and PHP took almost twice as much space as Go. Python’s four images together took 31 MiB less than Rust’s.</p>
+
+<p>Why do the last four rows show the same number twice? In each of those ports, all four services share every filesystem layer. An environment variable picks which service runs. The total rounds to the same size as the monolith.</p>
+
 <h2>🔮 How AI could change backend choices in 2027</h2>
 
 <p>Java had one advantage no benchmark could capture. <strong>I’d already written the backend in it.</strong></p>
 
-<p>With AI, it took about 45 hours to get Go and Rust through the same checks. Both handled more requests with lower p95 latency and less memory than Java. For MyScoutee, I’d choose Go for the monolith and Rust for the eight services. I’d retire the Java backend.</p>
+<p>With AI, it took about 45 hours to get Go and Rust through the same checks. Both served more requests with lower p95 latency and less memory than Java. My first eight-service results had me leaning toward Rust. I changed my mind after I repeated the test and timed the builds.</p>
+
+<p>On the monolith, Rust served 1.3% more requests per second than Go. Their p95 times were less than a fifth of a millisecond apart. Go used about 54 MiB less memory, and both stacks started in about 81 seconds once built.</p>
+
+<p>On the latest eight-service run, Rust served <strong>870 requests per second to Go’s 835</strong>. That’s a 4.2% lead. Go used 33 MiB less memory. With the images already in the virtual machine, both deployments took about 55 seconds to start. Building the images took about 4 minutes 35 seconds longer in Rust.</p>
+
+<p><strong>For MyScoutee, I’d choose Go for both the monolith and the eight services.</strong> I change the backend often. Getting the next build into testing a few minutes sooner matters more to me than gaining 35 requests per second on these five reads.</p>
 
 <p><strong>My bet for 2027 is that Go and Rust will gain ground in new production backends</strong> long before that shift shows up in surveys of existing websites.</p>
 

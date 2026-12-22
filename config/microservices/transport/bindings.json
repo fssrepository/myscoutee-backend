@@ -10,7 +10,11 @@
       "credential": "localizationToken",
       "consumerDomains": [
         "accounts",
-        "email"
+        "email",
+        "affinity",
+        "content",
+        "operator",
+        "payments"
       ]
     },
     {

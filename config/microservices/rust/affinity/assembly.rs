@@ -22,7 +22,13 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     };
     let login = std::sync::Arc::new(login);
     let registries = notifications::service::scheduled_jobs(db, true);
-    let labels = localization::controller::caches(db).await?;
+    common::config::mongo::admin_projection_signal_outbox::start_producer(
+        db,
+        &registries,
+        "affinity",
+    )
+    .await?;
+    let labels = localization::transport::caches()?;
     for registry in &registries {
         let stream = if registry.demo {
             &db.demo_changes

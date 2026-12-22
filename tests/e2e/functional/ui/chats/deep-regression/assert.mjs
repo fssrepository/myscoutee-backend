@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { assert } from '@fssrepository/myscoutee-e2e/shared/assertions.mjs';
 import {
   applyCurrentDemoSessionHeaders,
@@ -14,7 +15,7 @@ const CHAT_POPUP_SELECTOR = '.event-chat-popup-shell .ui-popup__panel';
 const SENDER_USER_ID = 'bf057de7c586eede7e84bdc7';
 const RECEIVER_USER_ID = '7822c5f99eff99d63abe8933';
 const PREFERRED_SHARED_CHAT_ID = '60c8f35688886a1030926aed';
-const IMAGE_FIXTURE_PATH = '/home/raxim/workspace/myscoutee-backend/myscoutee-frontend/src/assets/logo/heart.png';
+const IMAGE_FIXTURE_PATH = fileURLToPath(new URL('../../../../../../frontend/angular/node_modules/@fssrepository/myscoutee-base/assets/logo/heart.png', import.meta.url));
 const TINY_WAV_DATA_URL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
 
 export async function assertUi({ page, ctx, newIsolatedRecordedPage }) {

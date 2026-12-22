@@ -10,18 +10,18 @@ import (
 	contracts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/transport"
 	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	integrations "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	storage "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	platform "github.com/fssrepository/myscoutee-base/server/go/domain/platform/controller"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
-	projections "github.com/fssrepository/myscoutee-server/go/common/config/mongo"
 	"github.com/fssrepository/myscoutee-server/go/common/delivery"
 	profileapi "github.com/fssrepository/myscoutee-server/go/domain/accounts/controller"
 	contacts "github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
 	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
 	adminapi "github.com/fssrepository/myscoutee-server/go/domain/administration/controller"
 	adminservice "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
+	telemetry "github.com/fssrepository/myscoutee-server/go/domain/administration/transport"
 	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
 	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
 	chataccess "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
@@ -55,7 +55,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}); err != nil {
 		return err
 	}
-	labels, err := localization.Caches(ctx, db)
+	labels, err := localization.Caches(db)
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 			return err
 		}
 	}
-	if err := projections.StartProjectionSignals(ctx, db, registries, retries); err != nil {
+	if err := telemetry.RegisterSignals(mux, db); err != nil {
 		return err
 	}
 

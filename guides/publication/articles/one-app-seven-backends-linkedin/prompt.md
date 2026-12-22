@@ -1,6 +1,6 @@
 # MyScoutee crystal ball cover
 
-The built-in imagegen tool generated the illustration with [the MyScoutee logo](../../../../myscoutee-frontend/src/assets/logo/heart.png) as a reference. The 1672 × 941 original was fitted to a 1920 × 1080 LinkedIn article cover with a centered crop.
+The built-in imagegen tool generated the illustration with [the MyScoutee logo](https://github.com/fssrepository/myscoutee-base/blob/1dc4d8cc2bbec3e5a07dd0cf01b62de2d71ca2a2/frontend/angular/assets/logo/heart.png) as a reference. The 1672 × 941 original was fitted to a 1920 × 1080 LinkedIn article cover with a centered crop.
 
 ## Final prompt
 

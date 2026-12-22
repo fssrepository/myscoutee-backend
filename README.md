@@ -15,7 +15,7 @@ Run `git submodule update --init --recursive` to populate `server/app`
 and the frontend. The server submodule pins `myscoutee-server`.
 Keep private runtime files in `server/secrets`.
 
-Select `java` (the default), `go` or `rust` with `SERVER_LANGUAGE` in
+Select `go` (the default), `java` or `rust` with `SERVER_LANGUAGE` in
 `server/.env` or the shell before building. Java resolves the versioned Base
 libraries from Maven. Go and Rust builds need the matching
 [`myscoutee-base`](https://github.com/fssrepository/myscoutee-base)
@@ -24,11 +24,10 @@ directory to Docker as a build context.
 
 ```sh
 export MYSCOUTEE_VERSION=1.6.0
-export SERVER_LANGUAGE=go
 docker compose -f server/docker-compose.e2e.yml build server
 ```
 
-This builds `myscoutee-server:1.6.0-go-e2e`. Each image runs its own
+The default build creates only `myscoutee-server:1.6.0-go-e2e`. Each image runs its own
 executable. To change languages, build or pull the selected image and
 recreate the `server` service. For local development, use
 `docker compose -f server/docker-compose-dev.yml up -d --build`.

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { assert } from '@fssrepository/myscoutee-e2e/shared/assertions.mjs';
 import {
   assertNoDocumentHorizontalOverflow,
@@ -9,7 +10,7 @@ import {
   waitForVisibleText
 } from '@fssrepository/myscoutee-e2e/functional/ui/lib/ui-contracts.mjs';
 
-const ASSET_IMAGE_FIXTURE_PATH = '/home/raxim/workspace/myscoutee-backend/myscoutee-frontend/src/assets/logo/heart.png';
+const ASSET_IMAGE_FIXTURE_PATH = fileURLToPath(new URL('../../../../../../frontend/angular/node_modules/@fssrepository/myscoutee-base/assets/logo/heart.png', import.meta.url));
 const ASSET_AVAILABILITY_POPUP = 'app-asset-availability-popup app-popup.asset-availability-popup .ui-popup__panel';
 
 export async function assertUi({ page }) {

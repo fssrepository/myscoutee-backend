@@ -30,7 +30,13 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     let chat_state =
         chat::controller::chats::ChatState::client(&login, domain::chat::config::presentation());
     let registries = notifications::service::scheduled_jobs(db, true);
-    let labels = localization::controller::caches(db).await?;
+    common::config::mongo::admin_projection_signal_outbox::start_producer(
+        db,
+        &registries,
+        "events",
+    )
+    .await?;
+    let labels = localization::transport::caches()?;
     let documents = domain::help::config::documents();
     for registry in &registries {
         let stream = if registry.demo {
@@ -105,37 +111,48 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             db.redis.clone(),
         );
     }
-    let routes = axum::Router::new()
-        .merge(domain::community::controller::routes(
-            login.clone(),
-            chat_state.clone(),
-        ))
-        .merge(domain::campaigns::controller::routes(login.clone()))
-        .merge(domain::feedback::controller::routes(login.clone()))
-        .merge(domain::groups::controller::routes(login.clone()))
-        .merge(domain::events::controller::activities_events::routes(
-            login.clone(),
-            chat_state.clone(),
-        ))
-        .merge(domain::events::controller::activities_members::routes(
-            login.clone(),
-            chat_state.clone(),
-        ))
-        .merge(domain::content::controller::content_moderation::routes(
-            login.clone(),
-            chat_state.clone(),
-        ))
-        .merge(domain::content::controller::photo_feed::routes(
-            login.clone(),
-        ))
-        .merge(domain::content::controller::share_tokens::routes(
-            login.clone(),
-        ))
-        .merge(domain::content::controller::landing_content::routes(
-            db,
-            documents,
-            labels.clone(),
-        ));
+    let checkout = domain::payments::transport::cancellations::Checkout::new()?;
+    let payments =
+        domain::payments::service::event_payment_cancellation::Payments::Remote(checkout.clone());
+    let routes = domain::events::transport::checkout_memberships::routes(
+        db,
+        &registries,
+        login.clone(),
+        chat_state.clone(),
+        checkout,
+    )?
+    .merge(domain::community::controller::routes(
+        login.clone(),
+        chat_state.clone(),
+    ))
+    .merge(domain::campaigns::controller::routes(login.clone()))
+    .merge(domain::feedback::controller::routes(login.clone()))
+    .merge(domain::groups::controller::routes(login.clone()))
+    .merge(domain::events::controller::activities_events::routes(
+        login.clone(),
+        chat_state.clone(),
+        payments.clone(),
+    ))
+    .merge(domain::events::controller::activities_members::routes(
+        login.clone(),
+        chat_state.clone(),
+        payments,
+    ))
+    .merge(domain::content::controller::content_moderation::routes(
+        login.clone(),
+        chat_state.clone(),
+    ))
+    .merge(domain::content::controller::photo_feed::routes(
+        login.clone(),
+    ))
+    .merge(domain::content::controller::share_tokens::routes(
+        login.clone(),
+    ))
+    .merge(domain::content::controller::landing_content::routes(
+        db,
+        documents,
+        labels.clone(),
+    ));
     Ok((
         routes
             .merge(product::domain::events::transport::routes(db)?)

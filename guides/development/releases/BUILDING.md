@@ -55,7 +55,7 @@ markers, image tags and filenames use `1.0.0-qa.1`; the Debian control version
 uses `1.0.0~qa.1` so it sorts before stable `1.0.0`. The final stable version
 remains unchanged. Do not patch old application binaries to make this baseline.
 
-Production nginx consumes `myscoutee-frontend/prod` through its named build context.
+Production nginx consumes `frontend/angular/prod` through its named build context.
 Release builds must not copy output into the dev-owned
 `server/docker/conf/nginx/app/myscoutee` directory.
 

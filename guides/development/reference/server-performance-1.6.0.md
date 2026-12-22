@@ -1,5 +1,16 @@
 # Server performance for MyScoutee 1.6.0
 
+In the [December 20 full-product rerun](#msc-139-full-product-rerun),
+Rust served 1.3% more requests per second than Go on the monolith and
+4.2% more with eight services. Go used less memory in both deployments.
+The eight-service ranking flipped from the earlier comparison.
+The [build and startup measurements](#build-and-startup-times) separate
+the cost of producing the images from the wait for healthy services.
+The [Docker image sizes](#docker-image-sizes) compare the monolith with
+the application images for each KVM deployment.
+
+## Initial comparison with Java 1.5.2
+
 On five public reads, the Go and Rust monoliths served 11.9 and 12.7 times
 as many requests per second as Java 1.5.2. Rust had the highest backend
 throughput, 6.4% above Go. Go used the least memory in both products.
@@ -23,6 +34,8 @@ compares the monolith with the eight services on KVM. The
 from restarts. See [backend list latency](#msc-136-backend-list-latency)
 for the MSC-136 comparison. The [seven-language Template comparison](#msc-138-template-server-comparison)
 includes Python, Node.js, ASP.NET Core and PHP on both deployments.
+The [build and startup timings](#build-and-startup-times) show how long
+each deployment took to become ready for testing.
 
 ## Monolith public reads
 
@@ -1010,3 +1023,293 @@ cookie and an empty key, Java checks access first and returns HTTP 403.
 The four new servers validate the key first and return HTTP 400, following
 Go and Rust. All four returned HTTP 401 without a session. No response
 exposed private content.
+
+## MSC-139 full product rerun
+
+On December 20, 2026 the full product ran the [same five public reads](../../../tests/e2e/stress/backend/scenarios/server-public-reads.json)
+with one stack at a time on the same 12-thread host. Each row summarizes
+three 12-second trials of the same version. **RSS and p50 are medians
+of the three trial medians.** The other columns give the median of the
+three rates, p95s, p99s or mean CPU readings. Only requests are totals.
+
+RSS covers the server processes only. Each sample sums their resident
+memory every 250 ms. Mean cores measure application CPU seconds per second
+of elapsed time. The monolith and the service deployment have different
+client counts, databases and network paths. Compare languages within
+each deployment.
+
+### Full product monolith with 16 clients
+
+Compose started a fresh test database for each language. Clients connected
+directly to the application. Each run had a 15-second warmup.
+
+| Language | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 1,428 | 6.13 | 25.31 | 33.38 | 861.16 | 2.75 | 52,160 |
+| Go | 1,993 | 4.13 | 18.14 | 22.97 | 60.79 | 1.60 | 72,170 |
+| Rust | 2,019 | 4.09 | 17.96 | 23.01 | 114.84 | 1.34 | 72,890 |
+
+All 197,220 timed requests returned HTTP 200. The five decoded responses
+matched across languages. Rust served 1.3% more requests per second than
+Go. Their throughput ranges overlapped. Go used 54.05 MiB less RSS.
+Compared with the [earlier monoliths](#monolith-measurements-after-the-fixes),
+all three improved throughput and p95. Go’s RSS barely changed and
+the Java and Rust processes used less memory.
+
+#### Why the Java result moved
+
+Java rose from [612 requests/s](#monolith-measurements-after-the-fixes)
+to 1,428. Both runs used Java 25.0.2. Spring started in about 13 seconds
+in each. The delay between Compose readiness and warmup was about
+3 seconds in the earlier run and 30 seconds in the rerun. The runner
+waited for at least 80% host CPU idle over three samples. The earlier
+`EventScheduler` activity overlapped warmup. This
+time the same burst of log messages preceded warmup.
+
+The earlier throughput was still rising sharply when measurement ended.
+The Java demo selector’s p95 fell from 101.29 to 33.36 ms even though
+the body of `queryDemoUserListItems(Integer, String)` was unchanged.
+MSC-136 also changed the seed data. The same eight demo IDs were
+returned, with city and coordinate changes on six. The other four
+decoded responses matched the earlier run. The two medians describe
+different startup conditions and revisions. They cannot isolate the
+effect of the Java code changes.
+
+### Full product on KVM with eight clients
+
+The eight services started from the pinned images on the same virtual
+machine, in Rust, Go, Java order. The guest retained its data across a
+restart before Java. Eight clients used SSH forwards to Identity and Help
+for a 60-second warmup and the timed reads. All eight processes count
+toward RSS, including the six outside the direct request path.
+
+| Language | Req/s | p50 ms | p95 ms | p99 ms | RSS MiB | Mean cores | Requests |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 409 | 9.89 | 60.99 | 87.17 | 2,640.90 | 2.08 | 14,480 |
+| Go | 835 | 4.38 | 30.25 | 41.24 | 236.44 | 0.91 | 30,200 |
+| Rust | 870 | 4.18 | 28.06 | 37.48 | 269.72 | 0.77 | 31,500 |
+
+All 76,180 timed requests returned HTTP 200. The five decoded responses
+matched across languages and agreed with the earlier Java KVM run.
+Each deployment passed
+20 public checks and 19 session checks. The same eight containers were
+ready at both ends of each run, with zero restarts. Java throughput
+rose throughout the trials, so the median describes this short window.
+
+#### Server processes and the virtual machine
+
+| Language | Before load MiB | After warmup | Peak under load | After 35 s idle | Whole guest after 35 s idle, GiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Java | 2,407.15 | 2,632.57 | 2,686.01 | 2,700.83 | 4.17 |
+| Go | 235.77 | 236.41 | 238.35 | 236.76 | 1.87 |
+| Rust | 256.53 | 269.59 | 269.91 | 269.89 | 1.81 |
+
+The first four memory columns cover the eight server processes. The
+first snapshot follows the response checks. Peak is the largest sample
+during timed requests. The guest estimate uses `MemTotal - MemAvailable`
+from `/proc/meminfo`. It includes Linux, K3s, the database and supporting
+services. The Go processes used less memory than Rust in this test, while
+the two single guest snapshots were within 0.06 GiB of each other.
+These idle snapshots cannot establish the capacity needed at peak load.
+
+<details>
+<summary>Memory by service and shared pages</summary>
+
+| Service | Go RSS MiB | Rust RSS MiB | Java RSS MiB |
+| --- | ---: | ---: | ---: |
+| affinity | 27.70 | 45.36 | 360.14 |
+| assets | 23.41 | 25.19 | 281.02 |
+| communication | 57.22 | 57.52 | 368.56 |
+| community | 26.82 | 36.53 | 397.89 |
+| help | 19.77 | 15.93 | 288.13 |
+| identity | 36.52 | 48.60 | 427.74 |
+| network | 22.39 | 17.61 | 252.38 |
+| payments | 22.47 | 22.98 | 264.21 |
+
+Each service has its own median. Adding the rows can give a slightly
+different result from taking the median of simultaneous totals. RSS
+counts shared pages in each process. PSS apportions them between users.
+The PSS figures below are medians of the three end-of-trial snapshots
+from Linux `smaps_rollup`. No sampled server process used swap.
+
+| Language | Eight processes, PSS MiB at trial ends |
+| --- | ---: |
+| Java | 2,473.11 |
+| Go | 236.49 |
+| Rust | 254.60 |
+
+</details>
+
+#### What changed between the KVM runs
+
+The [earlier eight-service comparison](#why-kvm-looks-different)
+put Rust at 516.04 MiB and Go at 681.54 MiB. The [first Rust changes](#msc-13436-rust-code-changes)
+reduced Rust to 377.00 MiB. The latest run reduced that by a further
+107.28 MiB. Go fell by 445.10 MiB, leaving it 33.28 MiB below Rust.
+Rust served 4.2% more requests per second than Go in this run.
+
+Six Go and Rust services used to load translation catalogs independently.
+Now they use the versioned translations served by Communication. The
+largest reductions were already visible before warmup. Other behavior
+changed too, including cross-service notifications and payment handling.
+The comparison measures the combined effect of the builds.
+
+Java already used the remote translation path. The client configuration,
+remote message implementation and endpoint are byte-identical between
+Server `0e49d03` and Base `3685fa2`. Java did change elsewhere, including
+shared account and help code, list queries and MongoDB startup. The
+Java RSS decrease of 80.64 MiB and the throughput increase from 344 to
+409 requests/s cannot be attributed to one change.
+
+The MSC-134 release snapshot is Backend `9671123d1`, Server `0e49d03`
+and Base `493a174`. The December 20 rerun used the Java images recorded
+with Backend `3984156ba`, Server `9b58eabc` and Base `3685fa2`. Go and
+Rust used Backend `d2a82bf38`, Server `b54ceaf` and Base `f013654`.
+All 24 application images in the guest matched the corresponding locks
+in [the deployment configuration](../../../config/microservices/deploy/).
+
+## Build and startup times
+
+The December 19–20, 2026 logs for version 1.6.0 record image builds and
+startup separately. Each total adds one build and one startup of those
+images. All values are elapsed seconds. For a restart with images already
+available, use the Start or Deploy column alone. The totals combine
+the intervals before rounding. The article displays whole seconds and
+keeps the rounded parts consistent with each total.
+
+### Full product in the MSC-139 rerun
+
+| Language | Monolith build | Start | Total | KVM build | Deploy | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | ≈35 | 89.9 | ≈125 | 222.3 | 112.4 | 334.7 |
+| Go | 8.1 | 80.5 | 88.6 | 92.9 | 55.1 | 148.0 |
+| Rust | 220.9 | 81.0 | 301.9 | 367.9 | 55.5 | 423.4 |
+
+The Go monolith image took 8.1 seconds with its existing compiler cache,
+including 4.1 seconds for the Docker step that ran `go build`. The Rust
+image took 220.9 seconds. Cargo reported 214 seconds for the release
+build. The recipe retained dependencies and rebuilt the Base and Server
+crates. The Java monolith reused the MSC-138 image. Its original build
+took approximately 35 seconds from the start of the Compose log to image
+creation and export. Gradle reported 25 seconds within that interval.
+
+The KVM build logs cover the same application images as the rerun.
+Java built all eight, Go built six and reused two, and Rust built seven
+and reused one. Cargo reported 319 seconds inside the 367.9-second
+Rust build. Deployment used all eight images for each language. The
+guest already had every required image. Its two resumes each took about
+26 seconds, excluded from the deployment times. The measurements describe
+the cache state of these particular builds.
+
+### Full product in the earlier MSC-134 measurements
+
+| Language | Monolith build | Start | Total | KVM build | Deploy | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 37.5 | 89.6 | 127.1 | 108.6 | 135.3 | 243.9 |
+| Go | 54.7 | 90.5 | 145.2 | 92.5 | 81.5 | 174.0 |
+| Rust | 222.1 | 81.0 | 303.1 | 322.0 | 104.3 | 426.2 |
+
+The Rust monolith image took about four times as long to build as the Go
+image. Once built, the Rust stack started about nine seconds faster.
+For the eight services, Cargo reported 281 seconds for the optimized Rust
+build within a 322-second image build. The equivalent Go image build took
+92 seconds. Including deployment, Rust took about 252 seconds longer.
+
+### Template with four services on KVM
+
+| Language | Monolith build | Start | Total | KVM build | Deploy | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Java | 22.7 | 39.9 | 62.6 | 79.4 | 89.1 | 168.5 |
+| Go | 18.8 | 39.2 | 58.0 | 33.5 | 54.3 | 87.8 |
+| Rust | 86.2 | 35.2 | 121.4 | 120.9 | 54.8 | 175.6 |
+| C# / ASP.NET Core | 6 | 39.6 | 45.6 | 16 | 88.6 | 104.6 |
+| JavaScript / Node.js | 4 | 33.9 | 37.9 | 22 | 79.0 | 101.0 |
+| Python | 6 | 33.9 | 39.9 | 19 | 100.5 | 119.5 |
+| PHP | 8 | 34.3 | 42.3 | 24 | 103.1 | 127.1 |
+
+### Timing boundaries
+
+- **Build** covers creation of the application image or set of service
+  images, including compilation where applicable. Existing dependencies,
+  Docker layers and local build caches were available. Java used previously
+  published local Base artifacts. Go and Rust built from Base sources.
+  These timings exclude the Angular build and infrastructure image builds.
+- **Monolith start** covers Compose startup on fresh test volumes through
+  the health checks, including data initialization. The images were
+  already built. The readiness check covered the whole stack.
+- **KVM deploy** includes transferring missing images, applying the
+  deployment and waiting for workload readiness. The guest retained its
+  data. Only two images needed transferring in the MSC-134 Java run, compared
+  with eight for Go and Rust. Each Template run transferred four images.
+  Stopping the previous services, forwarding ports and running the test
+  suite are outside this interval.
+- **VM preparation** took about 23 seconds for the MSC-134 run and 27
+  and 26 seconds for the two Template batches. These intervals include
+  lab preparation and resuming an existing VM before the first deployment.
+  Each batch shared that cost across its languages.
+
+### Measurement records
+
+The December 20 rerun timed Compose from `up --no-build --pull never`
+through `--wait` on new test volumes. For KVM, the interval spans
+`workloads.py up` through readiness. It excludes stopping the previous
+application, VM startup and the public checks. The Java builds come from
+the MSC-138 alignment logs. Go and Rust used the MSC-139 service assembly
+logs and the monolith image builds immediately before this test.
+
+The December 19 monolith runs used the MSC-134.36 Java and Go confirmation
+logs and the Rust confirmation logs (`confirm36` and `confirm134x`).
+The KVM runs used the corresponding `step36` image builds and
+`134opt36` workload logs. The final deployment labelled `restore` ran Java.
+Build and startup times came from the creation and last write of the
+individual step logs, checked against the surrounding run timestamps.
+
+The December 20 MSC-138 runs used the `verify13` build sequence, `perf12`
+Compose runs and the first four-language KVM measurement batch. Build
+intervals came from consecutive timestamps in the serial runners. The
+last monolith interval, PHP, includes a PHP syntax check before the
+first Compose run. The KVM image intervals include recording and checking
+the image identities. The runner transferred images in a separate step,
+so the KVM column adds the import and workload startup intervals.
+
+The batches used different revisions and cache states. Compare large
+differences within a batch. These timings do not predict the cost of a
+single-file incremental build or the startup time of a process in isolation.
+
+## Docker image sizes
+
+On December 21, 2026, we inspected the existing 1.6.0 Linux/amd64 builds.
+The monolith column uses the local `1.6.0-<language>-e2e` server image.
+The KVM column covers eight application images for the full product and
+four for Template. All 52 service image IDs matched the deployment locks
+for the [full product](../../../config/microservices/deploy/) at `d2a82bf38`
+and [Template](https://github.com/fssrepository/myscoutee-template/tree/7a564b648e5b9057c458c77a259d3a10edf09eb0/config/microservices/deploy)
+at `7a564b6`.
+
+| Product | Language | Monolith image ID | Monolith MiB | KVM set MiB | Shared by all services in that set, MiB |
+| --- | --- | --- | ---: | ---: | ---: |
+| Full product | Java | `95793dc19146` | 378.5 | 1,125.9 | 214.5 |
+| Full product | Go | `cef0b31ab56b` | 368.8 | 514.0 | 324.1 |
+| Full product | Rust | `70e2b96f0119` | 435.0 | 741.3 | 324.1 |
+| Template | Java | `98808afaed28` | 351.6 | 666.8 | 214.5 |
+| Template | Go | `a3565a48c9d9` | 356.2 | 410.6 | 324.1 |
+| Template | Rust | `0e0930222409` | 381.4 | 470.0 | 324.1 |
+| Template | C# | `67c71fa5fb1d` | 526.1 | 526.1 | 526.1 |
+| Template | JavaScript | `adb78a0b9622` | 512.6 | 512.6 | 512.6 |
+| Template | Python | `809cfdb5339b` | 439.0 | 439.0 | 439.0 |
+| Template | PHP | `59c03211fe0b` | 817.0 | 817.0 | 817.0 |
+
+We used Docker's `Size` for each monolith. For each KVM set we matched
+the ordered `RootFS.Layers` to the layer sizes in Docker's image history,
+checked that each image summed to its reported size and counted each
+identical layer chain once. The last column is already included in the
+KVM total. We divided the unrounded byte counts by 1,048,576 to get MiB.
+These are uncompressed image sizes. They exclude infrastructure, build
+caches and writable data. Compressed transfers, physical disk usage in
+the guest and process memory are separate measurements.
+
+The full product's eight Java dependency layers totalled 850.4 MiB.
+Go and Rust each used a 324.1 MiB base plus eight distinct executables.
+For each of the four other Template ports, the service images shared
+all filesystem layers and selected their role through `MYSCOUTEE_ASSEMBLY`.
+Their totals match the corresponding monoliths to one decimal place.

@@ -2,7 +2,7 @@ name: myscoutee-prod
 
 # Production stack.
 # Build the frontend production bundle before building this stack. The nginx
-# image bakes myscoutee-frontend/prod into /usr/share/nginx/html.
+# image bakes frontend/angular/prod into /usr/share/nginx/html.
 
 networks:
   myscoutee:
@@ -78,7 +78,7 @@ services:
       dockerfile: images/nginx/prod/Dockerfile
       additional_contexts:
         nginx-config: ../config/nginx
-        frontend-prod: ../myscoutee-frontend/prod
+        frontend-prod: ../frontend/${FRONTEND_FRAMEWORK:-angular}/prod
       args:
         NGINX_BASE_IMAGE: ${NGINX_BASE_IMAGE:-ghcr.io/fssrepository/myscoutee-nginx:1.5.1@sha256:59731879d14774e4f113ef2591de9a963e7a67c3edceefb809464df77b534990}
         MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.6.0}
@@ -202,19 +202,19 @@ services:
     extends:
       file: docker-compose.replicaset.yml
       service: server
-    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-server:${MYSCOUTEE_VERSION:-1.6.0}-${SERVER_LANGUAGE:-java}-prod}
+    image: ${MYSCOUTEE_PRODUCTION_IMAGE:-myscoutee-server:${MYSCOUTEE_VERSION:-1.6.0}-${SERVER_LANGUAGE:-go}-prod}
     pull_policy: build
     restart: unless-stopped
     build:
       labels:
         io.myscoutee.service: server
-        io.myscoutee.server-language: ${SERVER_LANGUAGE:-java}
+        io.myscoutee.server-language: ${SERVER_LANGUAGE:-go}
         io.myscoutee.package-version: ${MYSCOUTEE_VERSION:-1.6.0}
         io.myscoutee.compatible-package-versions: ${MYSCOUTEE_COMPATIBLE_PACKAGE_VERSIONS:-}
       # Deliberately expose only compiled artifacts to BuildKit; select the release
       # version explicitly. Runtime data and secrets never enter this context.
-      context: app/${SERVER_LANGUAGE:-java}/build/libs
-      dockerfile: ../../../../docker/images/server/${SERVER_LANGUAGE:-java}/prod/Dockerfile
+      context: app/${SERVER_LANGUAGE:-go}/build/libs
+      dockerfile: ../../../../docker/images/server/${SERVER_LANGUAGE:-go}/prod/Dockerfile
       args:
         MYSCOUTEE_VERSION: ${MYSCOUTEE_VERSION:-1.6.0}
         MYSCOUTEE_API_UID: ${MYSCOUTEE_API_UID:-10001}

@@ -21,41 +21,32 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     let chat_state =
         chat::controller::chats::ChatState::client(&login, domain::chat::config::presentation());
     let registries = notifications::service::scheduled_jobs(db, true);
-    let labels = localization::controller::caches(db).await?;
+    let labels = localization::transport::caches()?;
+    let memberships = domain::events::transport::checkout_memberships::MEMBERSHIPS.client()?;
     for registry in &registries {
         let stream = if registry.demo {
             &db.demo_changes
         } else {
             &db.changes
         };
-        {
-            let state = chat_state.clone();
-            let redis = db.redis.clone();
-            let login = login.clone();
-            domain::payments::service::event_payment_cancellation::watch(
-                stream,
-                registry.clone(),
-                login.clone(),
-                move |demo, profile, id, uid| {
-                    let state = state.clone();
-                    let redis = redis.clone();
-                    let login = login.clone();
-                    async move {
-                        domain::events::controller::activities_members::apply_event_removal(
-                            &login.roles(demo).outbox,
-                            &redis,
-                            &state,
-                            &profile,
-                            &id,
-                            &uid,
-                        )
-                        .await
-                        .map(|_| ())
-                        .map_err(|status| mongodb::error::Error::custom(status.to_string()))
-                    }
-                },
-            );
-        }
+        let client = memberships.clone();
+        domain::payments::service::event_payment_cancellation::watch_payments(
+            stream,
+            registry.clone(),
+            login.clone(),
+            move |job| {
+                let client = client.clone();
+                async move {
+                    domain::events::transport::checkout_memberships::send(
+                        &client,
+                        job.registry.demo,
+                        job.group.as_deref(),
+                        None,
+                    )
+                    .await
+                }
+            },
+        );
         domain::payments::service::exchange_rate_job::watch(
             stream,
             registry.clone(),
@@ -66,13 +57,16 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
             registry.clone(),
             login.clone(),
         );
-        domain::payments::service::event_checkout_basket_purge::watch(
+        domain::payments::service::event_checkout_basket_purge::watch_with(
             stream,
             registry.clone(),
             login.clone(),
+            domain::payments::service::event_checkout_basket_purge::Memberships::Remote(
+                memberships.clone(),
+            ),
         );
     }
-    let routes = axum::Router::new()
+    let routes = domain::payments::transport::cancellations::routes(login.clone())?
         .merge(domain::payments::controller::admin_payment_simulator::routes(login.clone()))
         .merge(domain::payments::controller::saved_payment_methods::routes(
             login.clone(),

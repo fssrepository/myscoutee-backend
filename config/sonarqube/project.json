@@ -6,7 +6,7 @@
   ],
   "modules": {
     "backend": "server/app/java",
-    "frontend": "myscoutee-frontend",
+    "frontend": "frontend",
     "microservices": "."
   }
 }

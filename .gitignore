@@ -81,7 +81,7 @@ Thumbs.db
 *-firebase-adminsdk-*.json
 /server/.env.secret
 /server/.env.secrets
-/myscoutee-frontend/src/secrets/keys.ts
+/frontend/angular/src/secrets/keys.ts
 /server/secrets/application-dev-secrets.yaml
 /server/secrets/firebase-service-account.json
 /server/secrets/*.json

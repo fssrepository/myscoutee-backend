@@ -24,3 +24,12 @@ Include entry components, tests, build scripts and packaging when affected.
 Preserve the template's own behavior and deployment configuration; generate its
 image lock from its own built images rather than copying backend image identities.
 Verify both implementations before reporting the shared fix complete.
+
+## Resolve differences before sharing code
+
+When two implementations of the same feature differ, check the relevant Git
+history in both projects, including earlier paths and retired submodules.
+Compare the original tests and release notes to distinguish missed fixes from
+intentional product differences. Use the corrected common behavior by default.
+Keep an extension only for a documented product need. Record the evidence and
+test both consumers. Flag unclear changes in behavior for review.

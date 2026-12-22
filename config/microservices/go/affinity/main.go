@@ -4,9 +4,10 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
+	projections "github.com/fssrepository/myscoutee-server/go/common/config/mongo"
 	rates "github.com/fssrepository/myscoutee-server/go/domain/affinity/controller"
 	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
 	affinityprivacy "github.com/fssrepository/myscoutee-server/go/domain/affinity/transport"
@@ -33,7 +34,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}); err != nil {
 		return err
 	}
-	labels, err := localization.Caches(ctx, db)
+	labels, err := localization.Caches(db)
 	if err != nil {
 		return err
 	}
@@ -43,6 +44,9 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}
 	auth.Notifications = jobs.Routing{Parameters: config.NotificationParameters, Workspaces: community.NotificationWorkspaces}
 	registries := jobs.ScheduledJobs(db, true)
+	if err := projections.StartProducer(ctx, db, registries, "affinity"); err != nil {
+		return err
+	}
 	for _, registry := range registries {
 		affinity.StartGraphLayout(ctx, registry, labels[registry.DB])
 		outbox := jobs.Outbox{DB: registry.DB, Demo: registry.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}

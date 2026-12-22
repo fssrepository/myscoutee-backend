@@ -5,9 +5,10 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
+	projections "github.com/fssrepository/myscoutee-server/go/common/config/mongo"
 	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
 	campaignconfig "github.com/fssrepository/myscoutee-server/go/domain/campaigns/config"
 	campaignsapi "github.com/fssrepository/myscoutee-server/go/domain/campaigns/controller"
@@ -29,6 +30,9 @@ import (
 	groupapi "github.com/fssrepository/myscoutee-server/go/domain/groups/controller"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
 	helpconfig "github.com/fssrepository/myscoutee-server/go/domain/help/config"
+	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	checkout "github.com/fssrepository/myscoutee-server/go/domain/payments/transport"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )
@@ -80,7 +84,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}); err != nil {
 		return err
 	}
-	labels, err := localization.Caches(ctx, db)
+	labels, err := localization.Caches(db)
 	if err != nil {
 		return err
 	}
@@ -91,6 +95,32 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	auth.Notifications = jobs.Routing{Parameters: config.NotificationParameters, Workspaces: community.NotificationWorkspaces}
 	chatState := devices.ClientState(auth, db.Redis, chatconfig.Presentation())
 	registries := jobs.ScheduledJobs(db, true)
+	if err := projections.StartProducer(ctx, db, registries, "events"); err != nil {
+		return err
+	}
+	client, err := checkout.NewCheckout()
+	if err != nil {
+		return err
+	}
+	remove := func(ctx context.Context, box jobs.Outbox, profile bson.M, id, uid string) int {
+		_, code := eventsapi.ApplyEventRemoval(ctx, box, db.Redis, chatState, profile, id, uid, client)
+		return code
+	}
+	box := func(r *jobs.NotificationRuleRegistry) jobs.Outbox {
+		return jobs.Outbox{DB: r.DB, Demo: r.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}
+	}
+	if err := eventsprivacy.RegisterMemberships(mux, db, registries, func(ctx context.Context, job jobs.JobRule) error {
+		return payments.FinishCancellations(ctx, job, box(job.Registry), db.Real == db.Demo, remove, client)
+	}, func(ctx context.Context, job jobs.JobRule, id, uid, now string) error {
+		outbox := box(job.Registry)
+		if job.Group != nil {
+			outbox.Group = *job.Group
+		}
+		expire := payments.MembershipExpiry(profile.RefreshEventCounters, client.Basket(outbox))
+		return expire(ctx, outbox.DB, job.Group, id, uid, now)
+	}); err != nil {
+		return err
+	}
 	for _, registry := range registries {
 		events.WatchMembershipCounters(db.Changes[registry.DB], registry.DB)
 		eventsapi.LifecycleWork().Recovery().Watch(db.Changes[registry.DB], registry.DB)
@@ -98,7 +128,8 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 		campaigns.WatchCounters(db.Changes[registry.DB], registry.DB)
 		feedback.WatchFeedbackCounters(db.Changes[registry.DB], registry.DB)
 		feedback.WatchEvaluationCounters(db.Changes[registry.DB], registry.DB)
-		outbox := jobs.Outbox{DB: registry.DB, Demo: registry.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}
+		outbox := box(registry)
+		payments.WatchEventCancellations(db.Changes[registry.DB], registry, outbox, db.Real == db.Demo, remove, client)
 		communityCounters.WatchVoting(db.Changes[registry.DB], registry, outbox)
 		scheduler := eventsapi.Scheduler()
 		scheduler.WatchInvitations(db.Changes[registry.DB], registry, outbox)
@@ -115,8 +146,8 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	campaignsapi.Register(mux, auth)
 	feedbackapi.Register(mux, auth, db.Redis)
 	groupapi.Register(mux, auth, db.Redis)
-	eventsapi.RegisterEvents(mux, auth, db.Redis, chatState)
-	eventsapi.RegisterMembers(mux, auth, db.Redis, chatState)
+	eventsapi.RegisterEvents(mux, auth, db.Redis, chatState, client)
+	eventsapi.RegisterMembers(mux, auth, db.Redis, chatState, client)
 	content.RegisterShareTokens(mux, auth)
 	content.RegisterPhotoFeed(mux, auth)
 	content.RegisterContentModeration(mux, auth, chatState)

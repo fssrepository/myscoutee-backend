@@ -13,11 +13,13 @@ import (
 	chatapi "github.com/fssrepository/myscoutee-base/server/go/domain/chat/transport"
 	email "github.com/fssrepository/myscoutee-base/server/go/domain/email/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	translations "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	indexes "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/config"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/controller"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	notificationapi "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/transport"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
+	projections "github.com/fssrepository/myscoutee-server/go/common/config/mongo"
 	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
 	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
 	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
@@ -60,6 +62,9 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	if err != nil {
 		return err
 	}
+	if err := translations.Register(mux, db, labels); err != nil {
+		return err
+	}
 	auth, err := accounts.NewAuth(ctx, db, labels)
 	if err != nil {
 		return err
@@ -96,6 +101,9 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 		return nil
 	}}
 	registries := jobs.ScheduledJobs(db, true)
+	if err := projections.StartProducer(ctx, db, registries, "notifications"); err != nil {
+		return err
+	}
 	for _, registry := range registries {
 		outbox := jobs.Outbox{DB: registry.DB, Demo: registry.Demo, Firebase: auth.FirebaseEnabled(), Routing: auth.Notifications}
 		scheduled.WatchDeliveries(db.Changes[registry.DB], registry, labels[registry.DB])

@@ -3,59 +3,59 @@
   "images": {
     "identity": {
       "source": "myscoutee-service-identity:1.6.0-go",
-      "id": "sha256:a83c009b6fea62721b65cdb199804dd34d964b9f9ea7ee114324517ee0d330eb",
-      "contentFingerprint": "sha256:a4458ec4d49308b072b8dd71e7a25a0423a938ccf1287dec1eba00a5f3093c4f",
+      "id": "sha256:0dfa11dbbdd776509c91db379a06300da49b0b3ba1db38f2f9061785300e9896",
+      "contentFingerprint": "sha256:0dbcf2a07ec7d002631b5901b1f2afc09ef326ed60c5ede4e93d50a3ce26a4f0",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-identity:1.6.0-go-a83c009b6fea"
+      "reference": "docker.io/library/myscoutee-service-identity:1.6.0-go-0dfa11dbbdd7"
     },
     "community": {
       "source": "myscoutee-service-community:1.6.0-go",
-      "id": "sha256:8c363aaa50e3938d2397728333c1d69d50ce9efd2993faec41a7cb34b875dd53",
-      "contentFingerprint": "sha256:741fe7befa84afbb6734a689dcec15f54ae228d7281d3efbf03a094a142206d1",
+      "id": "sha256:48319a53204bb53d36c2d3cca94fd36e7c11020e01389a5b3eaa00f6bc03f1be",
+      "contentFingerprint": "sha256:2224ed1a7c2356ed6cc9e30c10db805c7517a53ac56ee4eb9f902cacc6cfbe46",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-community:1.6.0-go-8c363aaa50e3"
+      "reference": "docker.io/library/myscoutee-service-community:1.6.0-go-48319a53204b"
     },
     "communication": {
       "source": "myscoutee-service-communication:1.6.0-go",
-      "id": "sha256:24edab4f8b6c3c8a3fe595d0165f92d0fc783e2a5694a4e866c8b4c07e9a37fc",
-      "contentFingerprint": "sha256:d47d45b076ed93c4b9a6046859868563b5d3fe662ac33a36fa60c3c16b18f5fd",
+      "id": "sha256:978c990349e93f7e4791e60f69f6576ea9829d6922e8e6693d14963e0d18de1a",
+      "contentFingerprint": "sha256:57aa27042622a27bb46f1259816a8d47ec67308731d522d4c64e7dd2ce6a5bb9",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-communication:1.6.0-go-24edab4f8b6c"
+      "reference": "docker.io/library/myscoutee-service-communication:1.6.0-go-978c990349e9"
     },
     "assets": {
       "source": "myscoutee-service-assets:1.6.0-go",
-      "id": "sha256:48db5cf4266e1104d66dc383e8a1d39024d94e799b42ff171afdf2bad14b752f",
-      "contentFingerprint": "sha256:a20b04cfb3b7038663992752ecd763a4911d8ed2e984be7e1ac2a59d9aaedaf2",
+      "id": "sha256:81356678ac68f81ffe4c956ce27106cbd66e524aca91e54a62412e704625f533",
+      "contentFingerprint": "sha256:e83f5cce45ce139c03b89dbb38e71afea42812bae49243fd0c195f5cd390a645",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-assets:1.6.0-go-48db5cf4266e"
+      "reference": "docker.io/library/myscoutee-service-assets:1.6.0-go-81356678ac68"
     },
     "payments": {
       "source": "myscoutee-service-payments:1.6.0-go",
-      "id": "sha256:7a4ad5e779ee5a9b02a80c029b30bae569fda4257db61bdcfe4e0d0d94142db3",
-      "contentFingerprint": "sha256:5523fe36383d6dee3e0105a5525cde0cab68dcf71851afd45c5817677dc0796b",
+      "id": "sha256:adcb505223c474021ec7cec2b4c3edfef4d5d969594f0168c66f8b067e69c3c4",
+      "contentFingerprint": "sha256:912d71ff6ffbfc96540bc2e7663851e84c072ddc379363aa19feae0224e27864",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-payments:1.6.0-go-7a4ad5e779ee"
+      "reference": "docker.io/library/myscoutee-service-payments:1.6.0-go-adcb505223c4"
     },
     "affinity": {
       "source": "myscoutee-service-affinity:1.6.0-go",
-      "id": "sha256:96d332dbe4f558390745961acfcb4174013b5789f839c0d5e03eaa8dbd53b65c",
-      "contentFingerprint": "sha256:2b11b12e3fb03ff35669c15573e6c1aa50984669ac91c005c16abf69f043b525",
+      "id": "sha256:f5b42f2193d8b8880815b8bff4fa0239b17766834ad7f8d0580f938ac3f77ff1",
+      "contentFingerprint": "sha256:431bb098a548504da6c57bf6864411ee9a772dae16ff7ef3dcfdea3d70d72abd",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-affinity:1.6.0-go-96d332dbe4f5"
+      "reference": "docker.io/library/myscoutee-service-affinity:1.6.0-go-f5b42f2193d8"
     },
     "help": {
       "source": "myscoutee-service-help:1.6.0-go",
-      "id": "sha256:15015be38d45b39d787b225617381885a27b0ec5c5cb28b7412e5129bc689f76",
-      "contentFingerprint": "sha256:a130f5ef2055b8ac0c93ce63f72cc3fbb16b9c7c5d32a0fde932d0db592582d3",
+      "id": "sha256:5f92336ecbcb287161dda1530cd8b27698cb2d125f8da1faa8946acb1876c18f",
+      "contentFingerprint": "sha256:9da6c78b655f34e2e69b0866c8f0909f5319c6cd7d250a46d91231f2a66fcd47",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-help:1.6.0-go-15015be38d45"
+      "reference": "docker.io/library/myscoutee-service-help:1.6.0-go-5f92336ecbcb"
     },
     "network": {
       "source": "myscoutee-service-network:1.6.0-go",
-      "id": "sha256:3ded068bbb59b78dd8a3a45ce5a9b86e5b872056602be83b45a06e9f72bd39dc",
-      "contentFingerprint": "sha256:def249e33ab595a71bcfa69bdd4455f659e5b26c92a77ceb80b8a9fe752915e0",
+      "id": "sha256:cf2fd89456cd2888f446a7d4cb17bde7d40ecc9d4761091a2dfe54e3d21e8e6e",
+      "contentFingerprint": "sha256:5b1ea215fb6b5d5dcc8c43b33f1ff58a4b94558b69eb1666737966d9b008a565",
       "sourceDigests": [],
-      "reference": "docker.io/library/myscoutee-service-network:1.6.0-go-3ded068bbb59"
+      "reference": "docker.io/library/myscoutee-service-network:1.6.0-go-cf2fd89456cd"
     },
     "frontend": {
       "source": "myscoutee-service-frontend:1.6.0-java",

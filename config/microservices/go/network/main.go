@@ -4,7 +4,7 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/transport"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-server/go/common/config"
 	community "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
@@ -30,7 +30,7 @@ func (a *assembly) register(ctx context.Context, mux *http.ServeMux, db bootstra
 	}); err != nil {
 		return err
 	}
-	labels, err := localization.Caches(ctx, db)
+	labels, err := localization.Caches(db)
 	if err != nil {
 		return err
 	}

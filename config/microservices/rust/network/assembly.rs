@@ -18,7 +18,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         workspaces: Some(domain::groups::service::group_directory::notification_workspaces),
     };
     let login = std::sync::Arc::new(login);
-    let labels = localization::controller::caches(db).await?;
+    let labels = localization::transport::caches()?;
     domain::operator::service::operator_report_delivery::start(db.real.clone(), labels[0].clone());
     domain::operator::service::operator_global_identity::start(
         db.real.clone(),

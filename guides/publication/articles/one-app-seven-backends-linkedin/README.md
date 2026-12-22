@@ -11,4 +11,4 @@ Suggested cover alt text
 
 > The Java logo glows inside a crystal ball. Six trails lead to Go, Rust, C#, JavaScript, Python and PHP, each paired with the server technology used in the MyScoutee experiment with GPT Astra 6.3.
 
-The [cover prompts](prompt.md) record the generation and branding steps. The [1.6.0 measurements](../../../development/reference/server-performance-1.6.0.md) cover seven stacks on the template and three on the full product.
+The [cover prompts](prompt.md) record the generation and branding steps. The [1.6.0 measurements](../../../development/reference/server-performance-1.6.0.md) cover seven stacks on the template and three on the full product. The [build and startup timings](../../../development/reference/server-performance-1.6.0.md#build-and-startup-times) cover both deployment modes and explain how the recorded intervals were combined.

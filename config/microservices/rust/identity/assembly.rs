@@ -29,7 +29,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
     let chat_state =
         chat::controller::chats::ChatState::client(&login, domain::chat::config::presentation());
     let registries = notifications::service::scheduled_jobs(db, true);
-    let labels = localization::controller::caches(db).await?;
+    let labels = localization::transport::caches()?;
     for registry in &registries {
         let stream = if registry.demo {
             &db.demo_changes
@@ -97,7 +97,6 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         )
         .await?;
     }
-    common::config::mongo::admin_projection_signal_outbox::start(db, &registries, &retries).await?;
     accounts::service::deleted_account_purge::start_remote(
         &registries,
         store.clone(),
@@ -144,6 +143,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         })
         .collect();
     let routes = accounts::transport::account_consents::routes(db)?
+        .merge(domain::administration::transport::routes(db)?)
         .merge(accounts::transport::account_devices::routes(db)?)
         .merge(accounts::transport::account_notifications::routes(db)?)
         .merge(

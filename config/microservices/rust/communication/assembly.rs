@@ -33,6 +33,12 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         chat::controller::chats::ChatState::new(&login, domain::chat::config::presentation())
             .with_inbox(inbox.clone());
     let registries = notifications::service::scheduled_jobs(db, true);
+    common::config::mongo::admin_projection_signal_outbox::start_producer(
+        db,
+        &registries,
+        "notifications",
+    )
+    .await?;
     let connected = chat_state.clone();
     notifications::service::notification_outbox_worker::start_with_accounts(
         &registries,
@@ -88,6 +94,7 @@ pub async fn register(db: &Databases) -> Result<super::Assembly, Error> {
         );
     }
     let routes = localized
+        .merge(localization::transport::routes(labels.clone())?)
         .merge(email::controller::routes(login.clone(), labels.clone()))
         .merge(chat::transport::chat_privacy::routes(db)?)
         .merge(notifications::transport::notification_privacy::routes(db)?)
