@@ -140,15 +140,14 @@ causes local bootstrap authentication to fail closed; the installer preserves
 the original subject and digest, warns, and lets the package upgrade continue
 instead of rotating or attaching them to the new identity.
 
-Once authenticated, the operator configures Firebase and the dedicated
-administrator emails in the Configuration screen. Saving Firebase stages the
+Once authenticated, the operator sets the privacy contact, Firebase and the
+dedicated administrator emails in Configuration. Saving Firebase stages the
 configuration but does not switch live authentication or messaging. The
 operator must complete the real authentication and test-notification checks,
 then use the separate activation action; rotating any Firebase field or
 service-account credential invalidates those checks and deactivates that
-revision. The deployment-local bootstrap login remains available throughout.
-Administrator addresses are
-persisted in the deployment database and are not supplied by a packaged
+revision. The bootstrap login remains available while its subject matches
+`OPERATOR_USER`. Administrator addresses are persisted in the deployment database and are not supplied by a packaged
 `ADMIN_USER` fallback. Administrator authority still does not imply Operator
 authority.
 

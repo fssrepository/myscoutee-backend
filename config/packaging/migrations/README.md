@@ -15,3 +15,9 @@ Make each operation safe to retry after an interrupted release.
 
 The 1.6.0 step adds list indexes and missing server translations. Existing
 messages for the same key and language keep their text.
+
+The 1.6.1 step updates the 48 featured translations whose published text
+still matches 1.6.0. It preserves local edits and visibility. The same step
+keeps the original `v1` keys for all four Dating covers. The media runner
+replaces only verified seed bytes, preserving custom objects. It removes
+superseded files only after both databases reference the shipped covers.

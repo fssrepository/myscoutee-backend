@@ -1,0 +1,338 @@
+[
+  {
+    "_id": "idea-community-decisions",
+    "previousSha256": "7951b9bf8c24a3f801f297342509b31cd340c5a4f582155698ba8c59aad62721",
+    "title": "The vote is in. Who takes it from here?",
+    "excerpt": "Keep the quotes, the decision and the work that follows in the same community.",
+    "contentHtml": "<p>Two bids came in for the courtyard. Only one includes lighting. Attach both to the announcement so everyone can compare the actual cost before voting.</p>\n<p>Set a deadline and let eligible members vote. Once you’ve chosen a provider, your group can organise the work and book visits in the same place.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-decisions/v1/large.webp\" alt=\"The vote is in. Who takes it from here?\"></figure>"
+  },
+  {
+    "_id": "idea-community-decisions-de",
+    "previousSha256": "8a7109505e5510cf984cb801c3939cc10ea7d0ddcf3c78abefc3dc5d6acf9c81",
+    "title": "Abgestimmt. Wie geht es weiter?",
+    "excerpt": "Unterlagen, Abstimmung und die nächsten Aufgaben bleiben in derselben Gemeinschaft.",
+    "contentHtml": "<p>Von zwei Angeboten für den Innenhof enthält nur eines die Beleuchtung. Hänge beide an die Mitteilung, damit alle vor der Abstimmung die Kosten vergleichen können.</p>\n<p>Setze eine Frist und lass die Stimmberechtigten abstimmen. Danach könnt ihr in derselben Gruppe die Arbeit mit dem gewählten Betrieb organisieren und Termine vereinbaren.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-decisions/v1/large.webp\" alt=\"Abgestimmt. Wie geht es weiter?\"></figure>"
+  },
+  {
+    "_id": "idea-community-decisions-es",
+    "previousSha256": "0d3e7c2308b0136c54e678b911ced35e1f645ffc87fdec18f035fd5f5412d74c",
+    "title": "Ya hemos votado. ¿Y ahora qué?",
+    "excerpt": "Los presupuestos, la decisión y el trabajo posterior se quedan en la misma comunidad.",
+    "contentHtml": "<p>De los dos presupuestos para el patio, solo uno incluye la iluminación. Adjunta ambos al anuncio para que todos puedan comparar el coste real.</p>\n<p>Fija un plazo para que voten los miembros con derecho a voto. Después podéis organizar el trabajo con el profesional elegido y reservar las citas en el mismo grupo.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-decisions/v1/large.webp\" alt=\"Ya hemos votado. ¿Y ahora qué?\"></figure>"
+  },
+  {
+    "_id": "idea-community-decisions-hu",
+    "previousSha256": "b7a9f3a03a3600698fd31917923e49803b41d2645d72f563e24464ed604f5d95",
+    "title": "A szavazás után ki mit vállal?",
+    "excerpt": "A döntéshez szükséges iratok, a szavazás és a megvalósítás egy közösségben maradnak.",
+    "contentHtml": "<p>Két ajánlat érkezett az udvar felújítására. Az egyik tartalmazza a világítást is. Csatold mindkettőt a közleményhez, hogy mindenki ugyanarról döntsön.</p>\n<p>Határidőt adhatsz a szavazásnak, és a jogosult tagok voksolhatnak. Utána ugyanabban a csoportban megszervezhetitek a munkát a kiválasztott szolgáltatóval.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-decisions/v1/large.webp\" alt=\"A szavazás után ki mit vállal?\"></figure>"
+  },
+  {
+    "_id": "idea-community-fault",
+    "previousSha256": "50860e91eff9623214de688a05079f10dc92b0d7269592ca5f76960574d08d40",
+    "title": "Reported it. Who’s fixing it?",
+    "excerpt": "Everyone affected can follow the repair from the first report to the last visit.",
+    "contentHtml": "<p>The building chat tells you the roof leaked. By morning, three neighbours want to know whether anyone called a roofer and who’s letting them in.</p>\n<p>Link the quote, the person responsible and the visit to the same case. The person who spotted the leak can check progress directly. The organiser answers the question once.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-fault/v1/large.webp\" alt=\"Reported it. Who’s fixing it?\"></figure>"
+  },
+  {
+    "_id": "idea-community-fault-de",
+    "previousSha256": "3259444a5c218b213b575dce8245b4bee3aec4defa07d8257aa897ff5f1f8bfc",
+    "title": "Schaden gemeldet. Wer kümmert sich?",
+    "excerpt": "Alle Betroffenen können den Weg von der Meldung bis zur Reparatur verfolgen.",
+    "contentHtml": "<p>Im Hauschat steht, dass es ins Treppenhaus regnet. Am nächsten Morgen fragen drei Nachbarn, wer den Dachdecker angerufen hat und wer ihn hereinlässt.</p>\n<p>Halte Angebot, Zuständigkeit und Termin in einem Vorgang fest. Wer den Schaden entdeckt hat, kann selbst nachschauen. Du musst die Frage nur einmal beantworten.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-fault/v1/large.webp\" alt=\"Schaden gemeldet. Wer kümmert sich?\"></figure>"
+  },
+  {
+    "_id": "idea-community-fault-es",
+    "previousSha256": "d1db6dd496d61a9cf94b466f16b140469cac1d9b5e6d65a22107241fb698fe3c",
+    "title": "Avería comunicada. ¿Quién se ocupa?",
+    "excerpt": "Todos los afectados pueden seguir la reparación desde el primer aviso.",
+    "contentHtml": "<p>En el chat del edificio ya hay tres vecinos preguntando si alguien llamó para arreglar la gotera y quién abrirá la puerta.</p>\n<p>Asocia el presupuesto, el responsable y la fecha al mismo caso. Quien vio la gotera puede consultar el progreso directamente. Al organizador le basta con responder una vez.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-fault/v1/large.webp\" alt=\"Avería comunicada. ¿Quién se ocupa?\"></figure>"
+  },
+  {
+    "_id": "idea-community-fault-hu",
+    "previousSha256": "0c68eb0f3d40355137f795ce0493395ad6bd68f9dbffe2cb4525dd2fc17a3e48",
+    "title": "Bejelentetted. Ki intézi?",
+    "excerpt": "A hibától a javításig minden érintett ugyanazt az ügyet követheti.",
+    "contentHtml": "<p>A ház csoportjában hárman kérdezik, hívtak-e már tetőfedőt, ki fogadja, és mikor jön.</p>\n<p>A bejelentéshez ajánlatot, felelőst és időpontot rendelhettek. Aki észrevette a hibát, maga is megnézheti, hol tart a javítás. A szervezőnek elég egyszer rögzítenie a választ.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-fault/v1/large.webp\" alt=\"Bejelentetted. Ki intézi?\"></figure>"
+  },
+  {
+    "_id": "idea-community-local-help",
+    "previousSha256": "bf6d37db979435a9b5ae8b535c1afe1a8fee4f05c2c22756744517d249b316c9",
+    "title": "Find a good contractor once",
+    "excerpt": "Keep a single priority for the person behind several listings and bring them into the next job.",
+    "contentHtml": "<p>The same person might repair gates and change locks. MyScoutee keeps your preference with the provider across both services, so they have one place on your list.</p>\n<p>When the building needs them, bring them into the case. Their quote, the agreed work and the appointment stay with the original request.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-local-help/v1/large.webp\" alt=\"Find a good contractor once\"></figure>"
+  },
+  {
+    "_id": "idea-community-local-help-de",
+    "previousSha256": "eec2585adce2656c9a0c06ac0c1e7fd6a0f3ad422474616f597a409db8bf338e",
+    "title": "Gute Handwerker behältst du im Blick",
+    "excerpt": "Ein Anbieter kann mehrere Leistungen anbieten und behält dabei einen Platz auf deiner Liste.",
+    "contentHtml": "<p>Wer das Hoftor repariert, tauscht vielleicht auch Schlösser aus. Bei MyScoutee gilt deine Priorität für den Anbieter über seine verschiedenen Angebote hinweg.</p>\n<p>Wenn im Haus die nächste Reparatur ansteht, bindest du ihn direkt in den Vorgang ein. Angebot, Auftrag und Termin bleiben bei der ursprünglichen Meldung.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-local-help/v1/large.webp\" alt=\"Gute Handwerker behältst du im Blick\"></figure>"
+  },
+  {
+    "_id": "idea-community-local-help-es",
+    "previousSha256": "c5f1045675e3718a388755e66fedf4baae729afb7f7ba63209974088220e1c4a",
+    "title": "Encuentra una vez al profesional de confianza",
+    "excerpt": "Guarda una sola prioridad para la persona que ofrece varios servicios.",
+    "contentHtml": "<p>Quien arregla la puerta del portal quizá también cambie cerraduras. Tu prioridad se aplica al profesional en todos sus servicios, por lo que ocupa un solo lugar en tu lista.</p>\n<p>Cuando lo necesitéis, podéis incorporarlo al caso. Su presupuesto, el trabajo y la cita quedan junto a la solicitud original.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-local-help/v1/large.webp\" alt=\"Encuentra una vez al profesional de confianza\"></figure>"
+  },
+  {
+    "_id": "idea-community-local-help-hu",
+    "previousSha256": "cc9a159efb2417ae4a10ac31c876249f7a99db098a161d4642ad2b59f2077a8b",
+    "title": "A jó szakembert elég egyszer megtalálni",
+    "excerpt": "A saját sorrendedből választhatsz a következő munkához is.",
+    "contentHtml": "<p>Ugyanaz a szerelő vállalhat kapujavítást és zárcserét is. A prioritásod a szakemberhez kötődik, így több hirdetés mellett is egy helye van a listádon.</p>\n<p>Ha őt választanátok, bevonhatjátok a ház ügyébe. Az ajánlat, a vállalt feladat és az időpont is a problémához kapcsolódik.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-local-help/v1/large.webp\" alt=\"A jó szakembert elég egyszer megtalálni\"></figure>"
+  },
+  {
+    "_id": "idea-community-meter",
+    "previousSha256": "2da3d74b98896cc7ad4469437bfe25579b1ee75aeb473977a938abd0a5311fb2",
+    "title": "One contractor, twenty fewer calls",
+    "excerpt": "Each household picks a slot and one person can track the whole building.",
+    "contentHtml": "<p>Twenty water meters need replacing. Open one case for the building, include the households affected and collect quotes for the whole job.</p>\n<p>Once you choose a contractor, residents book directly from the available slots. You can see which homes are done and which still need a visit. That’s one less spreadsheet to keep in step with your phone.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-meter/v1/large.webp\" alt=\"One contractor, twenty fewer calls\"></figure>"
+  },
+  {
+    "_id": "idea-community-meter-de",
+    "previousSha256": "3e202182674eb00ff2797c0e995a093d193669be3d6760f66fd0c486aba7bb86",
+    "title": "Ein Betrieb, zwanzig Anrufe weniger",
+    "excerpt": "Jeder Haushalt bucht selbst. Die Verwaltung behält den Überblick über das ganze Haus.",
+    "contentHtml": "<p>In zwanzig Wohnungen müssen die Wasserzähler ausgetauscht werden. Eröffne einen gemeinsamen Vorgang, beziehe die betroffenen Haushalte ein und hole Angebote für den gesamten Auftrag ein.</p>\n<p>Sobald ihr euch für einen Betrieb entschieden habt, wählen die Bewohner freie Termine aus. Du siehst direkt, welche Wohnungen noch fehlen, und sparst dir die separate Terminliste.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-meter/v1/large.webp\" alt=\"Ein Betrieb, zwanzig Anrufe weniger\"></figure>"
+  },
+  {
+    "_id": "idea-community-meter-es",
+    "previousSha256": "d1ff9ac4814d48fd8e237b6b61dd6011c868807a9b20b6e3353be12973453fe1",
+    "title": "Un profesional, veinte llamadas menos",
+    "excerpt": "Cada hogar elige su hora y una persona puede seguir el trabajo de todo el edificio.",
+    "contentHtml": "<p>Toca cambiar los contadores de veinte viviendas. Abre un solo caso, añade a los hogares afectados y pide presupuestos para todo el trabajo.</p>\n<p>Los vecinos eligen entre las horas disponibles del instalador. Puedes ver qué viviendas quedan pendientes y ahorrarte llevar una hoja de cálculo aparte.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-meter/v1/large.webp\" alt=\"Un profesional, veinte llamadas menos\"></figure>"
+  },
+  {
+    "_id": "idea-community-meter-hu",
+    "previousSha256": "9e4e8cf0aa34a1ccbc15f76bab48e8b33482d97ca0e4d70120ff03d23de63fdf",
+    "title": "Egy szerelő, húsz külön egyeztetés nélkül",
+    "excerpt": "Mindenki időpontot választ, a szervező egy helyen követi az egész házat.",
+    "contentHtml": "<p>Húsz lakásban kell vízórát cserélni. A közös képviselő egyetlen ügybe vonhatja be az érintett lakókat, és ugyanitt kérhet ajánlatot a munkára.</p>\n<p>A szakember szabad időpontjaiból mindenki maga foglal. A szervező látja, hol készült el a csere. Ennyivel kevesebb telefon és külön vezetett táblázat.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/community-meter/v1/large.webp\" alt=\"Egy szerelő, húsz külön egyeztetés nélkül\"></figure>"
+  },
+  {
+    "_id": "idea-host-use-case",
+    "previousSha256": "c4345a207f052f7ba42c74a0618de3b26358c010fbbaaee5639d8924cd6f81f0",
+    "title": "Five new people in one evening",
+    "excerpt": "At dinner for six, you can meet someone you might have swiped past.",
+    "contentHtml": "<p>Dinner for six lets you meet five people in one evening. The one who makes you laugh the hardest might be someone you’d have swiped past.</p>\n<p>You can leave the sales pitch out of your bio, too. They get to see what you’re like in person.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-host-use-case/v1/large.webp\" alt=\"Five new people in one evening\"></figure>"
+  },
+  {
+    "_id": "idea-host-use-case-de",
+    "previousSha256": "e1114d108011c0cd30dd06b4e32aefa6eb54b0057c0b5dead81b78ce08654925",
+    "title": "Fünf neue Leute an einem Abend",
+    "excerpt": "Beim Essen zu sechst lernst du auch jemanden kennen, den du beim Wischen übersehen hättest.",
+    "contentHtml": "<p>Beim Essen zu sechst lernst du fünf Menschen kennen. Vielleicht bringt dich ausgerechnet die Person am meisten zum Lachen, deren Foto du weggewischt hättest.</p>\n<p>Auch du musst dein Profil nicht ausschmücken. Die anderen erleben direkt, wie du bist.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-host-use-case/v1/large.webp\" alt=\"Fünf neue Leute an einem Abend\"></figure>"
+  },
+  {
+    "_id": "idea-host-use-case-es",
+    "previousSha256": "79ce5142ba356a37e28fb37970988629f53c99ef876f5e0d8af2368b829cc897",
+    "title": "Cinco personas en una noche",
+    "excerpt": "En una cena para seis puedes conocer a alguien cuya foto habrías pasado de largo.",
+    "contentHtml": "<p>En una cena para seis conoces a cinco personas. Quizá quien más te haga reír sea alguien cuya foto habrías pasado de largo.</p>\n<p>Tampoco tienes que adornar tu perfil. Los demás descubren cómo eres en persona.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-host-use-case/v1/large.webp\" alt=\"Cinco personas en una noche\"></figure>"
+  },
+  {
+    "_id": "idea-host-use-case-hu",
+    "previousSha256": "99fc401b95985d99e10982fa5960d29f586be9f2260045bc635a62a5d57bce28",
+    "title": "Egy este, öt új ismeretség",
+    "excerpt": "Egy hatfős vacsorán azt is megismerheted, akinek a fotóján átgörgettél volna.",
+    "contentHtml": "<p>Egy hatfős vacsorán öt emberrel találkozol. Lehet, hogy az nevettet meg a legjobban, akinek a fotóján átgörgettél volna.</p>\n<p>Neked sem kell kiszínezned a profilodat. Egy este alatt kiderül, milyen veled lenni.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-host-use-case/v1/large.webp\" alt=\"Egy este, öt új ismeretség\"></figure>"
+  },
+  {
+    "_id": "idea-social-first-dating",
+    "previousSha256": "b0573ad7cfda5fec96c3309fc30754f7589b996cf3967c641225ceccf82da94b",
+    "title": "Who messages first?",
+    "excerpt": "Your group gets one chat. You can plan the evening without starting five separate conversations.",
+    "contentHtml": "<p>One of you has a hundred messages. The other hasn’t had a single reply. It’s easy to miss each other that way.</p>\n<p>Your group gets a shared chat. Instead of five opening lines, you can start with “Does Friday at seven work for everyone?”</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-social-first-dating/v1/large.webp\" alt=\"Who messages first?\"></figure>"
+  },
+  {
+    "_id": "idea-social-first-dating-de",
+    "previousSha256": "224db9c16c7f02e12d8b91c6303741269d8710de938be39fd70b9a6f83aca741",
+    "title": "Wer schreibt zuerst?",
+    "excerpt": "Eure Gruppe bekommt einen gemeinsamen Chat. Darin plant ihr den Abend, ohne fünf einzelne Gespräche anzufangen.",
+    "contentHtml": "<p>Hundert Nachrichten im einen Postfach, keine einzige Antwort im anderen. So verpasst ihr euch leicht.</p>\n<p>Eure Gruppe bekommt einen gemeinsamen Chat. Für fünf Leute reicht eine Frage. „Passt euch allen Freitag um sieben?“</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-social-first-dating/v1/large.webp\" alt=\"Wer schreibt zuerst?\"></figure>"
+  },
+  {
+    "_id": "idea-social-first-dating-es",
+    "previousSha256": "c96ceaa84623732cdd7bc3d146dcdb5628e0fb119165ff5562bb34ff6b5fbc9d",
+    "title": "¿Quién escribe primero?",
+    "excerpt": "El grupo tiene su propio chat. Podéis organizar la noche sin iniciar cinco conversaciones por separado.",
+    "contentHtml": "<p>Una persona recibe cien mensajes. Otra sigue esperando la primera respuesta. Así es fácil que nunca lleguéis a conoceros.</p>\n<p>Vuestro grupo tiene un chat común. En lugar de pensar en cinco formas de romper el hielo, basta con preguntar «¿Os viene bien el viernes a las siete?».</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-social-first-dating/v1/large.webp\" alt=\"¿Quién escribe primero?\"></figure>"
+  },
+  {
+    "_id": "idea-social-first-dating-hu",
+    "previousSha256": "70ac7aeb6eb53ebf95d7de552bb77b3452efc3c643b8599e1706a0870f282680",
+    "title": "Ki írjon először?",
+    "excerpt": "A csoport közös chatet kap. Öt külön beszélgetés helyett egyben szervezhetitek meg az estét.",
+    "contentHtml": "<p>Az egyikőtök száz üzenetet kap, a másik egyetlen választ sem. Így könnyű elkerülni egymást.</p>\n<p>A csoportotok rögtön közös chatet kap. Öt külön beszélgetés helyett együtt egyeztettek. „Péntek este hétkor jó mindenkinek?”</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-social-first-dating/v1/large.webp\" alt=\"Ki írjon először?\"></figure>"
+  },
+  {
+    "_id": "idea-trust-context",
+    "previousSha256": "b6f791b5647681f6ee6a504f363df6a1005a9597a6b30fca2e630c102fd32d0e",
+    "title": "Who would you see again?",
+    "excerpt": "After you meet, you can move someone up your list. Your new priorities help shape the next group.",
+    "contentHtml": "<p>Find your dinner companions in People met. Invite someone for coffee or move them up your list.</p>\n<p>Your updated priorities help shape the next group. And a friend you make tonight might introduce you to someone you’d never have met online.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-trust-context/v1/large.webp\" alt=\"Who would you see again?\"></figure>"
+  },
+  {
+    "_id": "idea-trust-context-de",
+    "previousSha256": "b73209c0bbf06c88ba4a0d977a97174e99762dbf076c5036eaa749949de020ec",
+    "title": "Wen willst du wiedersehen?",
+    "excerpt": "Nach dem Treffen kannst du deine Prioritäten für die nächste Gruppe ändern.",
+    "contentHtml": "<p>Unter „Personen getroffen“ findest du die anderen wieder. Lade jemanden zum Kaffee ein oder setze die Person auf deiner Liste nach oben.</p>\n<p>Für die nächste Gruppe zählt die neue Reihenfolge. Und über neue Freunde lernst du vielleicht jemanden kennen, dem du online nie begegnet wärst.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-trust-context/v1/large.webp\" alt=\"Wen willst du wiedersehen?\"></figure>"
+  },
+  {
+    "_id": "idea-trust-context-es",
+    "previousSha256": "425bbb1046e37abe8cf6e7d7ba9596c7ce9cbc0f9d5c07f99fb87fafe735a588",
+    "title": "¿A quién volverías a ver?",
+    "excerpt": "Después de la cena puedes cambiar tus prioridades para el próximo grupo.",
+    "contentHtml": "<p>Busca a tus compañeros de mesa en «Gente conocida». Invita a alguien a tomar un café o súbelo en tu lista.</p>\n<p>El nuevo orden cuenta para el próximo grupo. Y una nueva amistad puede presentarte a alguien a quien nunca habrías conocido por internet.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-trust-context/v1/large.webp\" alt=\"¿A quién volverías a ver?\"></figure>"
+  },
+  {
+    "_id": "idea-trust-context-hu",
+    "previousSha256": "9f8ca1c31da5a98e7c8208ed793ed9f0a9987b4c22f7077d9712e48066edaa7c",
+    "title": "Kit látnál újra?",
+    "excerpt": "A találkozó után előrébb teheted a listádon, aki élőben megtetszett. Ez a következő csoportnál is számít.",
+    "contentHtml": "<p>A Találkozások között megtalálod az asztaltársaidat. Aki megtetszett, azt meghívhatod egy kávéra, vagy előrébb teheted a listádon.</p>\n<p>A következő csoportnál már az új sorrend számít. Közben barátokat is szerezhetsz, akik révén még több embert ismersz meg.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-trust-context/v1/large.webp\" alt=\"Kit látnál újra?\"></figure>"
+  },
+  {
+    "_id": "idea-why-priority-matching",
+    "previousSha256": "1991f4333446bbecc055f085b32e8c5b89eef8c8d96e3f90baac0268e4c6097e",
+    "title": "A few choices can get you to dinner",
+    "excerpt": "MyScoutee uses your private priority lists to form small groups around mutual interest.",
+    "contentHtml": "<p>Skip the hundred swipes. Pick a few people and rate how much you’d like to meet each one, from 1 to 10.</p>\n<p>MyScoutee uses your private priority lists to form small groups at an event. Put each other first and you’re more likely to share a table, even if few others picked you.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-why-priority-matching/v1/large.webp\" alt=\"A few choices can get you to dinner\"></figure>"
+  },
+  {
+    "_id": "idea-why-priority-matching-de",
+    "previousSha256": "7435ccf486359c7074cd45b5305d34f6720e993619300adefb41794c62f908b3",
+    "title": "Wen möchtest du wirklich treffen?",
+    "excerpt": "MyScoutee bildet anhand eurer privaten Prioritätenlisten kleine Gruppen. Gegenseitiges Interesse zählt.",
+    "contentHtml": "<p>Wähle ein paar Leute aus, statt hundert Profile durchzuwischen. Gib von 1 bis 10 an, wie gern du sie treffen würdest.</p>\n<p>MyScoutee bildet aus den Teilnehmern eines Events kleine Gruppen nach euren privaten Prioritätenlisten. Wählt ihr euch gegenseitig zuerst, sitzt ihr eher am selben Tisch, auch wenn euch kaum jemand sonst wählt.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-why-priority-matching/v1/large.webp\" alt=\"Wen möchtest du wirklich treffen?\"></figure>"
+  },
+  {
+    "_id": "idea-why-priority-matching-es",
+    "previousSha256": "688452cb0811931117291455672bdb08d66ddee2d3620143afeff2b74e19eb4e",
+    "title": "Elige con quién te apetece quedar",
+    "excerpt": "MyScoutee forma grupos pequeños según vuestras listas privadas de prioridades. El interés mutuo cuenta.",
+    "contentHtml": "<p>En vez de deslizar el dedo cien veces, elige a unas cuantas personas. Indica del 1 al 10 cuánto te apetece conocerlas.</p>\n<p>MyScoutee usa vuestras listas privadas de prioridades para formar grupos pequeños en un evento. Si os elegís en primer lugar, es más probable que compartáis mesa, aunque pocos más os hayan elegido.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-why-priority-matching/v1/large.webp\" alt=\"Elige con quién te apetece quedar\"></figure>"
+  },
+  {
+    "_id": "idea-why-priority-matching-hu",
+    "previousSha256": "3c8f7e17bdc440e05f469ec4da5a548c3b72576d817b916e080426de191c155c",
+    "title": "Pár választásból közös program",
+    "excerpt": "A MyScoutee a privát prioritási listáitokból állít össze kis csoportokat. A kölcsönös érdeklődés számít.",
+    "contentHtml": "<p>Jelöld 1-től 10-ig, kivel mennyire találkoznál. A MyScoutee a privát prioritási listáitok alapján osztja kis csoportokba a program résztvevőit.</p>\n<p>Ha egymást teszitek az első helyre, nagyobb eséllyel kerültök össze. Akkor is, ha mások alig vesznek észre.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/idea-why-priority-matching/v1/large.webp\" alt=\"Pár választásból közös program\"></figure>"
+  },
+  {
+    "_id": "idea-work-business-idea",
+    "previousSha256": "a9c8bd67afac37937535d47e808bda4090fc8c528fe009c426a84c8d22549bb6",
+    "title": "Six seats for a prototype test",
+    "excerpt": "Tie invitations to one specific idea so interest in another project doesn’t skew the guest list.",
+    "contentHtml": "<p>You’re running two campaigns. One has a huge following, but on Friday you need six people who want to put the other idea through its paces.</p>\n<p>Link the session to that campaign. Automatic invitations will use its priorities, keeping your test focused on the people interested in this prototype.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/business-idea/v1/large.webp\" alt=\"Six seats for a prototype test\"></figure>"
+  },
+  {
+    "_id": "idea-work-business-idea-de",
+    "previousSha256": "979014ab0740a13c6faab3f29fed3b772156bfff85e6e2d3dac5bef2ed6a978e",
+    "title": "Sechs Plätze für den ersten Test",
+    "excerpt": "Verknüpfe Einladungen mit einer Idee, damit die Beliebtheit eines anderen Projekts die Auswahl nicht verzerrt.",
+    "contentHtml": "<p>Von deinen beiden Kampagnen findet eine besonders viel Anklang. Am Freitag brauchst du aber sechs Leute, die den Prototyp der anderen ausprobieren möchten.</p>\n<p>Verknüpfe die Veranstaltung mit der passenden Kampagne. Die automatischen Einladungen richten sich dann nach den Prioritäten für genau diesen Test.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/business-idea/v1/large.webp\" alt=\"Sechs Plätze für den ersten Test\"></figure>"
+  },
+  {
+    "_id": "idea-work-business-idea-es",
+    "previousSha256": "f3f84f37a2c2c8e81645a38328c95c3c71912b112fe438e2ea17dbaea4a98e64",
+    "title": "Seis plazas para probar el prototipo",
+    "excerpt": "Vincula las invitaciones a una idea concreta para que otro proyecto popular no altere la selección.",
+    "contentHtml": "<p>Tienes dos campañas. Una ha tenido mucho éxito, pero el viernes necesitas a seis personas que quieran probar el prototipo de la otra.</p>\n<p>Vincula la sesión a la campaña correspondiente. Las invitaciones automáticas seguirán las prioridades de ese proyecto. Te ahorras clasificar todas las respuestas a mano.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/business-idea/v1/large.webp\" alt=\"Seis plazas para probar el prototipo\"></figure>"
+  },
+  {
+    "_id": "idea-work-business-idea-hu",
+    "previousSha256": "fe11fbb30950927000e3c59ea3f6561e49fdffc450fc6ce2276b39ab06181f49",
+    "title": "Hat hely a próbára",
+    "excerpt": "Az egyes projektekhez külön meghívási sorrend tartozhat.",
+    "contentHtml": "<p>Két ötletet tettél közzé, pénteken viszont csak az egyik prototípusát tesztelitek. A hat szabad helyet azoknak szánod, akiket éppen ez érdekel.</p>\n<p>Kapcsold a bemutatót az ötlet kampányához. Az automatikus meghívás az ott kapott jelzéseket használja. Megspórolod a jelentkezők kézi szétválogatását.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/business-idea/v1/large.webp\" alt=\"Hat hely a próbára\"></figure>"
+  },
+  {
+    "_id": "idea-work-professional-network",
+    "previousSha256": "e2bb7e20273df0e592e5b036ff756826eabf22597b908f18b79ac5a78ca74d55",
+    "title": "One person, two very different answers",
+    "excerpt": "Someone can be keen to build a prototype with you and have zero interest in your full-time opening.",
+    "contentHtml": "<p>A professional connection tells you who you know. It rarely tells you what they’d actually like to work on with you.</p>\n<p>Run separate campaigns for a job, a partnership or a paid trial. People can signal their interest in each one independently. You’ll know which proposal to open the conversation with.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/professional-network/v1/large.webp\" alt=\"One person, two very different answers\"></figure>"
+  },
+  {
+    "_id": "idea-work-professional-network-de",
+    "previousSha256": "ae134573b172f26617661059660fdd0440f69f9a82a106e27f98ba9da2d192f1",
+    "title": "Ein Kontakt, zwei verschiedene Antworten",
+    "excerpt": "Jemand möchte mit dir einen Prototyp entwickeln, sucht aber gerade keine Festanstellung.",
+    "contentHtml": "<p>Dein berufliches Netzwerk zeigt, wen du kennst. Was diese Menschen mit dir auf die Beine stellen würden, bleibt oft offen.</p>\n<p>Starte eigene Kampagnen für eine Stelle, eine Geschäftsidee oder eine Probearbeit. Interessierte können auf jedes Angebot einzeln reagieren. So weißt du, über welches Vorhaben ihr sprechen solltet.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/professional-network/v1/large.webp\" alt=\"Ein Kontakt, zwei verschiedene Antworten\"></figure>"
+  },
+  {
+    "_id": "idea-work-professional-network-es",
+    "previousSha256": "9f2a36561676047ff27402406b593d5f3454d19f9bd516a9d2cee0022d418331",
+    "title": "Una persona, dos respuestas distintas",
+    "excerpt": "Alguien puede querer probar tu prototipo sin estar buscando trabajo.",
+    "contentHtml": "<p>Una conexión profesional te dice a quién conoces. Rara vez sabes en qué le gustaría trabajar contigo.</p>\n<p>Crea campañas separadas para un empleo, una colaboración o una prueba. Cada persona puede indicar su interés en cada propuesta. Así sabrás por dónde empezar la conversación.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/professional-network/v1/large.webp\" alt=\"Una persona, dos respuestas distintas\"></figure>"
+  },
+  {
+    "_id": "idea-work-professional-network-hu",
+    "previousSha256": "1c260b3ec745d35861abea8b984154517da0c8e410db25054954921ca3c8e14f",
+    "title": "Mit csinálnátok együtt?",
+    "excerpt": "Egy szakmai kapcsolat mögött többféle szándék lehet. Minden ajánlatodra külön választ kapsz.",
+    "contentHtml": "<p>Ugyanaz az ember szívesen beszállna egy közös vállalkozásba, de állást épp nem keres. Ez egy kapcsolatfelvételből ritkán derül ki.</p>\n<p>Indíts külön kampányt az állásra és az üzleti ötletre. Az érdeklődők mindkettőnél külön jelezhetik a szándékukat. Már az első üzenet előtt tudod, miről érdemes beszélnetek.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/professional-network/v1/large.webp\" alt=\"Mit csinálnátok együtt?\"></figure>"
+  },
+  {
+    "_id": "idea-work-team-building",
+    "previousSha256": "3f4429d8b2bb0d266adb10c343398f3111edde060d1965ee61f1a941b8da624a",
+    "title": "Meet more potential teammates in one afternoon",
+    "excerpt": "Let colleagues say who they’d like to work with. MyScoutee handles the rotations.",
+    "contentHtml": "<p>At a company meetup, it’s easy to spend the day with the people you already know. To bring teams together, you can use combined priorities from several campaigns to guide invitations.</p>\n<p>Speed meeting gives everyone a new table assignment each round. The planner minimises repeat encounters so more of that afternoon goes to meeting potential collaborators.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/team-building/v1/large.webp\" alt=\"Meet more potential teammates in one afternoon\"></figure>"
+  },
+  {
+    "_id": "idea-work-team-building-de",
+    "previousSha256": "d97d42386f6cc34050ae31cad1577ce5e1251bba3007b87bb6d7e766fc797145",
+    "title": "An einem Nachmittag mehr Kollegen kennenlernen",
+    "excerpt": "Kollegen zeigen, mit wem sie arbeiten möchten. MyScoutee übernimmt die Tischwechsel.",
+    "contentHtml": "<p>Bei einem Firmentreffen sitzt du schnell wieder mit den Leuten zusammen, die du ohnehin kennst. Für Einladungen über Teamgrenzen hinweg kannst du die Prioritäten mehrerer Kampagnen bündeln.</p>\n<p>Beim Speed-Meeting verteilt MyScoutee die Plätze in jeder Runde neu und vermeidet Wiederholungen, soweit es geht. So bleibt mehr Zeit für neue Kontakte.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/team-building/v1/large.webp\" alt=\"An einem Nachmittag mehr Kollegen kennenlernen\"></figure>"
+  },
+  {
+    "_id": "idea-work-team-building-es",
+    "previousSha256": "3c9812c0579e24a86d7c0870f21a51e250d3b2750d5302b2da8469502e060a5b",
+    "title": "Más contactos en una tarde",
+    "excerpt": "Cada ronda te da ocasión de conocer a posibles compañeros de equipo.",
+    "contentHtml": "<p>En una reunión de empresa es fácil pasar la tarde con las personas de siempre. Puedes combinar las prioridades de varias campañas para invitar a gente de distintos equipos.</p>\n<p>MyScoutee distribuye los sitios en cada ronda e intenta evitar encuentros repetidos. En el mismo tiempo puedes conocer a más personas con las que colaborar.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/team-building/v1/large.webp\" alt=\"Más contactos en una tarde\"></figure>"
+  },
+  {
+    "_id": "idea-work-team-building-hu",
+    "previousSha256": "902df22ce579e982af642387769e6284759424e2acb183daca57fcb8f3f53ef8",
+    "title": "Több lehetséges csapattárs egy délután alatt",
+    "excerpt": "Körönként változó asztaltársasággal azokat is megismered, akikkel ritkán dolgozol együtt.",
+    "contentHtml": "<p>Egy céges napon könnyű megint a megszokott kollégák mellé ülni. Ha új csapatot építesz, több projekt összesített prioritásait is használhatod a meghíváshoz.</p>\n<p>A villámtalálkozó minden körére új beosztást készít a MyScoutee. Az ismétlések kerülésével ugyanannyi idő alatt több lehetséges munkatársat ismerhetsz meg.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/team-building/v1/large.webp\" alt=\"Több lehetséges csapattárs egy délután alatt\"></figure>"
+  },
+  {
+    "_id": "idea-work-work-opportunity",
+    "previousSha256": "a632336cc5466f6e1f7618f8ce4208884fa305f092f17154bbb6181ab3866aa4",
+    "title": "Who gets the first call?",
+    "excerpt": "See where interest runs both ways before you start filling interview slots.",
+    "contentHtml": "<p>You’ve shortlisted three people. They may be weighing several offers too. Which conversation is most likely to go somewhere?</p>\n<p>People rate their interest in working with you on this project from 1 to 10. You set your priorities as well. Use mutual interest to decide whom to invite first.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/work-opportunity/v1/large.webp\" alt=\"Who gets the first call?\"></figure>"
+  },
+  {
+    "_id": "idea-work-work-opportunity-de",
+    "previousSha256": "39385267b59d33e91e624a3455b5fb7a141bbfa88d1ebbf275ed40018b030f82",
+    "title": "Wen rufst du zuerst an?",
+    "excerpt": "Finde heraus, wo das Interesse auf beiden Seiten groß ist, bevor du Gesprächstermine vergibst.",
+    "contentHtml": "<p>Du hast drei Leute in der engeren Wahl. Auch sie haben womöglich mehrere Angebote. Welches Gespräch verspricht am meisten?</p>\n<p>Interessierte geben auf einer Skala von 1 bis 10 an, wie gern sie mit dir an diesem Projekt arbeiten würden. Du legst ebenfalls deine Prioritäten fest. Anhand der gegenseitigen Auswahl kannst du die ersten Gespräche planen.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/work-opportunity/v1/large.webp\" alt=\"Wen rufst du zuerst an?\"></figure>"
+  },
+  {
+    "_id": "idea-work-work-opportunity-es",
+    "previousSha256": "a6987a01b82c8e62fbfb5cabaa8d36b14384aa72de421a61de0b73dceb89487f",
+    "title": "¿A quién llamas primero?",
+    "excerpt": "Descubre dónde hay interés mutuo antes de llenar tu agenda de entrevistas.",
+    "contentHtml": "<p>Tienes tres finalistas. Puede que también estén valorando otras ofertas. ¿Qué conversación tiene más posibilidades de prosperar?</p>\n<p>Los candidatos indican del 1 al 10 sus ganas de trabajar contigo en este proyecto. Tú también ordenas tus preferencias. Usa el interés mutuo para decidir a quién invitar primero.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/work-opportunity/v1/large.webp\" alt=\"¿A quién llamas primero?\"></figure>"
+  },
+  {
+    "_id": "idea-work-work-opportunity-hu",
+    "previousSha256": "ea74c290b1dadc801b0605f3283cdf5e35edb45e5ec277a28dd6a5dc9dd79d39",
+    "title": "Kit hívj fel először?",
+    "excerpt": "A szakmai prioritáslista mindkét fél választását figyelembe veszi.",
+    "contentHtml": "<p>Tíz jelentkezőből hármat hívnál meg első körben. Nekik is lehet több ajánlatuk. Kinél számíthatsz valódi érdeklődésre?</p>\n<p>A jelentkezők 1-től 10-ig jelzik, mennyire szeretnének veled dolgozni az adott projekten. Te is felállítod a sorrendedet. A kölcsönös választások alapján szervezheted az első beszélgetéseket.</p>\n<figure><img src=\"/media/public?key=images/system/idea-posts/work-opportunity/v1/large.webp\" alt=\"Kit hívj fel először?\"></figure>"
+  }
+]

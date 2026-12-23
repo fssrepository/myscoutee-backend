@@ -13,6 +13,14 @@ project_smoke_seeds() {
 }
 
 project_smoke_http() {
+  check_http_or_internal "public deployment configuration" "/api/deployment/configuration" '"firebaseMessagingConfigured"'
+  local active_firebase
+  active_firebase="$(mongo_count_root "${real_database}" deploymentConfigurations '{"_id":"deployment-configuration","firebase.active":true}')"
+  case "$active_firebase" in
+    0) ;;
+    1) check_http_or_internal "active Firebase client" "/api/deployment/configuration/firebase-config" '"authDomain"' ;;
+    *) fail "Cannot determine Firebase activation state" ;;
+  esac
   check_http_or_internal "landing content query" "/api/landing/content?lang=en" '"ideas"'
   check_http_or_internal "active explanation content" "/api/explanation/active?lang=en&contextKey=home.game" '"documentKind":"explanation"'
 }

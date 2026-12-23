@@ -79,7 +79,7 @@
     }
     const marker = db.deploymentConfigurations.findOne({
       _id: "deployment-configuration",
-      schemaVersion: '1.6.0'
+      schemaVersion: '1.6.1'
     });
     const contact = marker && marker.privacyContact ? marker.privacyContact : {};
     if (!marker

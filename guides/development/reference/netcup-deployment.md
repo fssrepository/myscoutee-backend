@@ -476,7 +476,7 @@ configuration's TLS section. Use:
 | Enabled | Yes |
 | Mode | Automatic / Let's Encrypt |
 | Domain | `myscoutee.com` |
-| Contact email | `raxim.uk@gmail.com` |
+| Contact email | Monitored certificate renewal address for this installation |
 | Automatic renewal | Yes |
 
 Save and wait for the TLS job to complete. The application submits a request
@@ -490,16 +490,18 @@ The same operation can be submitted through the authenticated Operator API:
 `GET /api/operator/configuration/tls/jobs/{jobId}`. Authentication tokens and
 private keys must not be copied into this guide.
 
-The certificate contact address does not itself grant Operator access. The
-intended final Operator account is `raxim.uk@gmail.com`. Until Firebase has
-been configured and that login is ready, use the existing generated bootstrap
-Operator credential. Changing `OPERATOR_USER` away from the generated address
-disables bootstrap login, so do that only as part of the Firebase handover.
+The certificate contact address grants no application privileges. On a
+fresh installation, use the generated bootstrap login until the intended
+Firebase account is ready. Changing `OPERATOR_USER` away from the generated
+address disables bootstrap login. After handover, sign in with the configured
+Operator account.
 
 ## Firebase Authentication and Messaging
 
-Sign in using **For Partners → Operator access → Continue with email**, using
-`config/packaging/client-tools/netcup-operator.credentials.env`. Open **Configuration**.
+On first setup, use **For Partners → Operator access → Continue with email**
+with the generated credentials saved in
+`config/packaging/client-tools/netcup-operator.credentials.env`. For an
+existing installation use its current Operator account. Open **Configuration**.
 The same popup contains HTTPS, branding, privacy contact, administrator access,
 social links, payments, and Firebase. Configure only the required sections.
 
@@ -532,10 +534,15 @@ was added without removing existing entries. This proves the provider and
 browser Messaging readiness checks; a personal Google sign-in and delivery of
 ordinary application notifications are separate end-to-end checks.
 
-Keep using the generated Operator login until the owner's Google sign-in is
-verified and the Operator identity is deliberately handed over. Activation is
-stored in the encrypted deployment configuration; the installation environment
-flag alone does not describe the active Operator-managed Firebase revision.
+When restoring a deployment, retain the MongoDB data, MinIO objects and
+matching installation secrets used to decrypt Firebase credentials. Verify the
+active revision in Configuration. The environment flag alone cannot establish
+whether Operator-managed Firebase is active.
+
+For a new deployment, set the privacy contact and administrator emails
+separately. Check the public consent dialog after saving. The localized
+18+ and child safety text ships with the v1 documents. The Operator identity,
+administrator accounts and public contact belong to each installation.
 
 ## Routine checks and restart
 

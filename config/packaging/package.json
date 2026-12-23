@@ -13,6 +13,7 @@
     "runtime": "myscoutee-packaging runtime",
     "test": "myscoutee-packaging test",
     "verify": "myscoutee-packaging verify",
+    "verify-firebase": "node tests/verify-firebase.mjs",
     "verify-browser": "myscoutee-packaging verify-browser",
     "seed-parity": "myscoutee-packaging seed-parity",
     "development": "myscoutee-packaging development",
@@ -28,6 +29,6 @@
     "synchronize-seed-profile-details": "myscoutee-packaging seeds synchronize-seed-profile-details"
   },
   "devDependencies": {
-    "@fssrepository/myscoutee-packaging": "1.6.0"
+    "@fssrepository/myscoutee-packaging": "1.6.1"
   }
 }
