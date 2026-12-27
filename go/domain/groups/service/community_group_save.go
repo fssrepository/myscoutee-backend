@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	"slices"
 	"strings"
 	"time"
@@ -13,10 +13,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 )
 
 var profileFields = strings.Fields("profile.name profile.city profile.birthday profile.height profile.physique profile.languages profile.profession profile.experience.workplace profile.experience.school profile.horoscope profile.details.interest profile.details.drinking profile.details.smoking profile.details.workout profile.details.pets profile.details.familyPlans profile.details.children profile.details.loveStyle profile.details.communicationStyle profile.details.sexualOrientation profile.gender profile.details.religion profile.details.values")

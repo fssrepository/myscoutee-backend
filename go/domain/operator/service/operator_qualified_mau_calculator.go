@@ -13,8 +13,8 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-server/go/common/measurement"
-	"github.com/fssrepository/myscoutee-server/go/domain/operator/repository"
+	"github.com/fssrepository/myscoutee-backend/go/common/measurement"
+	"github.com/fssrepository/myscoutee-backend/go/domain/operator/repository"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 

@@ -9,7 +9,7 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-server/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 )
 
 func CanModerate(ctx context.Context, db *mongo.Database, chat *api.Chat, u bson.M) (bool, error) {

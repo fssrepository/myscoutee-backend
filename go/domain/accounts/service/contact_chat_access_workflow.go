@@ -15,8 +15,8 @@ import (
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
-	repo "github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	repo "github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 

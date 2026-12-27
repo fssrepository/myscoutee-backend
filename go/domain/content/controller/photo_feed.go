@@ -8,8 +8,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 )
 
 func RegisterPhotoFeed(mux *http.ServeMux, a *auth.Auth) {

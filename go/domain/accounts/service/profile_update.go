@@ -9,9 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
-	notifications "github.com/fssrepository/myscoutee-server/go/domain/notifications/service"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	notifications "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 type ProfileWriter struct{}

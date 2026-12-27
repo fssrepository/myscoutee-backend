@@ -3,7 +3,7 @@ package mapper
 import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/fssrepository/myscoutee-server/go/common/dto"
+	"github.com/fssrepository/myscoutee-backend/go/common/dto"
 )
 
 func SubEventItem(row bson.M) (dto.SubEventItem, error) {

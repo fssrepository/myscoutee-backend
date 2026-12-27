@@ -13,8 +13,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/operator/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

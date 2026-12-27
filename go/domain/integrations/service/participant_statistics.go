@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

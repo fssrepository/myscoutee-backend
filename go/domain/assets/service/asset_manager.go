@@ -10,9 +10,9 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

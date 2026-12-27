@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/community/dto"
-	payment "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
+	payment "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

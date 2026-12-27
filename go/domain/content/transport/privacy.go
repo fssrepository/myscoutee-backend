@@ -5,7 +5,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	owner "github.com/fssrepository/myscoutee-server/go/domain/content/service"
+	owner "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )

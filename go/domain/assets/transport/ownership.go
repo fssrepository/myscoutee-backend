@@ -6,7 +6,7 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	owner "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
+	owner "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

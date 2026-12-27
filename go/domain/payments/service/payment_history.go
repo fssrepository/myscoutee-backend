@@ -11,7 +11,7 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

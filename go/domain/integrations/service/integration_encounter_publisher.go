@@ -5,7 +5,7 @@ import (
 	"errors"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"log"
 	"time"

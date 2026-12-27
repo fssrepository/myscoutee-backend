@@ -12,7 +12,7 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 func EnsureRecomputeIndexes(ctx context.Context, db *mongo.Database) error {

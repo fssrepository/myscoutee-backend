@@ -4,8 +4,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	moderation "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	moderation "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"net/http"
 	"strings"
 )

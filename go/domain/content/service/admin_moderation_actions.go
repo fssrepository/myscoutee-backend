@@ -16,8 +16,8 @@ import (
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/administration/dto"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 type ModerationActions struct {

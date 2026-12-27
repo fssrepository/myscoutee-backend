@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/fssrepository/myscoutee-server/go/common/util"
+	"github.com/fssrepository/myscoutee-backend/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"math"
 )

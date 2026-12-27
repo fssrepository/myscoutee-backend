@@ -91,8 +91,10 @@ class BackendOperatorConfigurationServiceTest {
                 "{\"private_key\":\"auth-secret-material\"}",
                 "messaging-secret-material");
 
+        fixture.persisted().get().setSchemaVersion("1.6.2");
         var saved = service.update(request);
         DeploymentConfiguration document = fixture.persisted().get();
+        assertThat(document.getSchemaVersion()).isEqualTo("1.6.2");
         String persistedJson = new ObjectMapper().writeValueAsString(document);
 
         assertThat(saved.branding().productName()).isEqualTo("My Community");

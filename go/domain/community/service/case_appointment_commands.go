@@ -10,8 +10,8 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/community/document"
-	pricing "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/community/document"
+	pricing "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

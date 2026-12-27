@@ -10,7 +10,7 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 )
 
 func TestProjectionOnlyAcknowledgesHandledSignals(t *testing.T) {

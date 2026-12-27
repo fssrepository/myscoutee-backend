@@ -3,9 +3,9 @@ package service
 import (
 	"context"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

@@ -8,7 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	groupapi "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	groupapi "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 // A selector entry requires both a group profile and accepted membership.

@@ -17,9 +17,9 @@ import (
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 

@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 )
 
 var (

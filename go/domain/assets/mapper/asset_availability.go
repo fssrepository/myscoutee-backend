@@ -9,7 +9,7 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

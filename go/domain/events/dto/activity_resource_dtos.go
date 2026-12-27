@@ -1,8 +1,8 @@
 package dto
 
 import (
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 )
 
 type ActivitySubEventResourceState struct {

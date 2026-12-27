@@ -12,7 +12,7 @@ import (
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/notifications/document"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	catalog "github.com/fssrepository/myscoutee-server/go/domain/email/service"
+	catalog "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
 )
 
 type AdminNotifications struct {

@@ -11,8 +11,8 @@ import (
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 )
 
 func counterRevision(state bson.M) int64 {

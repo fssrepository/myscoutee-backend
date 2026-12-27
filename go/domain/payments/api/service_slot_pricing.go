@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/common/dto"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/common/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 )
 
 type PricingSnapshot struct {

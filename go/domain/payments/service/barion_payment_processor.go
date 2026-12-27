@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"math"
 	"regexp"
 	"strconv"

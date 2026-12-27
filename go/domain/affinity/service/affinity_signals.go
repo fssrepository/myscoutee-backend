@@ -3,7 +3,7 @@ package service
 import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	distance "github.com/fssrepository/myscoutee-server/go/common/util"
+	distance "github.com/fssrepository/myscoutee-backend/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"math"
 	"strings"

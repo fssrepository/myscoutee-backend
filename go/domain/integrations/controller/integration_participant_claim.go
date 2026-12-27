@@ -8,9 +8,9 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	profiles "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/integrations/service"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/integrations/service"
 	"net/http"
 )
 

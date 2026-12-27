@@ -13,10 +13,10 @@ import (
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/document"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
-	content "github.com/fssrepository/myscoutee-server/go/domain/content/service"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	notifications "github.com/fssrepository/myscoutee-server/go/domain/notifications/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	notifications "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 )
 
 const reportDenied = "reports.can.only.be.submitted.for.an.event.organizer.or.a.member.you.shared.an.event.with"

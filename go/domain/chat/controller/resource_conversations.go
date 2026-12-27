@@ -8,8 +8,8 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	"github.com/fssrepository/myscoutee-server/go/domain/chat/dto"
-	conversations "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/chat/dto"
+	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 )
 
 func RegisterResourceConversations(mux *http.ServeMux, auth *auth.Auth, state chat.ChatState) {

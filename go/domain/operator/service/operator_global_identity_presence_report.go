@@ -10,7 +10,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"regexp"

@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
-	topics "github.com/fssrepository/myscoutee-server/go/common/util"
+	topics "github.com/fssrepository/myscoutee-backend/go/common/util"
 	"math"
 	"strconv"
 	"strings"
@@ -16,7 +16,7 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 type tokens map[string]bool

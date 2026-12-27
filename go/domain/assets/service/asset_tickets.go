@@ -15,7 +15,7 @@ import (
 	data "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 )
 
 func text(d bson.M, k string) string { s, _ := d[k].(string); return strings.TrimSpace(s) }

@@ -17,7 +17,7 @@ import (
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	notifications "github.com/fssrepository/myscoutee-server/go/domain/notifications/service"
+	notifications "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 )
 
 // The process shares capacity across operations, groups and databases.

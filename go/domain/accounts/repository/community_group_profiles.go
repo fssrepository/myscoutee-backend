@@ -10,7 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/mapper"
 )
 
 func Admit(ctx context.Context, db *mongo.Database, group, account bson.M) error {

@@ -25,10 +25,10 @@ import (
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	access "github.com/fssrepository/myscoutee-server/go/domain/access/security"
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/algorithm"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type EventScheduler struct {

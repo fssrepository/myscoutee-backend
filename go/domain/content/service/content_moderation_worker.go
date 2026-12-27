@@ -9,7 +9,7 @@ import (
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

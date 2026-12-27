@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

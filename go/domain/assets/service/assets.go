@@ -15,11 +15,11 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	access "github.com/fssrepository/myscoutee-server/go/domain/access/security"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 )
 
 func nonblank(s string) *string {

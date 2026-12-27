@@ -14,9 +14,9 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
-	directory "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	directory "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 )
 
 type Moderation struct {

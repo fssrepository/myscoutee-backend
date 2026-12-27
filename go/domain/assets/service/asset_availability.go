@@ -6,9 +6,9 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/mapper"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/mapper"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

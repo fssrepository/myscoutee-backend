@@ -3,7 +3,7 @@ package controller
 import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/community/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	"net/http"
 )
 

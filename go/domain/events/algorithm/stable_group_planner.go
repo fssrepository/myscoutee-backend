@@ -5,7 +5,7 @@ import (
 	"slices"
 	"unicode/utf16"
 
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
 )
 
 // StableGroupPlanner keeps the strongest observation for each undirected pair.

@@ -181,7 +181,6 @@ public class OperatorConfigurationService
             applyIntegration(configuration, request.integration());
             applyPayment(configuration, request.payment(), providers);
             applyFirebase(configuration, request.firebase());
-            configuration.setSchemaVersion(DeploymentConfiguration.SCHEMA_VERSION);
             configuration.setUpdatedAt(clock.instant().toString());
             DeploymentConfiguration saved = saveUpdate(configuration);
             refreshFirebaseRuntime();

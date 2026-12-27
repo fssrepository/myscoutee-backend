@@ -3,7 +3,7 @@ package transport
 import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
-	owner "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	owner "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"net/http"
 )
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	price "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"

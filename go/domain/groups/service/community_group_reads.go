@@ -3,7 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
-	profileapi "github.com/fssrepository/myscoutee-server/go/domain/accounts/api"
+	profileapi "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,9 +15,9 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 )
 
 func text(row bson.M, key string) string { s, _ := row[key].(string); return s }

@@ -9,9 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/config"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 )
 
 func Select(ctx context.Context, a base.Accounts, p *base.Principal, r *http.Request) int {

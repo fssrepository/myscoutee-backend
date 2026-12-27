@@ -5,7 +5,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/campaigns/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/campaigns/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"net/http"
 	"strconv"

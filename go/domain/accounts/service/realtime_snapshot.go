@@ -8,10 +8,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
-	content "github.com/fssrepository/myscoutee-server/go/domain/content/service"
-	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 func Realtime(ctx context.Context, a base.Accounts, p *base.Principal, cursor string) (bson.M, error) {

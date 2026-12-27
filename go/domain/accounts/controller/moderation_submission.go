@@ -10,9 +10,9 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	chat "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	chat "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 )
 
 func RegisterModeration(mux *http.ServeMux, authn *auth.Auth, client redis.Client) {

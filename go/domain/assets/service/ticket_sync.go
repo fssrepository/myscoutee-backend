@@ -5,7 +5,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 )
 
 func SyncTickets(rows []bson.M, query dto.TicketSync) bson.M {

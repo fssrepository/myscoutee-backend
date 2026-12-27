@@ -1,7 +1,7 @@
 package service
 
 import (
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"math"
 	"strconv"

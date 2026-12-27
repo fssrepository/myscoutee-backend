@@ -2,7 +2,7 @@ package config
 
 import (
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Documents() help.Config {

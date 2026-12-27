@@ -10,7 +10,7 @@ import (
 	"time"
 
 	platform "github.com/fssrepository/myscoutee-base/server/go/domain/platform/service"
-	"github.com/fssrepository/myscoutee-server/go/internal/testdb"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

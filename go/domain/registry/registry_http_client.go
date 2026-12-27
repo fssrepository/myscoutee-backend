@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"io"
 	"net"
 	"net/http"

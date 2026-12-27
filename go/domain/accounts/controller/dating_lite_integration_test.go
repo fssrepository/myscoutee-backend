@@ -19,11 +19,11 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
-	"github.com/fssrepository/myscoutee-server/go/internal/testdb"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	chatconfig "github.com/fssrepository/myscoutee-backend/go/domain/chat/config"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 )
 
 type liteApp struct {

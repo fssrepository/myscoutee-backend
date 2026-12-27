@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	"github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 )
 
 // The existing registration iframe can show this same-origin handoff. Both

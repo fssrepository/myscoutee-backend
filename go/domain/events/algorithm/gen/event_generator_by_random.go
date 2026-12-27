@@ -1,7 +1,7 @@
 package gen
 
 import (
-	"github.com/fssrepository/myscoutee-server/go/domain/events/algorithm"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"slices"
 )
 

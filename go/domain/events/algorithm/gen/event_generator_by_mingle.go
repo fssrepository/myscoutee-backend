@@ -3,7 +3,7 @@ package gen
 import (
 	"cmp"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/algorithm"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"math/rand/v2"
 	"slices"
 	"strings"

@@ -8,9 +8,9 @@ import (
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	profiles "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	conversations "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
-	moderation "github.com/fssrepository/myscoutee-server/go/domain/content/service"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
+	moderation "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"
@@ -21,8 +21,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/assets/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 )
 
 func LifecycleWork(outbox jobs.Outbox) service.AssetLifecycleWork {

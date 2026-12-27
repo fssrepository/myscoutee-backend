@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

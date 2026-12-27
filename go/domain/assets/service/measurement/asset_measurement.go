@@ -1,7 +1,7 @@
 package measurement
 
 import (
-	"github.com/fssrepository/myscoutee-server/go/common/measurement"
+	"github.com/fssrepository/myscoutee-backend/go/common/measurement"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

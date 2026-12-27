@@ -19,8 +19,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platformapi "github.com/fssrepository/myscoutee-server/go/domain/platform/api"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	platformapi "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 const planningRule = "promotional-email-planning"

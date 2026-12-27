@@ -2,8 +2,8 @@ package gen
 
 import (
 	"cmp"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/algorithm"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"slices"
 	"strings"
 )

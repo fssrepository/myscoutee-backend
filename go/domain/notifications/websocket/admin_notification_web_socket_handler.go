@@ -11,7 +11,7 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/websocket"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 )
 
 func Register(parent context.Context, mux *http.ServeMux, authn *auth.Auth, registries []*jobs.NotificationRuleRegistry) {

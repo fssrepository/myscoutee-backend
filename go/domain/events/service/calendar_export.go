@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"slices"

@@ -6,8 +6,8 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	local "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )

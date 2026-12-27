@@ -2,7 +2,7 @@ package controller
 
 import (
 	"encoding/json"
-	profiles "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,10 +10,10 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 )
 
 const resourcePath = "/activities/events/subevent-resources"

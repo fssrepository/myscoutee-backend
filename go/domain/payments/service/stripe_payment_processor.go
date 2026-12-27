@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
-	price "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"math"
 	"math/big"
 	"net/url"

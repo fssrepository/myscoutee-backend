@@ -1,6 +1,6 @@
 package dto
 
-import shared "github.com/fssrepository/myscoutee-server/go/common/dto"
+import shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 
 type TicketRevision struct {
 	ID       string `json:"id"`

@@ -14,11 +14,11 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 )
 
 func newMember(group bson.M, user, role, status, request, inviter string) bson.M {

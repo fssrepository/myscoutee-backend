@@ -15,7 +15,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 )
 
 // Media sessions identify the account even when the upload belongs to its

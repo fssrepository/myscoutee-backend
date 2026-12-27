@@ -11,8 +11,8 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/api"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 // The highest weighted observation sets the base. Other evidence adds 15% of its weight.

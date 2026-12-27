@@ -7,8 +7,8 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/document"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/document"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 )
 
 func pageFilters(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fssrepository/myscoutee-server/go/internal/testdb"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

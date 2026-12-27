@@ -16,8 +16,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/help/document"
-	content "github.com/fssrepository/myscoutee-server/go/domain/content/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/help/dto"
+	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/help/dto"
 )
 
 const revisions = document.HelpCenterRevisionCollection

@@ -8,8 +8,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
-	directory "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	directory "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 )
 
 func JobGroup(ctx context.Context, db *mongo.Database, user bson.M) (*string, error) {

@@ -11,9 +11,9 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	community "github.com/fssrepository/myscoutee-server/go/domain/community/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/feedback/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {

@@ -3,7 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"maps"
 	"math"
 	"strconv"
@@ -13,7 +13,7 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	price "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

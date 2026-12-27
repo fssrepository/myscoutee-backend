@@ -2,7 +2,7 @@ package dto
 
 import (
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 )
 
 type PricingSummaryRow struct {

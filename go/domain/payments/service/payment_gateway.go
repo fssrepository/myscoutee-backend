@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 )
 
 // A registration is independent of checkout. Only a provider that needs

@@ -5,7 +5,7 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )

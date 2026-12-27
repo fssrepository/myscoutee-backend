@@ -19,12 +19,12 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/document"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
-	campaigns "github.com/fssrepository/myscoutee-server/go/domain/campaigns/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/chat/dto"
-	community "github.com/fssrepository/myscoutee-server/go/domain/community/service"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	campaigns "github.com/fssrepository/myscoutee-backend/go/domain/campaigns/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/chat/dto"
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func EnsureServiceChat(ctx context.Context, c chats.Chats, req dto.ServiceRequest) (bson.M, int) {

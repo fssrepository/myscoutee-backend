@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	distance "github.com/fssrepository/myscoutee-server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
+	distance "github.com/fssrepository/myscoutee-backend/go/common/util"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

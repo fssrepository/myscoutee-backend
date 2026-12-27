@@ -10,9 +10,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/repository"
-	email "github.com/fssrepository/myscoutee-server/go/domain/email/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	email "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
 )
 
 func doc(v any) bson.M                 { d, _ := v.(bson.M); return d }

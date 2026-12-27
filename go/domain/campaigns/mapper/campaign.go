@@ -2,8 +2,8 @@ package mapper
 
 import (
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/api"
-	ratings "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
+	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

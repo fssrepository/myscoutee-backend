@@ -12,10 +12,10 @@ import (
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	chatconfig "github.com/fssrepository/myscoutee-server/go/domain/chat/config"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
-	"github.com/fssrepository/myscoutee-server/go/internal/testdb"
+	chatconfig "github.com/fssrepository/myscoutee-backend/go/domain/chat/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 )
 
 func TestScheduledRandomRooms(t *testing.T) {

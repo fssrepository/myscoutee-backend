@@ -10,8 +10,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	statusUpdates "github.com/fssrepository/myscoutee-server/go/common/config/mongo"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	statusUpdates "github.com/fssrepository/myscoutee-backend/go/common/config/mongo"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type moderationState struct {

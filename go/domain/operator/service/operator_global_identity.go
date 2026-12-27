@@ -16,8 +16,8 @@ import (
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 )
 
 const linkCollection = "globalIdentityLinkStates"

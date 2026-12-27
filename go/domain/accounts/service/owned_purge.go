@@ -4,8 +4,8 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/transport"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/transport"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/transport"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/transport"
 )
 
 func purgeScope(p *accounts.PurgeContext) transport.JobScope {

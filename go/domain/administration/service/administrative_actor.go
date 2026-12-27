@@ -13,8 +13,8 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/administration/dto"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type Administrator struct {

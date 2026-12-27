@@ -11,8 +11,8 @@ import (
 
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-server/go/common/delivery/lifecycle"
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-backend/go/common/delivery/lifecycle"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 )
 
 // The chat and profile services use asset data, so the controller supplies them here.

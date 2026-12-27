@@ -7,9 +7,9 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	profiles "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/affinity/service"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"net/http"
 )
 

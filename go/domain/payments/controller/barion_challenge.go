@@ -4,7 +4,7 @@ import (
 	"html/template"
 	"net/http"
 
-	"github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 )
 
 // Isolate the issuer SDK from the application's origin and credentials.

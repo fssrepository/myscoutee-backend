@@ -4,14 +4,14 @@ import (
 	"encoding/json"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	operator "github.com/fssrepository/myscoutee-server/go/domain/operator/service"
-	registryconfig "github.com/fssrepository/myscoutee-server/go/domain/registry/config"
+	operator "github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
+	registryconfig "github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"net/http"
 	"strconv"
 
 	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
-	"github.com/fssrepository/myscoutee-server/go/domain/integrations/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/integrations/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

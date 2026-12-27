@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"net/http"
 )
 

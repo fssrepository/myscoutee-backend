@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	affinity "github.com/fssrepository/myscoutee-server/go/domain/affinity/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/algorithm"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 )
 
 func TestRandomRoomsRespectAffinityAndCapacity(t *testing.T) {

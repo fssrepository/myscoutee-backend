@@ -13,7 +13,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/media/document"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	"github.com/fssrepository/myscoutee-server/go/common/delivery"
+	"github.com/fssrepository/myscoutee-backend/go/common/delivery"
 )
 
 type deletionRetries struct {

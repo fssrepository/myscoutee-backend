@@ -8,8 +8,8 @@ import (
 
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/payments/service"
-	"github.com/fssrepository/myscoutee-server/go/internal/testdb"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

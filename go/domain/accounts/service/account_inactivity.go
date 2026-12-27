@@ -13,7 +13,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/accounts/document"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 )
 
 func AccountInactivity(observer *accounts.StatusObserver) api.AccountInactivity {

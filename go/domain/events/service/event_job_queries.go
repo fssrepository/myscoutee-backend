@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platform "github.com/fssrepository/myscoutee-server/go/domain/platform/api"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

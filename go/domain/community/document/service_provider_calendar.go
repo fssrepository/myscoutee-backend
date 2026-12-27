@@ -1,6 +1,6 @@
 package document
 
-import events "github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+import events "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 
 type Appointment struct {
 	ID                 string                     `json:"id" bson:"_id"`

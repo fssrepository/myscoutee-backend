@@ -2,7 +2,7 @@ package config
 
 import (
 	"context"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"

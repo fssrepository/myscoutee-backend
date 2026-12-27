@@ -12,7 +12,7 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-server/go/domain/accounts/document"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/document"
 )
 
 var ErrPageFilter = errors.New("invalid event filters")

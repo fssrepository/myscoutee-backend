@@ -5,7 +5,7 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/document"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"strconv"
 )

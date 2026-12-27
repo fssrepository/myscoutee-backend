@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	shared "github.com/fssrepository/myscoutee-server/go/common/dto"
-	price "github.com/fssrepository/myscoutee-server/go/domain/payments/api"
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"

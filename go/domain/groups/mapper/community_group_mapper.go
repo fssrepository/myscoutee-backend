@@ -3,11 +3,11 @@ package mapper
 import (
 	"crypto/sha256"
 	"fmt"
-	profileapi "github.com/fssrepository/myscoutee-server/go/domain/accounts/api"
+	profileapi "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"strings"
 
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	profiles "github.com/fssrepository/myscoutee-server/go/domain/accounts/mapper"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/mapper"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

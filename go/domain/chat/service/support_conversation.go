@@ -20,8 +20,8 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/repository"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
-	accounts "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
+	accounts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 )
 
 func UpdateSupportCase(ctx context.Context, c chats.Chats, id, subject, action string) (bson.M, int) {

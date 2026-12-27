@@ -12,9 +12,9 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/content/dto"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 )
 
 func CreateToken(ctx context.Context, db *mongo.Database, input dto.ShareTokenCreateRequest) (string, error) {

@@ -8,7 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type CaseSupport struct {

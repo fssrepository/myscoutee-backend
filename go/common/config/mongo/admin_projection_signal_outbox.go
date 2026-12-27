@@ -20,9 +20,9 @@ import (
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-server/go/common/delivery"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	telemetry "github.com/fssrepository/myscoutee-server/go/domain/administration/transport"
+	"github.com/fssrepository/myscoutee-backend/go/common/delivery"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	telemetry "github.com/fssrepository/myscoutee-backend/go/domain/administration/transport"
 )
 
 type projectionState struct {

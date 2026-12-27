@@ -10,8 +10,8 @@ import (
 
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	community "github.com/fssrepository/myscoutee-server/go/domain/community/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Allows(ctx context.Context, db *mongo.Database, chat *api.Chat, actor bson.M) (bool, error) {

@@ -8,9 +8,9 @@ import (
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	eventapi "github.com/fssrepository/myscoutee-server/go/domain/events/controller"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	eventapi "github.com/fssrepository/myscoutee-backend/go/domain/events/controller"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"io"
 	"log"
@@ -26,8 +26,8 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/notifications/document"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	notify "github.com/fssrepository/myscoutee-server/go/domain/notifications/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	notify "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 )
 
 func RegisterNotifications(parent context.Context, mux *http.ServeMux, authn *auth.Auth, registries []*jobs.NotificationRuleRegistry, deletions []media.MediaDeletionWorker, chats chat.ChatState, labels map[*mongo.Database]*localization.Cache) {

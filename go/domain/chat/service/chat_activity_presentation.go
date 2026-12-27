@@ -15,9 +15,9 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service"
-	eventmapper "github.com/fssrepository/myscoutee-server/go/domain/events/mapper"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	eventmapper "github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 )
 
 type metricKey struct{ viewer, owner, sub string }

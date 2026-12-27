@@ -15,10 +15,10 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/service"
-	access "github.com/fssrepository/myscoutee-server/go/domain/access/security"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/service"
-	payments "github.com/fssrepository/myscoutee-server/go/domain/payments/service"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 )
 
 const participantInvites = "integrationParticipantInvites"

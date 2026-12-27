@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-server/go/domain/registry"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 )
 
 func (s OperatorRegistry) reporting(ctx context.Context) (*registry.Network, string) {

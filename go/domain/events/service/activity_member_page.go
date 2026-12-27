@@ -15,8 +15,8 @@ import (
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-server/go/domain/access/security"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 )
 
 func memberID(m bson.M) string {

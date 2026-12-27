@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fssrepository/myscoutee-server/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 

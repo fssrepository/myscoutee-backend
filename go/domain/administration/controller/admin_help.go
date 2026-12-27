@@ -12,9 +12,9 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/help/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/help/service"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/help/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/help/service"
 )
 
 func RegisterHelp(mux *http.ServeMux, authn *auth.Auth, languages help.Config, client redis.Client) {

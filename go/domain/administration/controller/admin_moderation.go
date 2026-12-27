@@ -13,11 +13,11 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	profile "github.com/fssrepository/myscoutee-server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/administration/dto"
-	admin "github.com/fssrepository/myscoutee-server/go/domain/administration/service"
-	chat "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
-	content "github.com/fssrepository/myscoutee-server/go/domain/content/service"
+	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	chat "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
+	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 )
 
 func RegisterModeration(mux *http.ServeMux, authn *auth.Auth, state devices.ChatState, observer *account.StatusObserver, client redis.Client) {

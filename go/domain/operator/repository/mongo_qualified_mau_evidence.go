@@ -2,13 +2,13 @@ package repository
 
 import (
 	"context"
-	"github.com/fssrepository/myscoutee-server/go/common/measurement"
-	accounts "github.com/fssrepository/myscoutee-server/go/domain/accounts/service/measurement"
-	ratings "github.com/fssrepository/myscoutee-server/go/domain/affinity/service/measurement"
-	assets "github.com/fssrepository/myscoutee-server/go/domain/assets/service/measurement"
-	chat "github.com/fssrepository/myscoutee-server/go/domain/chat/service/measurement"
-	events "github.com/fssrepository/myscoutee-server/go/domain/events/service/measurement"
-	feedback "github.com/fssrepository/myscoutee-server/go/domain/feedback/service/measurement"
+	"github.com/fssrepository/myscoutee-backend/go/common/measurement"
+	accounts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service/measurement"
+	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service/measurement"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service/measurement"
+	chat "github.com/fssrepository/myscoutee-backend/go/domain/chat/service/measurement"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service/measurement"
+	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service/measurement"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )

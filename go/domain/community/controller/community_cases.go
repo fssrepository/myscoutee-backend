@@ -10,11 +10,11 @@ import (
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	conversations "github.com/fssrepository/myscoutee-server/go/domain/chat/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/community/dto"
-	"github.com/fssrepository/myscoutee-server/go/domain/community/service"
-	scheduled "github.com/fssrepository/myscoutee-server/go/domain/email/service"
-	groups "github.com/fssrepository/myscoutee-server/go/domain/groups/api"
+	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	scheduled "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Register(mux *http.ServeMux, a *auth.Auth, state chat.ChatState) {

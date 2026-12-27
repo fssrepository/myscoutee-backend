@@ -2,7 +2,7 @@ package controller
 
 import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-server/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"net/http"
 	"strings"
 	"time"
