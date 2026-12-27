@@ -89,20 +89,46 @@ func StripeWebhook(ctx context.Context, db *mongo.Database, demo bool, body []by
 }
 
 func BarionWebhook(ctx context.Context, db *mongo.Database, demo bool, id string) (bson.M, int) {
-	id = strings.TrimSpace(id)
-	if !barionID.MatchString(id) {
+	id = barionGUID(strings.TrimSpace(id))
+	if id == "" {
 		return nil, 400
+	}
+	if !demo {
+		if found, code := registrationCallback(ctx, db, "barion", id); found || code != 200 {
+			return nil, code
+		}
 	}
 	g, status := resolveGateway(ctx, db, demo, "barion", false)
 	if status != 200 {
 		return nil, status
 	}
-	result, status := g.barionAuthorization(ctx, id, "", "", nil)
+	if !demo {
+		// A lost Start response has no stored gateway ID yet. Its first
+		// authenticated state response is what associates it to a checkout.
+		row, code := gatewayPayment(ctx, db, "", authorizationResult{AuthorizationID: id})
+		if code == 200 {
+			if row["provider"] != "barion" {
+				return nil, 409
+			}
+			if code := reserveStateRead(ctx, db, "payments", row, g); code != 200 {
+				return nil, code
+			}
+		} else if code != 404 {
+			return nil, code
+		}
+	}
+	result, status := g.authorization(ctx, "", id, "", "", nil)
 	if status != 200 {
 		return nil, status
 	}
 	key := "barion:" + id + ":" + result.Status + ":" + strings.ToLower(strings.TrimSpace(result.ProviderStatus))
-	return applyWebhook(ctx, db, demo, "", result, key)
+	// Only a server-to-server state response can supply the original
+	// checkout ID when Start timed out before its gateway ID was persisted.
+	session := ""
+	if ref := result.RequestID; strings.HasPrefix(ref, "myscoutee:pay_") {
+		session = strings.TrimPrefix(ref, "myscoutee:")
+	}
+	return applyWebhook(ctx, db, demo, session, result, key)
 }
 
 // Return only captured payments still requiring an event place. On redelivery

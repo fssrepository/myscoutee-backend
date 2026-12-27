@@ -11,21 +11,62 @@ import (
 	"strings"
 )
 
-var barionID = regexp.MustCompile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
+// Barion returns both compact and hyphenated GUIDs, including mixed-endian
+// GUIDs whose third group does not identify a UUID version.
+var barionID = regexp.MustCompile("(?i)^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$")
+
+func barionGUID(id string) string {
+	if !barionID.MatchString(id) {
+		return ""
+	}
+	id = strings.ToLower(id)
+	if len(id) == 32 {
+		return id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
+	}
+	return id
+}
+
+const (
+	barionAPI     = "https://api.barion.com"
+	barionTestAPI = "https://api.test.barion.com"
+)
+
+type barionProcessor struct{ paymentGateway }
+
+func (g barionProcessor) hostedOrigin() string {
+	switch g.endpoint {
+	case barionAPI:
+		return "https://secure.barion.com"
+	case barionTestAPI:
+		return "https://secure.test.barion.com"
+	}
+	return ""
+}
+
+func (g barionProcessor) acceptsGatewayURL(target string) bool {
+	return target == "" || simulatorEndpoint(g.endpoint) != "" || validHostedURL(g.hostedOrigin(), target)
+}
 
 type barionTransaction struct {
 	TransactionID, TransactionType, Status string
 	Total                                  json.Number
 }
 type barionResponse struct {
-	PaymentID, Status, Currency, GatewayURL, DelayedCaptureUntil string
-	IsSuccessful                                                 bool
-	Total                                                        json.Number
-	Transactions, RefundedTransactions                           []barionTransaction
-	Errors                                                       []json.RawMessage
+	PaymentRequestID, RecurrenceResult, ThreeDSAuthClientData, FundingSource string
+	FundingInformation                                                       struct {
+		ProcessResult string
+		BankCard      struct {
+			MaskedPan, BankCardType, ValidThruYear, ValidThruMonth string
+		}
+	}
+	PaymentID, Status, Currency, GatewayURL, DelayedCaptureUntil, PaymentType string
+	IsSuccessful                                                              bool
+	Total                                                                     json.Number
+	Transactions, RefundedTransactions                                        []barionTransaction
+	Errors                                                                    []json.RawMessage
 }
 
-func (g paymentGateway) barionPost(ctx context.Context, operation string, payload map[string]any, key string) (barionResponse, int) {
+func (g barionProcessor) barionPost(ctx context.Context, operation string, payload map[string]any, key string) (barionResponse, int) {
 	if g.provider != "barion" {
 		return barionResponse{}, 503
 	}
@@ -45,7 +86,7 @@ func (g paymentGateway) barionPost(ctx context.Context, operation string, payloa
 	}
 	return resp, status
 }
-func (g paymentGateway) barionPrepare(ctx context.Context, req *dto.CheckoutRequest, session, reference string) (authorizationResult, int) {
+func (g barionProcessor) prepare(ctx context.Context, req *dto.CheckoutRequest, session, reference, _ string) (authorizationResult, int) {
 	session, reference = strings.TrimSpace(session), strings.TrimSpace(reference)
 	if session == "" || g.publicURL == "" || g.merchant == "" {
 		return authorizationResult{}, 400
@@ -64,13 +105,32 @@ func (g paymentGateway) barionPrepare(ctx context.Context, req *dto.CheckoutRequ
 		"RedirectUrl":  g.publicURL + "/game?payment=success", "CallbackUrl": g.publicURL + "/api/payment/webhooks/barion"}
 	if reference != "" {
 		payload["RecurrenceType"] = "OneClickPayment"
-		payload["TraceId"] = reference
+		payload["RecurrenceId"] = reference
+		payload["InitiateRecurrence"] = false
+		payload["ChallengePreference"] = "NoChallengeNeeded"
 	}
 	resp, status := g.barionPost(ctx, "Start", payload, "")
 	if status != 200 {
 		return authorizationResult{}, status
 	}
-	if !barionID.MatchString(resp.PaymentID) {
+	resp.PaymentID = barionGUID(resp.PaymentID)
+	if resp.PaymentID == "" || resp.PaymentRequestID != "" && resp.PaymentRequestID != id {
+		return authorizationResult{}, 502
+	}
+	// A challenge takes precedence even if Start returns Status=Succeeded.
+	if resp.RecurrenceResult == "ThreeDSAuthenticationRequired" {
+		if reference == "" || resp.ThreeDSAuthClientData == "" {
+			return authorizationResult{}, 502
+		}
+		key, actionURL := hostedURL(g.publicURL)
+		return authorizationResult{ActionKey: key, ActionURL: actionURL, Provider: "barion", CheckoutID: resp.PaymentID, AuthorizationID: resp.PaymentID,
+			Status: "customer_action_required", Amount: req.TotalAmount, Currency: req.Currency,
+			ProviderStatus: resp.RecurrenceResult, Challenge: resp.ThreeDSAuthClientData}, 200
+	}
+	if resp.RecurrenceResult == "Failed" || resp.RecurrenceResult == "NotFound" {
+		return authorizationResult{}, 502
+	}
+	if !g.acceptsGatewayURL(resp.GatewayURL) {
 		return authorizationResult{}, 502
 	}
 	state := "customer_action_required"
@@ -88,13 +148,16 @@ func (g paymentGateway) barionPrepare(ctx context.Context, req *dto.CheckoutRequ
 	}
 	return authorizationResult{Provider: "barion", CheckoutID: resp.PaymentID, AuthorizationID: resp.PaymentID, Status: state, Amount: req.TotalAmount, Currency: req.Currency, ActionURL: resp.GatewayURL, ProviderStatus: resp.Status}, 200
 }
-func (g paymentGateway) barionState(ctx context.Context, id string) (barionResponse, int) {
+func (g barionProcessor) barionState(ctx context.Context, id string) (barionResponse, int) {
 	if g.provider != "barion" || !barionID.MatchString(id) {
 		return barionResponse{}, 400
 	}
 	var resp barionResponse
 	status := g.request(ctx, "GET", "/v4/payment/"+id+"/paymentstate", "", map[string]string{"x-pos-key": g.credential}, &resp)
-	if len(resp.Errors) > 0 || resp.PaymentID != "" && !strings.EqualFold(resp.PaymentID, id) {
+	if status != 200 {
+		return barionResponse{}, status
+	}
+	if len(resp.Errors) > 0 || barionGUID(resp.PaymentID) != barionGUID(id) || !g.acceptsGatewayURL(resp.GatewayURL) {
 		return barionResponse{}, 502
 	}
 	return resp, status
@@ -122,7 +185,7 @@ func (b barionResponse) authorization(id string) authorizationResult {
 		state = "failed"
 	}
 	amount, _ := b.Total.Float64()
-	return authorizationResult{Provider: "barion", CheckoutID: id, AuthorizationID: id, Status: state, Amount: amount, Currency: b.Currency, ActionURL: b.GatewayURL, CaptureBeforeISO: b.DelayedCaptureUntil, ProviderStatus: b.Status}
+	return authorizationResult{RequestID: b.PaymentRequestID, Provider: "barion", CheckoutID: id, AuthorizationID: id, Status: state, Amount: amount, Currency: b.Currency, ActionURL: b.GatewayURL, CaptureBeforeISO: b.DelayedCaptureUntil, ProviderStatus: b.Status}
 }
 
 // Use integer units for allocation across transactions, including four-decimal currencies.
@@ -178,7 +241,7 @@ func barionAllocation(source []barionTransaction, total float64, refundKey strin
 	}
 	return items, 200
 }
-func (g paymentGateway) barionAuthorization(ctx context.Context, id, operation, key string, amount *float64) (authorizationResult, int) {
+func (g barionProcessor) authorization(ctx context.Context, _, id, operation, key string, amount *float64) (authorizationResult, int) {
 	state, status := g.barionState(ctx, id)
 	if status != 200 {
 		return authorizationResult{}, status
@@ -228,7 +291,10 @@ func (g paymentGateway) barionAuthorization(ctx context.Context, id, operation, 
 	}
 	return latest.authorization(id), 200
 }
-func (g paymentGateway) barionRefund(ctx context.Context, id string, amount float64, currency, key string) (refundResult, int) {
+func (g barionProcessor) refund(ctx context.Context, id, lookup string, amount float64, currency, key string) (refundResult, int) {
+	if lookup != "" {
+		return refundResult{}, 503
+	}
 	if amount <= 0 || strings.TrimSpace(key) == "" {
 		return refundResult{}, 400
 	}

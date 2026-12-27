@@ -77,6 +77,9 @@ func demoSimulator(demo bool) bool {
 func cardExpired(row bson.M, now time.Time) bool {
 	return accounts.Count(row["expiryKey"]) < now.Year()*100+int(now.Month())
 }
+func cardProjection() bson.M {
+	return bson.M{"providerPaymentMethodRef": 0, "providerCustomerRef": 0}
+}
 func savedCard(row bson.M) bson.M {
 	if row == nil {
 		return nil
@@ -94,6 +97,9 @@ func registrationDTO(row, card bson.M) bson.M {
 	res := bson.M{"id": paymentID(row), "provider": row["provider"], "status": row["status"], "paymentUrl": nil, "expiresAtIso": row["expiresAtIso"], "replacesPaymentMethodId": row["replacesPaymentMethodId"], "paymentMethod": savedCard(card)}
 	if row["status"] == "pending" {
 		res["paymentUrl"] = optional(text(row, "gatewayPaymentUrl"))
+		if row["verificationHold"] != nil {
+			res["verificationHold"] = row["verificationHold"]
+		}
 	}
 	return res
 }
@@ -114,6 +120,10 @@ func userCard(ctx context.Context, db *mongo.Database, uid, id string, active bo
 	return *row, 200
 }
 func DeleteCard(ctx context.Context, db *mongo.Database, uid, id string, demo bool) int {
+	uid = strings.TrimSpace(uid)
+	if uid == "" {
+		return 400
+	}
 	lock := cardLock(uid)
 	lock.Lock()
 	defer lock.Unlock()
@@ -154,6 +164,11 @@ func registrationTTL() time.Duration {
 	return d
 }
 func writeRegistration(ctx context.Context, db *mongo.Database, row, card bson.M) (bson.M, int) {
+	if row["status"] != "pending" {
+		for _, k := range []string{"gatewayPaymentUrl", "gatewayActionKey", "gatewayCancelKey", "gatewayRedirectUrl", "registrationReference", "verificationHold", "nextGatewayReadAt"} {
+			delete(row, k)
+		}
+	}
 	version := row["version"]
 	row["updatedAtIso"] = util.ISO(time.Now())
 	row["version"] = int64(accounts.Count(version)) + 1
@@ -175,7 +190,7 @@ func completeRegistration(ctx context.Context, db *mongo.Database, reg bson.M, g
 	if existing, err := find(); err != nil {
 		return nil, 503
 	} else if existing != nil {
-		return *existing, 200
+		return finishCardReplacement(ctx, db, *existing)
 	}
 	token := strings.TrimSpace(g.ProviderToken)
 	if token == "" {
@@ -221,33 +236,74 @@ func completeRegistration(ctx context.Context, db *mongo.Database, reg bson.M, g
 		name = string(utf16.Decode(units[:64]))
 	}
 	at := util.ISO(time.Now())
-	row := bson.M{"_id": "pm_" + util.UUID(), "version": int64(0), "userId": uid, "provider": reg["provider"], "registrationId": id, "providerPaymentMethodRef": token,
+	row := bson.M{"_id": "pm_" + util.NameUUID(id), "version": int64(0), "userId": uid, "provider": reg["provider"], "registrationId": id, "providerPaymentMethodRef": token,
 		"brand": util.FirstNonBlank(g.Brand, "Card"), "last4": digits, "expiryMonth": int32(g.ExpiryMonth), "expiryYear": int32(g.ExpiryYear), "expiryKey": int32(g.ExpiryYear*100 + g.ExpiryMonth),
 		"cardholderName": name, "artworkKey": artwork, "status": "active", "createdAtIso": at, "updatedAtIso": at}
+	if g.Customer != "" {
+		row["providerCustomerRef"] = g.Customer
+	}
 	if replaces != "" {
 		row["replacesPaymentMethodId"] = replaces
 	}
 	if _, err := c.InsertOne(ctx, row); err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			if existing, err := find(); err == nil && existing != nil {
-				return *existing, 200
+				return finishCardReplacement(ctx, db, *existing)
 			}
 		}
 		return nil, 503
 	}
-	if replaces != "" {
-		result, err := c.UpdateOne(ctx, bson.M{"_id": store.MongoID(replaces), "userId": uid, "status": "active"}, bson.M{"$set": bson.M{"status": "replaced", "replacedByPaymentMethodId": row["_id"], "updatedAtIso": at}, "$inc": bson.M{"version": int64(1)}})
-		if err != nil {
-			return nil, 503
-		}
-		if result.ModifiedCount != 1 {
-			return nil, 409
-		}
+	return finishCardReplacement(ctx, db, row)
+}
+
+// The insert and the update of the old card can fail independently. On a
+// retry, only the same replacement may complete a previously applied update.
+func finishCardReplacement(ctx context.Context, db *mongo.Database, row bson.M) (bson.M, int) {
+	replaces := text(row, "replacesPaymentMethodId")
+	if replaces == "" {
+		return row, 200
+	}
+	if row["status"] != "active" {
+		return nil, 409
+	}
+	uid, id := text(row, "userId"), paymentID(row)
+	result, err := db.Collection(cards).UpdateOne(ctx,
+		bson.M{"_id": store.MongoID(replaces), "userId": uid, "status": "active"},
+		bson.M{"$set": bson.M{"status": "replaced", "replacedByPaymentMethodId": id, "updatedAtIso": util.ISO(time.Now())}, "$inc": bson.M{"version": int64(1)}})
+	if err != nil {
+		return nil, 503
+	}
+	if result.ModifiedCount == 1 {
+		return row, 200
+	}
+	original, status := userCard(ctx, db, uid, replaces, false)
+	if status == 503 {
+		return nil, status
+	}
+	if original["status"] != "replaced" || text(original, "replacedByPaymentMethodId") != id {
+		return nil, 409
 	}
 	return row, 200
 }
 
-func refreshRegistration(ctx context.Context, db *mongo.Database, row bson.M) (bson.M, int) {
+// Release even if the provider returned incomplete card details. A failed
+// release leaves the registration pending so a callback can safely retry.
+func finishVerification(ctx context.Context, processor registrationGateway, result *gatewayRegistration, disclosed bool) int {
+	if result.Status != "authorized" {
+		return 200
+	}
+	releaser, ok := processor.(verificationReleaser)
+	if !ok || !disclosed {
+		return 409
+	}
+	if code := releaser.releaseVerification(ctx, result.ID); code != 200 {
+		return code
+	}
+	result.Status = "completed"
+	return 200
+}
+
+func refreshRegistration(ctx context.Context, db *mongo.Database, row bson.M, demo, cancel bool) (bson.M, int) {
 	if id := text(row, "completedPaymentMethodId"); id != "" {
 		card, status := userCard(ctx, db, text(row, "userId"), id, false)
 		if status != 200 && status != 404 {
@@ -263,20 +319,50 @@ func refreshRegistration(ctx context.Context, db *mongo.Database, row bson.M) (b
 		return nil, 503
 	}
 	expired := !deadline.After(time.Now())
-	gateway, status := simulatorRegistration(ctx, text(row, "gatewayRegistrationId"), nil)
+	if !demo && row["gatewayActionKey"] != nil && row["consentedAtIso"] == nil && !cancel && !expired {
+		return registrationDTO(row, nil), 200
+	}
+	id := text(row, "gatewayRegistrationId")
+	var gateway gatewayRegistration
+	processor, status := registrationProcessor(ctx, db, demo, text(row, "provider"))
+	if status == 200 && id == "" {
+		status = 503
+	}
+	if status == 200 && !demo {
+		status = reserveStateRead(ctx, db, registrations, row, processor)
+	}
+	if status == 200 {
+		r := registrationRequest{ID: paymentID(row), GatewayID: id, Provider: text(row, "provider"), Reference: text(row, "registrationReference"), Deadline: *deadline}
+		gateway, status = processor.registration(ctx, r, cancel)
+	}
+	if status == 429 {
+		return registrationDTO(row, nil), 429
+	}
+	if status == 200 && (gateway.ID != id || gateway.Provider != row["provider"]) {
+		status = 502
+	}
 	if status != 200 {
 		if !expired {
 			return nil, status
 		}
 		row["status"] = "expired"
-		delete(row, "gatewayPaymentUrl")
 		return writeRegistration(ctx, db, row, nil)
 	}
-	row["status"] = registrationState(gateway.Status)
-	if row["status"] != "pending" {
-		delete(row, "gatewayPaymentUrl")
+	if code := finishVerification(ctx, processor, &gateway, row["verificationHold"] != nil); code != 200 {
+		return nil, code
 	}
-	if row["status"] != "completed" {
+	state := registrationState(gateway.Status)
+	if state == "completed" && row["gatewayActionKey"] != nil && (gateway.ProviderToken == "" || row["consentedAtIso"] == nil) {
+		state = "failed"
+	}
+	if state == "pending" {
+		if !expired {
+			return registrationDTO(row, nil), 200
+		}
+		state = "expired"
+	}
+	row["status"] = state
+	if state != "completed" {
 		return writeRegistration(ctx, db, row, nil)
 	}
 	card, status := completeRegistration(ctx, db, row, gateway)
@@ -286,13 +372,13 @@ func refreshRegistration(ctx context.Context, db *mongo.Database, row bson.M) (b
 	row["completedPaymentMethodId"] = paymentID(card)
 	return writeRegistration(ctx, db, row, card)
 }
-func CardRegistration(ctx context.Context, db *mongo.Database, uid, id string, demo bool, callback *string) (bson.M, int) {
+func CardRegistration(ctx context.Context, db *mongo.Database, uid, id string, demo bool, callback *string, cancel bool) (bson.M, int) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, 400
 	}
 	if callback != nil {
-		if registrationState(*callback) == "pending" {
+		if !demoSimulator(demo) || registrationState(*callback) == "pending" {
 			return nil, 400
 		}
 		lookup, err := store.One[bson.M](db.Collection(registrations).FindOne(ctx, bson.M{"_id": id}, options.FindOne().SetProjection(bson.M{"userId": 1})))
@@ -304,6 +390,10 @@ func CardRegistration(ctx context.Context, db *mongo.Database, uid, id string, d
 		}
 		uid = text(*lookup, "userId")
 	}
+	uid = strings.TrimSpace(uid)
+	if uid == "" {
+		return nil, 400
+	}
 	lock := cardLock(uid)
 	lock.Lock()
 	defer lock.Unlock()
@@ -314,33 +404,50 @@ func CardRegistration(ctx context.Context, db *mongo.Database, uid, id string, d
 	if row == nil {
 		return nil, 404
 	}
-	if !demo && (*row)["status"] == "pending" {
-		return nil, 503
+	if cancel && demo {
+		return nil, 400
 	}
-	return refreshRegistration(ctx, db, *row)
+	result, code := refreshRegistration(ctx, db, *row, demo, cancel)
+	if code == 429 && !cancel && callback == nil {
+		return result, 200
+	}
+	return result, code
 }
 func pendingRegistration(ctx context.Context, db *mongo.Database, uid string, demo bool) (bson.M, error) {
 	filter := bson.M{"userId": uid, "status": "pending"}
 	sort := bson.D{{Key: "createdAtIso", Value: -1}}
-	if demoSimulator(demo) {
-		rows, err := store.Find[bson.M](ctx, db.Collection(registrations), filter, options.Find().SetSort(sort))
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			// Listing cards remains available when the simulator cannot be reached.
-			_, _ = refreshRegistration(ctx, db, row)
-		}
-	}
 	pending, err := store.One[bson.M](db.Collection(registrations).FindOne(ctx, filter, options.FindOne().SetSort(sort)))
 	if pending == nil {
 		return nil, err
 	}
+	// A user can have one open registration. Live polling belongs to the
+	// authenticated status endpoint, including when Cards is reopened.
+	deadline := util.ParseInstant(text(*pending, "expiresAtIso"))
+	if demoSimulator(demo) || deadline == nil || !deadline.After(time.Now()) {
+		if result, code := refreshRegistration(ctx, db, *pending, demo, false); code == 200 && result["status"] != "pending" {
+			return nil, nil
+		}
+	}
 	return *pending, nil
 }
-func BeginRegistration(ctx context.Context, db *mongo.Database, uid string, demo bool, provider, replaces string) (bson.M, *PaymentError) {
-	if !demoSimulator(demo) {
+func cardCapacity(ctx context.Context, db *mongo.Database, uid string) int {
+	n, err := db.Collection(cards).CountDocuments(ctx, bson.M{"userId": uid, "status": "active"}, options.Count().SetLimit(int64(len(artworkKeys))))
+	if err != nil {
+		return 503
+	}
+	if n >= int64(len(artworkKeys)) {
+		return 409
+	}
+	return 200
+}
+
+func BeginRegistration(ctx context.Context, db *mongo.Database, uid string, demo bool, provider, replaces, title string) (bson.M, *PaymentError) {
+	if demo && !demoSimulator(demo) || !demo && !livePaymentsEnabled() {
 		return nil, paymentFailure(503)
+	}
+	uid = strings.TrimSpace(uid)
+	if uid == "" {
+		return nil, paymentFailure(400)
 	}
 	lock := cardLock(uid)
 	lock.Lock()
@@ -359,30 +466,37 @@ func BeginRegistration(ctx context.Context, db *mongo.Database, uid string, demo
 		}
 		return nil, failure
 	}
+	processor, code := registrationProcessor(ctx, db, demo, active)
+	if code != 200 {
+		return nil, paymentFailure(code)
+	}
 	replaces = strings.TrimSpace(replaces)
 	if replaces != "" {
 		if _, status := userCard(ctx, db, uid, replaces, true); status != 200 {
 			return nil, paymentFailure(status)
 		}
-	} else {
-		n, err := db.Collection(cards).CountDocuments(ctx, bson.M{"userId": uid, "status": "active"}, options.Count().SetLimit(int64(len(artworkKeys))))
-		if err != nil {
-			return nil, paymentFailure(503)
-		}
-		if n >= int64(len(artworkKeys)) {
-			return nil, paymentFailure(409)
-		}
+	} else if status := cardCapacity(ctx, db, uid); status != 200 {
+		return nil, paymentFailure(status)
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	id := "pmreg_" + util.UUID()
-	row := bson.M{"_id": id, "version": int64(0), "userId": uid, "provider": active, "status": "pending", "createdAtIso": util.ISO(now), "updatedAtIso": util.ISO(now), "expiresAtIso": util.ISO(now.Add(registrationTTL()))}
+	deadline := now.Add(registrationTTL())
+	row := bson.M{"_id": id, "version": int64(0), "userId": uid, "provider": active, "status": "pending", "createdAtIso": util.ISO(now), "updatedAtIso": util.ISO(now), "expiresAtIso": util.ISO(deadline)}
 	if replaces != "" {
 		row["replacesPaymentMethodId"] = replaces
+	}
+	request := registrationRequest{ID: id, UserID: uid, Provider: active, Deadline: deadline, Title: title}
+	if !demo {
+		request.Reference = util.UUID()
+		row["registrationReference"] = request.Reference
 	}
 	if _, err := db.Collection(registrations).InsertOne(ctx, row); err != nil {
 		return nil, paymentFailure(503)
 	}
-	gateway, status := simulatorRegistration(ctx, id, bson.M{"registration_id": id, "user_reference": uid, "provider": active, "expires_at": row["expiresAtIso"], "callback_url": os.Getenv("PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL")})
+	gateway, status := processor.startRegistration(ctx, request)
+	if status == 200 && gateway.ExpiresAt != "" {
+		row["expiresAtIso"] = gateway.ExpiresAt
+	}
 	if status != 200 {
 		row["status"] = "failed"
 		_, _ = writeRegistration(ctx, db, row, nil)
@@ -390,6 +504,16 @@ func BeginRegistration(ctx context.Context, db *mongo.Database, uid string, demo
 	}
 	row["gatewayRegistrationId"] = gateway.ID
 	row["gatewayPaymentUrl"] = strings.TrimSpace(gateway.URL)
+	if gateway.Hold != nil {
+		row["verificationHold"] = gateway.Hold
+	}
+	if !demo {
+		if gateway.CancelKey != "" {
+			row["gatewayCancelKey"] = gateway.CancelKey
+		}
+		row["gatewayRedirectUrl"] = gateway.URL
+		row["gatewayActionKey"], row["gatewayPaymentUrl"] = hostedURL(gateway.PublicURL)
+	}
 	row["status"] = registrationState(gateway.Status)
 	result, status := writeRegistration(ctx, db, row, nil)
 	if status != 200 {
@@ -399,6 +523,10 @@ func BeginRegistration(ctx context.Context, db *mongo.Database, uid string, demo
 }
 
 func SavedCards(ctx context.Context, db *mongo.Database, uid string, demo bool, page, size int) (bson.M, int) {
+	uid = strings.TrimSpace(uid)
+	if uid == "" {
+		return nil, 400
+	}
 	lock := cardLock(uid)
 	lock.Lock()
 	defer lock.Unlock()
@@ -415,8 +543,17 @@ func SavedCards(ctx context.Context, db *mongo.Database, uid string, demo bool, 
 				canAdd = cfg.Connected && id != "none"
 			}
 		}
+	} else if !demo {
+		active, err = providerID(ctx, db)
+		if err != nil && err != mongo.ErrNoDocuments {
+			return nil, 503
+		}
+		if active != "" && livePaymentsEnabled() && pending == nil {
+			_, code := resolveGateway(ctx, db, false, active, true)
+			canAdd = code == 200
+		}
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection(cards), bson.M{"userId": uid, "status": bson.M{"$in": bson.A{"active", "expired"}}}, options.Find().SetProjection(bson.M{"providerPaymentMethodRef": 0}))
+	rows, err := store.Find[bson.M](ctx, db.Collection(cards), bson.M{"userId": uid, "status": bson.M{"$in": bson.A{"active", "expired"}}}, options.Find().SetProjection(cardProjection()))
 	if err != nil {
 		return nil, 503
 	}

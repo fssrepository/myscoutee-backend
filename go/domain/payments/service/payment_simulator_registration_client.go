@@ -110,9 +110,16 @@ func SimulatorCallbackAuthorized(header string) bool {
 	return strings.EqualFold(os.Getenv("PAYMENT_SIMULATOR_ENABLED"), "true") && strings.HasPrefix(key, "sk_test_") && subtle.ConstantTimeCompare([]byte(key), []byte(supplied)) == 1
 }
 
-type gatewayRegistration struct {
-	ID, Provider, Status, URL, ProviderToken, Brand, Last4, CardholderName, ExpiresAt string
-	ExpiryMonth, ExpiryYear                                                           int
+type simulatorRegistrar struct{}
+
+func (simulatorRegistrar) startRegistration(ctx context.Context, r registrationRequest) (gatewayRegistration, int) {
+	return simulatorRegistration(ctx, r.ID, bson.M{"registration_id": r.ID, "user_reference": r.UserID, "provider": r.Provider, "expires_at": util.ISO(r.Deadline), "callback_url": os.Getenv("PAYMENT_SIMULATOR_REGISTRATION_CALLBACK_URL")})
+}
+func (simulatorRegistrar) registration(ctx context.Context, r registrationRequest, cancel bool) (gatewayRegistration, int) {
+	if cancel {
+		return gatewayRegistration{}, 400
+	}
+	return simulatorRegistration(ctx, r.GatewayID, nil)
 }
 
 func simulatorRegistration(ctx context.Context, id string, body any) (gatewayRegistration, int) {

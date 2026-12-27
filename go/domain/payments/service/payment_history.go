@@ -207,7 +207,7 @@ func historyItems(ctx context.Context, db *mongo.Database, uid string, rows []bs
 	if err != nil {
 		return nil, err
 	}
-	methods, err := load(cards, cardIDs, bson.M{"providerPaymentMethodRef": 0})
+	methods, err := load(cards, cardIDs, cardProjection())
 	if err != nil {
 		return nil, err
 	}

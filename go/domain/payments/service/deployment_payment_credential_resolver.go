@@ -20,36 +20,53 @@ type paymentGateway struct {
 
 var gatewayHTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func resolveGateway(ctx context.Context, db *mongo.Database, demo bool, provider string, routing bool) (paymentGateway, int) {
-	provider = strings.ToLower(strings.TrimSpace(provider))
-	g := paymentGateway{provider: provider}
-	switch provider {
-	case "stripe":
-		g.endpoint = "https://api.stripe.com"
-	case "barion":
-		g.endpoint = "https://api.barion.com"
-	default:
-		return paymentGateway{}, 400
+// Demo sessions use the local simulator regardless of the merchant environment.
+func gatewayEndpoint(provider string, demo bool) (string, int) {
+	if provider != "stripe" && provider != "barion" {
+		return "", 400
 	}
-	prefix := "PAYMENT_" + strings.ToUpper(provider) + "_"
 	if demo {
+		prefix := "PAYMENT_" + strings.ToUpper(provider) + "_"
 		if !demoSimulator(demo) || !strings.EqualFold(os.Getenv(prefix+"TEST_GATEWAY_ENABLED"), "true") {
-			return paymentGateway{}, 503
+			return "", 503
 		}
-		g.endpoint = simulatorEndpoint(os.Getenv(prefix + "API_BASE_URL"))
-		if g.endpoint == "" {
-			return paymentGateway{}, 503
+		endpoint := simulatorEndpoint(os.Getenv(prefix + "API_BASE_URL"))
+		if endpoint == "" {
+			return "", 503
 		}
+		return endpoint, 200
+	}
+	if provider == "stripe" {
+		return "https://api.stripe.com", 200
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_BARION_SANDBOX"))) {
+	case "", "false":
+		return barionAPI, 200
+	case "true":
+		return barionTestAPI, 200
+	default:
+		return "", 503
+	}
+}
+
+func resolveGateway(ctx context.Context, db *mongo.Database, demo bool, provider string, routing bool) (paymentProcessor, int) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	endpoint, status := gatewayEndpoint(provider, demo)
+	if status != 200 {
+		return nil, status
+	}
+	g := paymentGateway{provider: provider, endpoint: endpoint}
+	if demo {
 		cfg, status := gatewayConfiguration(ctx)
 		if status != 200 {
-			return paymentGateway{}, status
+			return nil, status
 		}
 		if !cfg.Connected || !strings.EqualFold(strings.TrimSpace(cfg.Provider), provider) {
-			return paymentGateway{}, 503
+			return nil, 503
 		}
 		g.credential = strings.TrimSpace(cfg.Credential)
 		if provider == "stripe" && !strings.HasPrefix(g.credential, "sk_test_") {
-			return paymentGateway{}, 503
+			return nil, 503
 		}
 		g.publicURL = strings.TrimRight(strings.TrimSpace(os.Getenv("PAYMENT_SIMULATOR_APPLICATION_BASE_URL")), "/")
 		g.merchant = strings.TrimSpace(os.Getenv("PAYMENT_SIMULATOR_BARION_MERCHANT_ACCOUNT"))
@@ -64,17 +81,22 @@ func resolveGateway(ctx context.Context, db *mongo.Database, demo bool, provider
 		}
 		err := db.Collection("deploymentConfigurations").FindOne(ctx, bson.M{"_id": "deployment-configuration"}, options.FindOne().SetProjection(bson.M{"payment": 1})).Decode(&row)
 		if err != nil && err != mongo.ErrNoDocuments {
-			return paymentGateway{}, 503
+			return nil, 503
 		}
 		p := row.Payment
 		matches := strings.EqualFold(provider, strings.TrimSpace(p.Provider))
+		// New live payments must use the active operator configuration.
+		// Historical settlements can still need a previous provider's key.
+		if routing && (!matches || p.Credential == nil) {
+			return nil, 503
+		}
 		if matches && p.Credential != nil {
 			g.credential, err = (platform.DeploymentSecrets{}).Decrypt("payment-credential/"+provider, *p.Credential)
 			if err != nil {
-				return paymentGateway{}, 503
+				return nil, 503
 			}
 		} else {
-			g.credential = strings.TrimSpace(os.Getenv(prefix + "API_KEY"))
+			g.credential = strings.TrimSpace(os.Getenv("PAYMENT_" + strings.ToUpper(provider) + "_API_KEY"))
 		}
 		if matches {
 			g.publicURL = strings.TrimSpace(p.PublicURL)
@@ -82,7 +104,10 @@ func resolveGateway(ctx context.Context, db *mongo.Database, demo bool, provider
 		}
 	}
 	if g.credential == "" || routing && (g.publicURL == "" || provider == "barion" && g.merchant == "") {
-		return paymentGateway{}, 503
+		return nil, 503
 	}
-	return g, 200
+	if provider == "stripe" {
+		return stripeProcessor{g}, 200
+	}
+	return barionProcessor{g}, 200
 }

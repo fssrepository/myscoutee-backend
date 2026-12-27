@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   server:
-    uses: fssrepository/myscoutee-ci/.github/workflows/server.yml@c35acc7aa48f0d2f810869d76a7cd2bbeef659bf
+    uses: fssrepository/myscoutee-ci/.github/workflows/server.yml@06eb98439c06fb5a6c79c5bb75c1c9e4e7cb3be8

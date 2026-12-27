@@ -134,7 +134,7 @@ func paymentAudit(w http.ResponseWriter, r *http.Request, a account.Accounts, p 
 		return
 	}
 	uid, _ := p.User["userId"].(string)
-	result, err := service.PaymentAudit(r.Context(), a.DB, uid, q.Get("sourceId"), q.Get("paymentSessionId"))
+	result, err := service.PaymentAudit(r.Context(), a.DB, uid, q.Get("sourceId"), q.Get("paymentSessionId"), a.Demo)
 	if err != nil {
 		w.WriteHeader(503)
 		return

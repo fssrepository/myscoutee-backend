@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"strconv"
 	"time"
@@ -31,9 +32,12 @@ func NewWorker(ctx context.Context) (*OutboundRetryWorker, error) {
 	if err != nil || workers < 1 || workers > 10 {
 		return nil, errors.New("retry workers must be between 1 and 10")
 	}
-	delay, err := strconv.Atoi(util.FirstNonBlank(os.Getenv("OUTBOUND_RETRY_INITIAL_DELAY_MS"), "60000"))
-	if err != nil || delay <= 0 {
-		return nil, errors.New("retry delay must be positive")
+	// The last scheduled delay is the largest. It must still fit in a
+	// duration after doubling once for each preceding retry.
+	const maxInitialMillis = int64(math.MaxInt64/time.Millisecond) >> (MaxAttempts - 2)
+	delay, err := strconv.ParseInt(util.FirstNonBlank(os.Getenv("OUTBOUND_RETRY_INITIAL_DELAY_MS"), "60000"), 10, 64)
+	if err != nil || delay <= 0 || delay > maxInitialMillis {
+		return nil, fmt.Errorf("retry delay must be between 1 and %d milliseconds", maxInitialMillis)
 	}
 	return &OutboundRetryWorker{ctx, make(chan struct{}, workers), time.Duration(delay) * time.Millisecond}, nil
 }
@@ -112,7 +116,7 @@ drain:
 		}()
 	}
 	due, err := q.nextDue(ctx)
-	if due.IsZero() || err != nil {
+	if err != nil || due.IsZero() {
 		return due, err
 	}
 	if check := time.Now().Add(time.Second); due.Before(check) {

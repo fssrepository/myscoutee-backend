@@ -159,16 +159,25 @@ func Checkout(ctx context.Context, db *mongo.Database, user bson.M, demo bool, i
 	return session, nil
 }
 
-func configuredProvider(ctx context.Context, db *mongo.Database, demo bool, requested string) (string, bool, *PaymentError) {
+func livePaymentsEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_ENABLE_PAY"))) {
-	case "true":
-		active, err := resolvePaymentProvider(ctx, db, demo, requested)
-		return active, true, err
-	case "", "false":
+	case "", "true":
+		return true
+	}
+	return false
+}
+
+func configuredProvider(ctx context.Context, db *mongo.Database, demo bool, requested string) (string, bool, *PaymentError) {
+	// Never return dummy approvals for operator-configured payments.
+	flag := strings.ToLower(strings.TrimSpace(os.Getenv("PAYMENT_ENABLE_PAY")))
+	if demo && (flag == "false" || flag == "" && !demoSimulator(demo)) {
 		return cmp.Or(strings.ToLower(strings.TrimSpace(requested)), "stripe"), false, nil
-	default:
+	}
+	if !livePaymentsEnabled() {
 		return "", false, paymentFailure(503)
 	}
+	active, err := resolvePaymentProvider(ctx, db, demo, requested)
+	return active, true, err
 }
 func paymentAmount(row bson.M, key string) float64 { return refundAmount(storedAmount(row, key)) }
 func persistPayment(ctx context.Context, db *mongo.Database, payment bson.M, existing bool) int {
@@ -367,7 +376,7 @@ func auditEntries[T any](row bson.M, key string) ([]T, error) {
 	}
 	return result, nil
 }
-func PaymentAudit(ctx context.Context, db *mongo.Database, uid, source, session string) (bson.M, error) {
+func PaymentAudit(ctx context.Context, db *mongo.Database, uid, source, session string, demo bool) (bson.M, error) {
 	uid, source = strings.TrimSpace(uid), strings.TrimSpace(source)
 	if uid == "" || source == "" {
 		return nil, nil
@@ -375,6 +384,11 @@ func PaymentAudit(ctx context.Context, db *mongo.Database, uid, source, session 
 	anchor, err := paymentBySession(ctx, db, session)
 	if err != nil || text(anchor, "userId") != uid || text(anchor, "sourceId") != source {
 		return nil, err
+	}
+	if !demo && livePaymentsEnabled() && (anchor["status"] == "customer_action_required" || anchor["status"] == "authorization_pending") && anchor["gatewayChallenge"] == nil {
+		if err := refreshLiveAuthorization(ctx, db, anchor); err != nil {
+			return nil, err
+		}
 	}
 	row, err := latestRevision(ctx, db, anchor)
 	if err != nil {
@@ -415,15 +429,12 @@ func PaymentAudit(ctx context.Context, db *mongo.Database, uid, source, session 
 	return result, nil
 }
 
-func prepareAuthorization(ctx context.Context, db *mongo.Database, demo bool, provider string, req *dto.CheckoutRequest, id, reference string) (authorizationResult, int) {
+func prepareAuthorization(ctx context.Context, db *mongo.Database, demo bool, provider string, req *dto.CheckoutRequest, id, reference, customer string) (authorizationResult, int) {
 	processor, status := resolveGateway(ctx, db, demo, provider, true)
 	if status != 200 {
 		return authorizationResult{}, status
 	}
-	if provider == "stripe" {
-		return processor.stripePrepare(ctx, req, id, reference)
-	}
-	return processor.barionPrepare(ctx, req, id, reference)
+	return processor.prepare(ctx, req, id, reference, customer)
 }
 
 func compatiblePayment(payment bson.M, req *dto.CheckoutRequest) bool {
@@ -483,7 +494,7 @@ func Pay(ctx context.Context, db *mongo.Database, user bson.M, demo bool, input 
 		if id == "" {
 			return nil, paymentFailure(400)
 		}
-		result, status := prepareAuthorization(ctx, db, demo, provider, req, id, "")
+		result, status := prepareAuthorization(ctx, db, demo, provider, req, id, "", "")
 		if status != 200 {
 			return nil, paymentFailure(status)
 		}
@@ -617,6 +628,7 @@ func AuthorizeCheckout(ctx context.Context, db *mongo.Database, user bson.M, dem
 		}
 		return &dto.CheckoutSession{ID: id, Provider: "dummy", Mode: "dummy", Status: "approved", Amount: req.TotalAmount, Currency: text(payment, "currency")}, nil
 	}
+	customer := text(card, "providerCustomerRef")
 	reference := text(card, "providerPaymentMethodRef")
 	if reference == "" {
 		return nil, paymentFailure(409)
@@ -631,13 +643,21 @@ func AuthorizeCheckout(ctx context.Context, db *mongo.Database, user bson.M, dem
 	status = 503
 	if err == nil {
 		var result authorizationResult
-		result, status = prepareAuthorization(ctx, db, demo, provider, req, id, reference)
+		result, status = prepareAuthorization(ctx, db, demo, provider, req, id, reference, customer)
 		if status == 200 {
 			transition, code := applyGatewayAuthorization(ctx, db, user, id, result, "")
 			if code == 200 {
 				return authorizationSession(transition.payment), nil
 			}
+			if !demo {
+				return nil, paymentFailure(code)
+			}
 			status = code
+		}
+		// A lost response to a saved-card charge is not a decline. Leave the
+		// original reference pending for reconciliation instead of charging again.
+		if !demo && status == 504 {
+			return nil, paymentFailure(status)
 		}
 	}
 	payment["status"], payment["failedAtIso"] = "failed", util.ISO(time.Now())
@@ -705,11 +725,19 @@ func applyGatewayAuthorization(ctx context.Context, db *mongo.Database, user bso
 		if id := text(row, "gatewayAuthorizationId"); id != "" && result.AuthorizationID != "" && id != result.AuthorizationID {
 			return gatewayTransition{}, 409
 		}
+		if result.RequestID != "" && result.RequestID != "myscoutee:"+text(row, "checkoutSessionId") {
+			return gatewayTransition{}, 409
+		}
 		prior := text(row, "status")
 		same := result.AuthorizationID != "" && result.AuthorizationID == text(row, "gatewayAuthorizationId") || result.AuthorizationID == "" && result.CheckoutID != "" && result.CheckoutID == text(row, "gatewaySessionId")
 		ids := accounts.ProfileStrings(row["processedGatewayEventIds"])
 		if eventID != "" && slices.Contains(ids, eventID) || eventID == "" && same && (prior == result.Status || prior == "captured" && result.Status == "authorized") || !allowedGatewayTransition(prior, result.Status) {
 			return gatewayTransition{payment: row, duplicate: true}, 200
+		}
+		if result.Status == "captured" && prior != "captured" {
+			if prior != "authorized" && result.Amount != expected {
+				return gatewayTransition{}, 409
+			}
 		}
 		if eventID != "" {
 			ids = append(ids, eventID)
@@ -722,6 +750,13 @@ func applyGatewayAuthorization(ctx context.Context, db *mongo.Database, user bso
 			row["gatewayAuthorizationId"] = result.AuthorizationID
 		}
 		row["status"], row["gatewayStatus"] = result.Status, result.ProviderStatus
+		if result.Challenge != "" {
+			row["gatewayChallenge"] = result.Challenge
+			row["gatewayActionKey"] = result.ActionKey
+		} else if result.Status != "customer_action_required" {
+			delete(row, "gatewayChallenge")
+			delete(row, "gatewayActionKey")
+		}
 		for k, v := range map[string]string{"gatewayActionUrl": result.ActionURL, "authorizationExpiresAtIso": result.CaptureBeforeISO} {
 			if v = strings.TrimSpace(v); v != "" {
 				row[k] = v

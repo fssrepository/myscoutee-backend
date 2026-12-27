@@ -14,9 +14,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-func RegisterWebhookRetries(worker *delivery.OutboundRetryWorker, stream *changes.Changes, w *controller.WebhookWorker) error {
+func webhookDeliveryHandlers(w *controller.WebhookWorker) (send, outcome delivery.Handler) {
 	rows := w.Registry.DB.Collection(document.IntegrationWebhookDeliveryCollection)
-	send := func(ctx context.Context, task *delivery.OutboundRetryTask) error {
+	send = func(ctx context.Context, task *delivery.OutboundRetryTask) error {
 		var d document.IntegrationWebhookDelivery
 		err := rows.FindOne(ctx, bson.M{"_id": task.Request["deliveryId"]}).Decode(&d)
 		if errors.Is(err, mongo.ErrNoDocuments) {
@@ -47,7 +47,7 @@ func RegisterWebhookRetries(worker *delivery.OutboundRetryWorker, stream *change
 		}
 		return nil
 	}
-	outcome := func(ctx context.Context, task *delivery.OutboundRetryTask) error {
+	outcome = func(ctx context.Context, task *delivery.OutboundRetryTask) error {
 		status := "RETRY"
 		if task.Status == "completed" {
 			status = "SENT"
@@ -64,6 +64,11 @@ func RegisterWebhookRetries(worker *delivery.OutboundRetryWorker, stream *change
 		_, err := rows.UpdateOne(ctx, bson.M{"_id": task.Request["deliveryId"], "attemptCount": bson.M{"$lte": task.AttemptCount}}, update)
 		return err
 	}
+	return send, outcome
+}
+
+func RegisterWebhookRetries(worker *delivery.OutboundRetryWorker, stream *changes.Changes, w *controller.WebhookWorker) error {
+	send, outcome := webhookDeliveryHandlers(w)
 	q, err := worker.Register(stream, w.Registry, "integrationWebhookRetries", "webhook-delivery", send, outcome)
 	if err != nil {
 		return err

@@ -1,0 +1,69 @@
+package service
+
+import (
+	"math"
+	"testing"
+
+	"github.com/fssrepository/myscoutee-server/go/domain/accounts/dto"
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
+
+func TestGameCardsSeparateSinglesAndFriendsInCommon(t *testing.T) {
+	s := gameStack{viewer: "me", users: map[string]bson.M{
+		"me": {}, "friend": {"name": "Sam", "affinity": 5.0}, "other": {"name": "Ben", "affinity": 2.0},
+		"alice": {"name": "Alice", "affinity": 4.0}, "new": {"name": "New"}, "rated": {},
+	}, neighbors: map[string]map[string]bool{"me": {"friend": true, "other": true}, "alice": {"other": true, "friend": true}},
+		rated: map[string]bool{"rated": true}, events: map[string]string{gamePair("me", "friend"): "Workshop"}}
+	ids := []string{"new", "alice", "rated"}
+	var got []rankedCard
+	collect := func(c dto.UserGameSocialCard, score float64) { got = append(got, rankedCard{c, score}) }
+	s.suggestions("single", ids, "", "", collect)
+	if len(got) != 1 || got[0].card.UserID != "new" {
+		t.Fatalf("single %+v", got)
+	}
+	got = nil
+	s.suggestions("friends-in-common", ids, "alice", "sam", collect)
+	if len(got) != 1 {
+		t.Fatalf("mutual contacts %+v", got)
+	}
+	c := got[0].card
+	if c.UserID != "alice" || *c.BridgeCount != 2 || *c.BridgeUserID != "friend" || *c.EventName != "Workshop" || got[0].score != 2000009 {
+		t.Fatalf("bridge %+v", got[0])
+	}
+	got = nil
+	s.suggestions("friends-in-common", ids, "alice", "ben", collect)
+	if len(got) != 0 {
+		t.Fatal("ignored right-hand filter")
+	}
+}
+
+func TestPairSuggestionsExcludeExistingAndRatedPairs(t *testing.T) {
+	s := gameStack{viewer: "me", users: map[string]bson.M{"me": {}, "a": {"gender": "man", "affinity": 3.0}, "b": {"gender": "woman", "affinity": 2.0}, "c": {}},
+		neighbors: map[string]map[string]bool{"a": {"c": true}, "c": {"a": true}}, pairs: map[string]bool{gamePair("b", "c"): true}}
+	for _, mode := range []string{"separated-friends", "pair"} {
+		var got []dto.UserGameSocialCard
+		s.suggestPairs(mode, []string{"c", "b", "a"}, "", "", func(c dto.UserGameSocialCard, _ float64) { got = append(got, c) })
+		if len(got) != 1 || gamePair(got[0].UserID, *got[0].SecondaryUserID) != "a:b" {
+			t.Fatalf("%s %+v", mode, got)
+		}
+		if mode == "separated-friends" && (*got[0].BridgeCount != 2 || *got[0].EventName != "Separated friends") {
+			t.Fatal("missing social context")
+		}
+	}
+}
+
+func TestGameCardRankingHandlesInvalidScoresAndTies(t *testing.T) {
+	for _, n := range []float64{-1, math.Inf(1), math.NaN()} {
+		if gameAffinity(bson.M{"affinity": n}) != 0 {
+			t.Fatalf("invalid affinity %v", n)
+		}
+	}
+	a, b := rankedCard{dto.UserGameSocialCard{ID: "a"}, 1}, rankedCard{dto.UserGameSocialCard{ID: "b"}, 1}
+	if compareGameCards(a, b) >= 0 || compareGameCards(b, a) <= 0 {
+		t.Fatal("ties must break by ID")
+	}
+	b.score = 2
+	if compareGameCards(a, b) <= 0 {
+		t.Fatal("higher score sorted last")
+	}
+}

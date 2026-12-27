@@ -14,6 +14,8 @@ import (
 // Match the API contract pinned by stripe-java 24.0.0.
 const stripeVersion = "2023-10-16"
 
+type stripeProcessor struct{ paymentGateway }
+
 type stripeIntent struct {
 	ID, Status, Currency string
 	Amount               int64
@@ -66,7 +68,7 @@ func (intent stripeIntent) authorization(checkoutID string) (authorizationResult
 	}
 	return authorizationResult{Provider: "stripe", CheckoutID: checkoutID, AuthorizationID: intent.ID, Status: status, Amount: amount, Currency: intent.Currency, ActionURL: intent.NextAction.Redirect.URL, ProviderStatus: intent.Status}, 200
 }
-func (g paymentGateway) stripe(ctx context.Context, path string, params url.Values, key string, result any) int {
+func (g stripeProcessor) stripe(ctx context.Context, path string, params url.Values, key string, result any) int {
 	if g.provider != "stripe" {
 		return 503
 	}
@@ -83,7 +85,7 @@ func (g paymentGateway) stripe(ctx context.Context, path string, params url.Valu
 	}
 	return g.request(ctx, method, "/v1/"+path, params.Encode(), headers, result)
 }
-func (g paymentGateway) stripePrepare(ctx context.Context, req *dto.CheckoutRequest, session, reference string) (authorizationResult, int) {
+func (g stripeProcessor) prepare(ctx context.Context, req *dto.CheckoutRequest, session, reference, customer string) (authorizationResult, int) {
 	session, reference = strings.TrimSpace(session), strings.TrimSpace(reference)
 	if session == "" || g.publicURL == "" {
 		return authorizationResult{}, 400
@@ -97,6 +99,9 @@ func (g paymentGateway) stripePrepare(ctx context.Context, req *dto.CheckoutRequ
 	}
 	success := g.publicURL + "/game?payment=success&session_id="
 	if reference != "" {
+		if g.endpoint == "https://api.stripe.com" && customer == "" {
+			return authorizationResult{}, 409
+		}
 		amount, ok := stripeMinor(req.TotalAmount, req.Currency)
 		if !ok {
 			return authorizationResult{}, 400
@@ -104,11 +109,21 @@ func (g paymentGateway) stripePrepare(ctx context.Context, req *dto.CheckoutRequ
 		values.Set("amount", amount)
 		values.Set("currency", strings.ToLower(req.Currency))
 		values.Set("payment_method", reference)
+		if customer != "" {
+			values.Set("customer", customer)
+		}
 		values.Set("payment_method_types[0]", "card")
 		values.Set("confirm", "true")
 		values.Set("return_url", success+session)
 		var intent stripeIntent
-		if status := g.stripe(ctx, "payment_intents", values, "myscoutee:authorization:"+session, &intent); status != 200 {
+		key := "myscoutee:authorization:" + session
+		status := g.stripe(ctx, "payment_intents", values, key, &intent)
+		if status == 504 && ctx.Err() == nil {
+			// Recover a lost response using Stripe's original idempotency key.
+			intent = stripeIntent{}
+			status = g.stripe(ctx, "payment_intents", values, key, &intent)
+		}
+		if status != 200 {
 			return authorizationResult{}, status
 		}
 		return intent.authorization(intent.ID)
@@ -147,7 +162,7 @@ func (g paymentGateway) stripePrepare(ctx context.Context, req *dto.CheckoutRequ
 func stripeResource(id string) bool {
 	return id != "" && id != "." && id != ".." && url.PathEscape(id) == id
 }
-func (g paymentGateway) stripeIntent(ctx context.Context, checkout, id, operation, key string, amount *float64) (authorizationResult, int) {
+func (g stripeProcessor) authorization(ctx context.Context, checkout, id, operation, key string, amount *float64) (authorizationResult, int) {
 	id = strings.TrimSpace(id)
 	if !stripeResource(id) {
 		return authorizationResult{}, 400
@@ -187,7 +202,7 @@ func (g paymentGateway) stripeIntent(ctx context.Context, checkout, id, operatio
 	}
 	return updated.authorization("")
 }
-func (g paymentGateway) stripeRefund(ctx context.Context, id, refundID string, amount float64, currency, key string) (refundResult, int) {
+func (g stripeProcessor) refund(ctx context.Context, id, refundID string, amount float64, currency, key string) (refundResult, int) {
 	var values url.Values
 	path := "refunds"
 	if refundID == "" {

@@ -25,7 +25,9 @@ func RegisterMethods(mux *http.ServeMux, a *auth.Auth, demo *mongo.Database) {
 	}
 	handle("GET /payment-methods", listCards)
 	handle("POST /payment-methods/summary-currency", summaryCurrency)
-	handle("POST /payment-methods/registrations", beginRegistration)
+	handle("POST /payment-methods/registrations", beginRegistration(a))
+	mux.HandleFunc("GET /payment-methods/hosted", hostedPayment(a))
+	mux.HandleFunc("POST /payment-methods/hosted", hostedPayment(a))
 	handle("GET /payment-methods/history", history)
 	handle("POST /payment-methods/history/cash", recordReceipt)
 	handle("DELETE /payment-methods/history/cash/{paymentId}", deleteReceipt)
@@ -40,6 +42,7 @@ func RegisterMethods(mux *http.ServeMux, a *auth.Auth, demo *mongo.Database) {
 		history(w, r, a, p, uid)
 	})
 	handle("GET /payment-methods/registrations/{registrationId}", refreshRegistration)
+	handle("DELETE /payment-methods/registrations/{registrationId}", refreshRegistration)
 	handle("DELETE /payment-methods/{paymentMethodId}", deleteCard)
 	mux.HandleFunc("POST /payment-methods/registrations/callback", func(w http.ResponseWriter, r *http.Request) {
 		if !service.SimulatorCallbackAuthorized(r.Header.Get("Authorization")) {
@@ -54,7 +57,7 @@ func RegisterMethods(mux *http.ServeMux, a *auth.Auth, demo *mongo.Database) {
 			w.WriteHeader(400)
 			return
 		}
-		_, status := service.CardRegistration(r.Context(), demo, "", req.RegistrationID, true, &req.Status)
+		_, status := service.CardRegistration(r.Context(), demo, "", req.RegistrationID, true, &req.Status, false)
 		w.WriteHeader(status)
 	})
 }
@@ -114,24 +117,32 @@ func summaryCurrency(w http.ResponseWriter, r *http.Request, a account.Accounts,
 	}
 	bootstrap.JSON(w, 200, req)
 }
-func beginRegistration(w http.ResponseWriter, r *http.Request, a account.Accounts, _ *account.Principal, uid string) {
-	var req struct {
-		Provider string `json:"provider"`
-		Replaces string `json:"replacesPaymentMethodId"`
+func beginRegistration(authn *auth.Auth) func(http.ResponseWriter, *http.Request, account.Accounts, *account.Principal, string) {
+	return func(w http.ResponseWriter, r *http.Request, a account.Accounts, _ *account.Principal, uid string) {
+		var req struct {
+			Provider string `json:"provider"`
+			Replaces string `json:"replacesPaymentMethodId"`
+		}
+		if json.NewDecoder(r.Body).Decode(&req) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		var title string
+		if !a.Demo {
+			if label := authn.RequestMessage(a.DB, r, "payment.registration.title"); label != nil {
+				title = *label
+			}
+		}
+		result, failure := service.BeginRegistration(r.Context(), a.DB, uid, a.Demo, req.Provider, req.Replaces, title)
+		if failure != nil {
+			paymentFailure(w, failure)
+			return
+		}
+		bootstrap.JSON(w, 200, result)
 	}
-	if json.NewDecoder(r.Body).Decode(&req) != nil {
-		w.WriteHeader(400)
-		return
-	}
-	result, failure := service.BeginRegistration(r.Context(), a.DB, uid, a.Demo, req.Provider, req.Replaces)
-	if failure != nil {
-		paymentFailure(w, failure)
-		return
-	}
-	bootstrap.JSON(w, 200, result)
 }
 func refreshRegistration(w http.ResponseWriter, r *http.Request, a account.Accounts, _ *account.Principal, uid string) {
-	result, status := service.CardRegistration(r.Context(), a.DB, uid, r.PathValue("registrationId"), a.Demo, nil)
+	result, status := service.CardRegistration(r.Context(), a.DB, uid, r.PathValue("registrationId"), a.Demo, nil, r.Method == http.MethodDelete)
 	if status != 200 {
 		w.WriteHeader(status)
 		return

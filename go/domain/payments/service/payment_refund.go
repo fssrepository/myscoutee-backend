@@ -126,18 +126,7 @@ func captureRefundReceipt(ctx context.Context, db *mongo.Database, demo bool, in
 	if intent["gatewayRefundStatus"] == "pending" {
 		lookup = text(intent, "gatewayRefundId")
 	}
-	var result refundResult
-	switch provider {
-	case "stripe":
-		result, status = g.stripeRefund(ctx, authorization, lookup, amount, currency, key)
-	case "barion":
-		if lookup != "" {
-			return 503
-		}
-		result, status = g.barionRefund(ctx, authorization, amount, currency, key)
-	default:
-		return 503
-	}
+	result, status := g.refund(ctx, authorization, lookup, amount, currency, key)
 	if status != 200 {
 		return status
 	}
@@ -226,12 +215,7 @@ func settleAuthorization(ctx context.Context, db *mongo.Database, user, current 
 		action = "capture"
 		capture = new(price.RoundMoney(paid - amount))
 	}
-	var result authorizationResult
-	if provider == "stripe" {
-		result, code = g.stripeIntent(ctx, "", authID, action, key, capture)
-	} else {
-		result, code = g.barionAuthorization(ctx, authID, action, key, capture)
-	}
+	result, code := g.authorization(ctx, "", authID, action, key, capture)
 	if code != 200 {
 		return nil, code
 	}
@@ -311,7 +295,8 @@ const changedTermsRule = "event-terms-changed"
 const changedTermsNote = "Changed event terms: full remaining refund."
 
 func RequestRefund(ctx context.Context, db *mongo.Database, outbox notify.NotificationDelivery, actor, id string, changedTerms bool) (bson.M, int) {
-	if actor == "" {
+	actor, id = strings.TrimSpace(actor), strings.TrimSpace(id)
+	if actor == "" || id == "" {
 		return nil, 400
 	}
 	lock := cardLock(id)
@@ -398,6 +383,7 @@ func completeEventCancellation(ctx context.Context, db *mongo.Database, demo boo
 }
 
 func ApproveRefund(ctx context.Context, db *mongo.Database, outbox notify.NotificationDelivery, actor, id string, demo bool) (bson.M, int) {
+	actor = strings.TrimSpace(actor)
 	if actor == "" {
 		return nil, 400
 	}
