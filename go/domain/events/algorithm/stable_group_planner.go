@@ -9,26 +9,117 @@ import (
 )
 
 // StableGroupPlanner keeps the strongest observation for each undirected pair.
-type StableGroupPlanner map[string]map[string]float64
+type StableGroupPlanner struct {
+	Weights map[string]map[string]float64
+	Blocked Pairs
+	Met     Pairs
+	Genders map[string]string
+}
+
+type Pairs map[string]map[string]bool
+
+func (pairs Pairs) Add(a, b string) {
+	if a == b || a == "" || b == "" {
+		return
+	}
+	if pairs[a] == nil {
+		pairs[a] = map[string]bool{}
+	}
+	if pairs[b] == nil {
+		pairs[b] = map[string]bool{}
+	}
+	pairs[a][b], pairs[b][a] = true, true
+}
+
+// Restrict only this batch. The stored affinities remain intact.
+func (p *StableGroupPlanner) Restrict(blocked, met Pairs) {
+	p.Blocked, p.Met = blocked, met
+	if met != nil {
+		for a, neighbors := range p.Weights {
+			for b := range neighbors {
+				if !met[a][b] {
+					delete(neighbors, b)
+				}
+			}
+		}
+	}
+	for a, neighbors := range blocked {
+		for b := range neighbors {
+			delete(p.Weights[a], b)
+		}
+	}
+}
+
+func (p StableGroupPlanner) Compatible(id string, group []string, departing string) bool {
+	if len(p.Blocked[id]) == 0 && p.Met == nil {
+		return true
+	}
+	for _, other := range group {
+		if other != departing && (p.Blocked[id][other] || p.Met != nil && !p.Met[id][other]) {
+			return false
+		}
+	}
+	return true
+}
+
+func GenderQuota(size int, extra bool) int {
+	if extra {
+		return (size + 1) / 2
+	}
+	return size / 2
+}
+
+func (p StableGroupPlanner) ValidPairs(group []string) bool {
+	if len(p.Blocked) == 0 && p.Met == nil {
+		return true
+	}
+	for i, id := range group {
+		if !p.Compatible(id, group[:i], "") {
+			return false
+		}
+	}
+	return true
+}
+
+func (p StableGroupPlanner) Valid(group []string) bool {
+	if !p.ValidPairs(group) {
+		return false
+	}
+	if p.Genders == nil {
+		return true
+	}
+	men, women := 0, 0
+	for _, id := range group {
+		switch p.Genders[id] {
+		case "man":
+			men++
+		case "woman":
+			women++
+		default:
+			return false
+		}
+	}
+	return min(men, women) >= GenderQuota(len(group), false)
+}
 
 func NewPlanner(snapshot *api.GraphSnapshot) StableGroupPlanner {
-	p := StableGroupPlanner{}
+	p := StableGroupPlanner{Weights: map[string]map[string]float64{}}
 	for _, id := range snapshot.Users {
-		p[id] = map[string]float64{}
+		p.Weights[id] = map[string]float64{}
 	}
 	for _, edge := range snapshot.Edges {
 		a, b := edge.Left, edge.Right
 		if a == b || a == "" || b == "" || edge.Weight <= 0 {
 			continue
 		}
-		if p[a] == nil {
-			p[a] = map[string]float64{}
+		if p.Weights[a] == nil {
+			p.Weights[a] = map[string]float64{}
 		}
-		if p[b] == nil {
-			p[b] = map[string]float64{}
+		if p.Weights[b] == nil {
+			p.Weights[b] = map[string]float64{}
 		}
-		weight := max(p[a][b], edge.Weight)
-		p[a][b], p[b][a] = weight, weight
+		weight := max(p.Weights[a][b], edge.Weight)
+		p.Weights[a][b], p.Weights[b][a] = weight, weight
 	}
 	return p
 }
@@ -45,20 +136,20 @@ type inviteScore struct {
 func (p StableGroupPlanner) PlanInviteBatch(candidates, locked []string, limit int) []string {
 	anchors, pool := map[string]int{}, map[string]int{}
 	for i, id := range locked {
-		if p[id] != nil {
+		if p.Weights[id] != nil {
 			anchors[id] = i + 1
 		}
 	}
 	for i, id := range candidates {
-		if p[id] != nil && anchors[id] == 0 {
+		if p.Weights[id] != nil && anchors[id] == 0 && p.Compatible(id, locked, "") {
 			pool[id] = i + 1
 		}
 	}
 	scores := map[string]*inviteScore{}
 	for id := range pool {
 		score := &inviteScore{}
-		neighbors := make([]string, 0, len(p[id]))
-		for other := range p[id] {
+		neighbors := make([]string, 0, len(p.Weights[id]))
+		for other := range p.Weights[id] {
 			if anchors[other] > 0 || pool[other] > 0 {
 				neighbors = append(neighbors, other)
 			}
@@ -73,17 +164,29 @@ func (p StableGroupPlanner) PlanInviteBatch(candidates, locked []string, limit i
 		slices.SortFunc(neighbors, func(a, b string) int { return cmp.Compare(position(a), position(b)) })
 		for _, other := range neighbors {
 			if anchors[other] > 0 {
-				score.anchor += p[id][other]
+				score.anchor += p.Weights[id][other]
 			} else {
-				score.degree += p[id][other]
+				score.degree += p.Weights[id][other]
 			}
 		}
 		scores[id] = score
 	}
 	result := []string{}
+	var seats map[string]int
+	if p.Genders != nil {
+		size := limit + len(locked)
+		quota := GenderQuota(size, true)
+		seats = map[string]int{"man": quota, "woman": quota}
+		for _, id := range locked {
+			seats[p.Genders[id]]--
+		}
+	}
 	for len(result) < limit && len(scores) > 0 {
 		best, highest := "", 0.0
 		for id, s := range scores {
+			if seats != nil && seats[p.Genders[id]] <= 0 {
+				continue
+			}
 			if len(result) == 0 && len(anchors) == 0 {
 				if s.degree <= 0 {
 					continue
@@ -101,7 +204,20 @@ func (p StableGroupPlanner) PlanInviteBatch(candidates, locked []string, limit i
 		}
 		result = append(result, best)
 		delete(scores, best)
-		for other, w := range p[best] {
+		if seats != nil {
+			seats[p.Genders[best]]--
+		}
+		for other := range p.Blocked[best] {
+			delete(scores, other)
+		}
+		if p.Met != nil {
+			for other := range scores {
+				if !p.Met[best][other] {
+					delete(scores, other)
+				}
+			}
+		}
+		for other, w := range p.Weights[best] {
 			if s := scores[other]; s != nil {
 				s.selected += w
 			}
@@ -130,7 +246,7 @@ func (p StableGroupPlanner) components(pool []string) []component {
 		delete(available, root)
 		ids := []string{root}
 		for i := 0; i < len(ids); i++ {
-			for other := range p[ids[i]] {
+			for other := range p.Weights[ids[i]] {
 				if available[other] {
 					delete(available, other)
 					ids = append(ids, other)
@@ -149,56 +265,109 @@ func (p StableGroupPlanner) components(pool []string) []component {
 		for _, id := range ids {
 			delete(inside, id)
 			edges := []string{}
-			for other := range p[id] {
+			for other := range p.Weights[id] {
 				if inside[other] {
 					edges = append(edges, other)
 				}
 			}
 			slices.SortFunc(edges, CompareIDs)
 			for _, other := range edges {
-				weight += p[id][other]
+				weight += p.Weights[id][other]
 			}
 		}
 		result = append(result, component{ids, weight})
 	}
-	slices.SortFunc(result, func(a, b component) int {
-		if n := cmp.Compare(len(a.ids), len(b.ids)); n != 0 {
-			return n
-		}
-		if n := cmp.Compare(b.weight, a.weight); n != 0 {
-			return n
-		}
-		return CompareIDs(a.ids[0], b.ids[0])
-	})
+	slices.SortFunc(result, compareComponents)
 	return result
 }
 
-func (p StableGroupPlanner) targetRooms(pool []string, ranges []GroupRange, minimum int) ([][]string, bool) {
+func compareComponents(a, b component) int {
+	if n := cmp.Compare(len(a.ids), len(b.ids)); n != 0 {
+		return n
+	}
+	if n := cmp.Compare(b.weight, a.weight); n != 0 {
+		return n
+	}
+	return CompareIDs(a.ids[0], b.ids[0])
+}
+
+// Removing people can split only their own connected component. Keep the
+// input slice immutable so a failed branch can retry another room size.
+func (p StableGroupPlanner) withoutGroup(parts []component, index int, selected []string) []component {
+	ids := parts[index].ids
+	if len(ids)-len(selected) < 2 {
+		if index == 0 {
+			return parts[1:]
+		}
+		if index == len(parts)-1 {
+			return parts[:index]
+		}
+	}
+	rest := make([]string, 0, len(ids)-len(selected))
+	for _, id := range ids {
+		if !slices.Contains(selected, id) {
+			rest = append(rest, id)
+		}
+	}
+	split := p.components(rest)
+	if len(parts) == 1 {
+		return split
+	}
+	next := make([]component, 0, len(parts)-1+len(split))
+	for i, part := range parts {
+		if i == index {
+			continue
+		}
+		for len(split) > 0 && compareComponents(split[0], part) < 0 {
+			next = append(next, split[0])
+			split = split[1:]
+		}
+		next = append(next, part)
+	}
+	return append(next, split...)
+}
+
+func (p StableGroupPlanner) targetRooms(parts []component, available int, ranges []GroupRange, minimum int) ([][]string, bool) {
 	if len(ranges) == 0 {
 		return [][]string{}, true
 	}
 	r := ranges[0]
 	lower := max(2, r.Min)
 	remaining := minimum - lower
-	for _, c := range p.components(pool) {
-		limit := min(r.Max, len(c.ids), len(pool)-remaining)
+	// Do not enumerate permutations of disconnected rooms when there
+	// cannot be enough usable seats for the remainder of this branch.
+	if len(parts) > 1 {
+		usable := 0
+		for _, part := range parts {
+			usable += len(part.ids)
+			if usable >= minimum {
+				break
+			}
+		}
+		if usable < minimum {
+			return nil, false
+		}
+	}
+	for index, c := range parts {
+		limit := min(r.Max, len(c.ids), available-remaining)
 		if limit < lower {
 			continue
 		}
-		// With no type quotas the selection for a smaller room is a prefix of this batch.
+		// Smaller rooms can reuse the prefix unless a quota changes.
 		selected := p.PlanInviteBatch(c.ids, nil, limit)
 		for size := len(selected); size >= lower; size-- {
-			used := map[string]bool{}
-			for _, id := range selected[:size] {
-				used[id] = true
-			}
-			rest := make([]string, 0, len(pool)-size)
-			for _, id := range pool {
-				if !used[id] {
-					rest = append(rest, id)
+			if p.Genders != nil && !p.Valid(selected[:size]) {
+				smaller := p.PlanInviteBatch(c.ids, nil, size)
+				if len(smaller) < size || !p.Valid(smaller) {
+					continue
 				}
+				selected = smaller
 			}
-			if tail, ok := p.targetRooms(rest, ranges[1:], remaining); ok {
+			if len(ranges) == 1 {
+				return [][]string{slices.Clone(selected[:size])}, true
+			}
+			next := p.withoutGroup(parts, index, selected[:size])
+			if tail, ok := p.targetRooms(next, available-size, ranges[1:], remaining); ok {
 				return append([][]string{slices.Clone(selected[:size])}, tail...), true
 			}
 		}
@@ -210,7 +379,7 @@ func (p StableGroupPlanner) GroupWeight(id string, group []string) float64 {
 	total := 0.0
 	for _, other := range group {
 		if id != other {
-			total += p[id][other]
+			total += p.Weights[id][other]
 		}
 	}
 	return total
@@ -220,11 +389,11 @@ func (p StableGroupPlanner) swapPair(left, right []string, kinds map[string]stri
 	best, i, j := 0.0, -1, -1
 	for a, x := range left {
 		for b, y := range right {
-			if kinds[x] != kinds[y] {
+			if kinds[x] != kinds[y] || p.Genders[x] != p.Genders[y] || !p.Compatible(y, left, x) || !p.Compatible(x, right, y) {
 				continue
 			}
-			gainA := p.GroupWeight(y, left) - p[x][y] - p.GroupWeight(x, left)
-			gainB := p.GroupWeight(x, right) - p[y][x] - p.GroupWeight(y, right)
+			gainA := p.GroupWeight(y, left) - p.Weights[x][y] - p.GroupWeight(x, left)
+			gainB := p.GroupWeight(x, right) - p.Weights[y][x] - p.GroupWeight(y, right)
 			if gainA+gainB > best {
 				best, i, j = gainA+gainB, a, b
 			}
@@ -243,7 +412,7 @@ func (p StableGroupPlanner) PlanGroups(users []string, ranges []GroupRange, kind
 	pool := []string{}
 	seen := map[string]bool{}
 	for _, id := range users {
-		if p[id] != nil && !seen[id] {
+		if p.Weights[id] != nil && !seen[id] && (p.Genders == nil || p.Genders[id] == "man" || p.Genders[id] == "woman") {
 			seen[id] = true
 			pool = append(pool, id)
 		}
@@ -253,22 +422,71 @@ func (p StableGroupPlanner) PlanGroups(users []string, ranges []GroupRange, kind
 	for _, r := range ranges {
 		minimum += max(2, r.Min)
 	}
+	parts := p.components(pool)
 	var groups [][]string
 	for n := len(ranges); n > 0; n-- {
 		if len(pool) >= minimum {
-			if plan, ok := p.targetRooms(pool, ranges[:n], minimum); ok {
+			if plan, ok := p.targetRooms(parts, len(pool), ranges[:n], minimum); ok {
 				groups = plan
 				break
 			}
 		}
 		minimum -= max(2, ranges[n-1].Min)
 	}
+	p.improve(groups, kinds)
+	for _, group := range groups {
+		slices.SortFunc(group, CompareIDs)
+	}
+	return groups
+}
+
+// A strictly improving swap needs a positive edge between the rooms.
+// After a swap, refresh the two assignments and resume in the original order.
+func (p StableGroupPlanner) improve(groups [][]string, kinds map[string]string) {
+	if len(groups) < 2 {
+		return
+	}
+	owner := map[string]int{}
+	update := func(i int) {
+		for _, id := range groups[i] {
+			owner[id] = i
+		}
+	}
+	for i := range groups {
+		update(i)
+	}
+	var neighbors []int
+	seen := make([]int, len(groups))
+	stamp := 0
 	for pass := 0; pass < 5; pass++ {
 		changed := false
 		for i, left := range groups {
-			for _, right := range groups[i+1:] {
-				if p.swapPair(left, right, kinds) {
-					changed = true
+			after := i
+			for after < len(groups)-1 {
+				neighbors = neighbors[:0]
+				stamp++
+				for _, id := range left {
+					for other := range p.Weights[id] {
+						j := owner[other]
+						if j > after && seen[j] != stamp {
+							seen[j] = stamp
+							neighbors = append(neighbors, j)
+						}
+					}
+				}
+				slices.Sort(neighbors)
+				previous := after
+				for _, j := range neighbors {
+					if p.swapPair(left, groups[j], kinds) {
+						update(i)
+						update(j)
+						changed = true
+						after = j
+						break
+					}
+				}
+				if previous == after {
+					break
 				}
 			}
 		}
@@ -276,8 +494,4 @@ func (p StableGroupPlanner) PlanGroups(users []string, ranges []GroupRange, kind
 			break
 		}
 	}
-	for _, group := range groups {
-		slices.SortFunc(group, CompareIDs)
-	}
-	return groups
 }

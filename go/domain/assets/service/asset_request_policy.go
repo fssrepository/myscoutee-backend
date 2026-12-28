@@ -2,11 +2,11 @@ package service
 
 import (
 	"context"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"maps"
@@ -158,6 +158,7 @@ func allowRequestChanges(ctx context.Context, db *mongo.Database, user, before, 
 	}
 	prior, after := requestsByID(assetRequests(before)), requestsByID(assetRequests(patch))
 	var rules *requestPolicies
+	var blocked bool
 	for _, rows := range []map[string]bson.M{after, prior} {
 		for id := range rows {
 			old, next := prior[id], after[id]
@@ -166,11 +167,15 @@ func allowRequestChanges(ctx context.Context, db *mongo.Database, user, before, 
 			}
 			if rules == nil {
 				actor := text(user, "userId")
-				audience, err := loadAssetAudience(ctx, db, []bson.M{before}, actor)
+				audience, err := loadAssetAudience(ctx, db, []bson.M{before}, actor, AssetAccount(user))
 				if err != nil {
 					return false, err
 				}
+				blocked = accounts.PersonalBlockBetween(audience.users[AssetAccount(user)], audience.users[text(before, "ownerUserId")])
 				rules = &requestPolicies{db, user, before, full, audience.canManage(before, actor)}
+			}
+			if blocked && next != nil && !deletedRequest(next) {
+				return false, nil
 			}
 			if ok, err := rules.allows(ctx, old, next); err != nil || !ok {
 				return ok, err

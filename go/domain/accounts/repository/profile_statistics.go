@@ -11,27 +11,31 @@ import (
 )
 
 type ProfileStatistics struct {
+	GameOff                     int64
 	Status, Visibility, Genders map[string]int64
 	Active, Names, GraphGenders map[string]string
 }
 
 // The graph and the profile counters use the same users with different eligibility rules.
 func ReadProfileStatistics(ctx context.Context, db *mongo.Database, group *string) (ProfileStatistics, error) {
-	p := ProfileStatistics{map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]string{}, map[string]string{}, map[string]string{}}
-	cur, err := db.Collection("users").Find(ctx, bson.M{"workspaceGroupId": group}, options.Find().SetProjection(bson.M{"userId": 1, "profileStatus": 1, "status": 1, "hostTier": 1, "name": 1, "gender": 1}))
+	p := ProfileStatistics{0, map[string]int64{}, map[string]int64{}, map[string]int64{}, map[string]string{}, map[string]string{}, map[string]string{}}
+	cur, err := db.Collection("users").Find(ctx, bson.M{"workspaceGroupId": group}, options.Find().SetProjection(bson.M{"userId": 1, "profileStatus": 1, "gameSettings.enabled": 1, "status": 1, "hostTier": 1, "name": 1, "gender": 1}))
 	if err != nil {
 		return p, err
 	}
 	defer cur.Close(ctx)
 	for cur.Next(ctx) {
 		var u struct {
-			ID            store.MongoID `bson:"_id"`
-			UserID        string        `bson:"userId"`
-			ProfileStatus string        `bson:"profileStatus"`
-			Status        string        `bson:"status"`
-			Tier          string        `bson:"hostTier"`
-			Name          string        `bson:"name"`
-			Gender        string        `bson:"gender"`
+			ID           store.MongoID `bson:"_id"`
+			UserID       string        `bson:"userId"`
+			GameSettings struct {
+				Enabled *bool `bson:"enabled"`
+			} `bson:"gameSettings"`
+			ProfileStatus string `bson:"profileStatus"`
+			Status        string `bson:"status"`
+			Tier          string `bson:"hostTier"`
+			Name          string `bson:"name"`
+			Gender        string `bson:"gender"`
 		}
 		if err := cur.Decode(&u); err != nil {
 			return p, err
@@ -61,17 +65,18 @@ func ReadProfileStatistics(ctx context.Context, db *mongo.Database, group *strin
 				status = "inactive"
 			case "F":
 				status = "friends only"
-			case "H":
-				status = "host only"
 			default:
 				status = "public"
 			}
 		}
 		p.Status[status]++
-		if status != "public" && status != "friends only" && status != "host only" {
+		if status != "public" && status != "friends only" {
 			continue
 		}
 		p.Visibility[status]++
+		if u.GameSettings.Enabled != nil && !*u.GameSettings.Enabled {
+			p.GameOff++
+		}
 		if id = cmp.Or(id, string(u.ID)); id != "" {
 			p.Active[id] = status
 		}

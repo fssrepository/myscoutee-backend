@@ -2,9 +2,9 @@ package controller
 
 import (
 	"encoding/json"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"net/http"
 )
 
@@ -35,7 +35,7 @@ func following(w http.ResponseWriter, r *http.Request, a account.Accounts, p *ac
 		w.WriteHeader(400)
 		return
 	}
-	row, status := service.ChangeFollowing(r.Context(), a.DB, uid, q.OrganizerID, q.Followed)
+	row, status := service.ChangeFollowing(r.Context(), a.DB, p.User, q.OrganizerID, q.Followed)
 	if status != 200 {
 		w.WriteHeader(status)
 		return

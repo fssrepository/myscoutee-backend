@@ -14,13 +14,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	platformapi "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platformapi "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
-	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 const planningRule = "promotional-email-planning"
@@ -274,7 +274,7 @@ func (w MessageWorker) planRule(ctx context.Context, job jobs.JobRule, rule bson
 	for _, d := range supported {
 		countries[stageText(d, "countryCode")] = stageText(d, "countryName")
 	}
-	projection := bson.M{"userId": 1, "email": 1, "name": 1, "city": 1, "status": 1, "profileStatus": 1, "partitionKey": 1, "completion": 1, "activities.events": 1, "activities.hosting": 1}
+	projection := bson.M{"userId": 1, "email": 1, "name": 1, "city": 1, "status": 1, "profileStatus": 1, "gameSettings.enabled": 1, "partitionKey": 1, "completion": 1, "activities.events": 1, "activities.hosting": 1}
 	if rule["requireMissingRegisteredDevice"] == true || rule["minInactiveDays"] != nil || rule["maxInactiveDays"] != nil {
 		projection["devices"] = 1
 	}

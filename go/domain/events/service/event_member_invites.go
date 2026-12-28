@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -34,6 +34,36 @@ type InviteResult struct {
 func occupiesCapacity(m bson.M) bool {
 	state := memberStatus(m)
 	return m["organizerOnly"] != true && (state == "accepted" || state == "I" || state == "pending" && invitation(m))
+}
+
+// Only check new invitations. A later block never alters existing memberships.
+func eventInviteParticipants(rows []bson.M) []string {
+	var ids []string
+	for _, row := range rows {
+		if memberStatus(row) == "accepted" || memberStatus(row) == "pending" && invitation(row) {
+			ids = append(ids, memberText(row, "userId"))
+		}
+	}
+	return ids
+}
+
+func eventInviteConflicts(users map[string]bson.M, participants []string) map[string]bool {
+	present := make(map[string]bool, len(participants))
+	for _, id := range participants {
+		present[id] = true
+	}
+	conflicts := map[string]bool{}
+	for id, user := range users {
+		for _, peer := range accounts.ProfileStrings(user["blockedUserIds"]) {
+			if present[id] {
+				conflicts[peer] = true
+			}
+			if present[peer] {
+				conflicts[id] = true
+			}
+		}
+	}
+	return conflicts
 }
 
 func InviteEventMembers(ctx context.Context, db *mongo.Database, user bson.M, id string, ids []string) (InviteResult, int) {
@@ -111,11 +141,27 @@ func persistEventInvites(ctx context.Context, db *mongo.Database, actor, id stri
 	now := util.ISO(time.Now())
 	writes := []mongo.WriteModel{}
 	var managers map[string]bool
-	for _, uid := range util.DistinctIDs(ids) {
+	// A selection or an invite link can predate a block. Check both sides
+	// under the same event lock as the capacity check.
+	targets := util.DistinctIDs(ids)
+	participants := append(eventInviteParticipants(existing), actor)
+	for _, uid := range targets {
+		if byUser[uid] == nil || memberStatus(byUser[uid]) == "deleted" {
+			participants = append(participants, uid)
+		}
+	}
+	profiles, err := memberProfiles(ctx, db, participants, bson.M{"blockedUserIds": 1})
+	if err != nil {
+		return result, 503
+	}
+	conflicts := eventInviteConflicts(profiles, participants)
+	for _, uid := range targets {
 		current := byUser[uid]
 		reason := ""
 		if current != nil && memberStatus(current) != "deleted" {
 			reason = "already-member"
+		} else if profiles[actor] == nil || profiles[uid] == nil || conflicts[uid] {
+			reason = "unknown"
 		} else if total > 0 && len(occupied) >= total && !occupied[uid] {
 			reason = "capacity-full"
 		}

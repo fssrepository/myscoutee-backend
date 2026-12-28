@@ -12,11 +12,11 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 )
 
 func memberID(m bson.M) string {
@@ -199,17 +199,24 @@ func ActivityRoster(ctx context.Context, db *mongo.Database, user bson.M, q dto.
 		return nil, 503
 	}
 	profiles := map[string]bson.M{}
-	cards := map[string]bson.M{}
+	hidden := map[string]bool{}
 	for _, u := range users {
 		uid := memberText(u, "userId")
 		profiles[uid] = u
-		cards[uid] = card(u)
+		hidden[uid] = accounts.PersonalBlockBetween(user, u)
 	}
 	result := []bson.M{}
 	viewer := memberText(user, "userId")
 	for _, m := range rows {
 		uid := memberText(m, "userId")
 		u := profiles[uid]
+		if hidden[uid] {
+			continue
+		}
+		var profile bson.M
+		if u != nil {
+			profile = card(u)
+		}
 		name, initials := memberText(u, "name"), memberText(u, "initials")
 		if u == nil {
 			name = uid
@@ -225,12 +232,18 @@ func ActivityRoster(ctx context.Context, db *mongo.Database, user bson.M, q dto.
 		status, role := memberStatus(m), roleOf(m, resource, managers)
 		source, requestKind, label := memberRequest(m, status)
 		invited := memberText(m, "invitedByUserId")
+		if hidden[invited] || status == "accepted" && m["eventVipInvitation"] != true {
+			invited = ""
+		}
 		action := cmp.Or(memberText(m, "actionAtIso"), now)
 		entry := bson.M{"id": cmp.Or(memberText(m, "syncKey"), memberID(m)), "userId": uid, "name": name, "initials": initials, "gender": gender, "city": memberText(u, "city"), "statusText": label,
-			"role": role, "status": status, "pendingSource": source, "requestKind": requestKind, "invitedByUserId": invited, "invitedByActiveUser": viewer != "" && viewer == invited, "metAtIso": cmp.Or(memberText(m, "metAtIso"), action), "actionAtIso": action, "metWhere": memberText(m, "metWhere"), "avatarUrl": avatar, "profile": cards[uid], "involvements": history[uid], "revision": cmp.Or(memberText(m, "updatedDate"), memberText(m, "actionAtIso"), memberID(m)), "organizerOnly": m["organizerOnly"] == true, "votingEligible": false}
+			"role": role, "status": status, "pendingSource": source, "requestKind": requestKind, "invitedByUserId": invited, "invitedByActiveUser": viewer != "" && viewer == invited, "metAtIso": cmp.Or(memberText(m, "metAtIso"), action), "actionAtIso": action, "metWhere": memberText(m, "metWhere"), "avatarUrl": avatar, "profile": profile, "involvements": history[uid], "revision": cmp.Or(memberText(m, "updatedDate"), memberText(m, "actionAtIso"), memberID(m)), "organizerOnly": m["organizerOnly"] == true, "votingEligible": false}
 		for _, k := range []string{"attendanceStatus", "checkedInAtIso", "checkedInByUserId", "checkedInTicketId", "managerGrantedByUserId"} {
 			entry[k] = nil
 			if value := memberText(m, k); value != "" && (k != "managerGrantedByUserId" || role == "Manager") {
+				if (k == "checkedInByUserId" || k == "managerGrantedByUserId") && hidden[value] {
+					continue
+				}
 				entry[k] = value
 			}
 		}

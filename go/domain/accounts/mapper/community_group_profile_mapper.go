@@ -6,9 +6,9 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func doc(v any) bson.M { d, _ := v.(bson.M); return d }
@@ -37,9 +37,9 @@ func WorkspaceProfile(account bson.M, id string) bson.M {
 		"images": bson.A{}, "languages": bson.A{}, "profileDetails": bson.A{}, "devices": bson.A{},
 		"feedbackCounterReceipts": bson.M{}, "profileSupportWork": bson.A{},
 		"paymentSpentTotals": bson.M{}, "paymentIncomeTotals": bson.M{}, "paymentAllTotals": bson.M{},
-		"cashReceiptReversals": bson.A{}, "contactPermissionCounterVersions": bson.M{}, "contactPermissionContactVersions": bson.M{},
+		"cashReceiptReversals": bson.A{}, "contactPermissionCounterVersions": bson.M{},
 	}
-	for _, field := range strings.Fields("name initials age birthday gender city height physique languages horoscope headline about images locationCoordinates partitionKey profileDetails profileStatus status statusText completion profileFormVersion") {
+	for _, field := range strings.Fields("name initials age birthday gender city height physique languages horoscope headline about images locationCoordinates partitionKey profileDetails gameSettings profileStatus status statusText completion profileFormVersion") {
 		if v := account[field]; v != nil {
 			user[field] = v
 		}

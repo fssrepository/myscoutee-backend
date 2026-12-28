@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func nonblank(s string) *string {
@@ -67,11 +67,10 @@ type assetAudience struct {
 	activeManager          map[string]bool
 }
 
-func loadAssetAudience(ctx context.Context, db *mongo.Database, assets []bson.M, viewer string) (*assetAudience, error) {
+func loadAssetAudience(ctx context.Context, db *mongo.Database, assets []bson.M, users ...string) (*assetAudience, error) {
 	a := &assetAudience{managers: map[[2]string]bool{}, participants: map[[2]string]bool{}, activeManager: map[string]bool{}}
 	byID := map[string]bson.M{}
 	ids := []string{}
-	users := []string{viewer}
 	for _, asset := range assets {
 		id := text(asset, "assetId")
 		if id == "" {
@@ -111,7 +110,7 @@ func loadAssetAudience(ctx context.Context, db *mongo.Database, assets []bson.M,
 			users = append(users, uid)
 		}
 	}
-	a.users, err = summarize(ctx, db, "users", "userId", users, bson.M{"userId": 1, "name": 1, "images": 1, "status": 1, "profileStatus": 1})
+	a.users, err = summarize(ctx, db, "users", "userId", users, bson.M{"userId": 1, "name": 1, "images": 1, "status": 1, "profileStatus": 1, "blockedUserIds": 1})
 	if err != nil {
 		return nil, err
 	}
@@ -443,6 +442,9 @@ func AssetDetail(ctx context.Context, db *mongo.Database, user bson.M, id, event
 	audience, err := loadAssetAudience(ctx, db, []bson.M{row}, viewer)
 	if err != nil {
 		return nil, err
+	}
+	if !same && accounts.PersonalBlockBetween(audience.users[viewer], audience.users[text(row, "ownerUserId")]) {
+		return nil, nil
 	}
 	result, err := audience.detail(row, viewer, time.Now().UnixMilli())
 	result.BorrowWindow = window

@@ -139,9 +139,6 @@ func (owner ProductPurge) References(ctx context.Context, p *accounts.PurgeConte
 	remove := func(collection string, fields ...string) error {
 		return store.DeleteByAnyField(ctx, db, collection, user, fields...)
 	}
-	if err := remove("contactAccessOperations", "actor", "target"); err != nil {
-		return err
-	}
 	if err := owner.run(ctx, p, affinityapi.PurgeRatings, affinity.PurgeRatings); err != nil {
 		return err
 	}

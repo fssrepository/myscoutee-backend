@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -69,17 +69,22 @@ func UpdateContacts(ctx context.Context, db *mongo.Database, actor string, conta
 	if err != nil {
 		return nil, err
 	}
-	return p.Contacts, UpdateContactsCount(ctx, db, actor, len(p.Contacts), "", 0)
+	return p.Contacts, nil
 }
 
-func UpdateContactsCount(ctx context.Context, db *mongo.Database, actor string, n int, key string, version int64) error {
-	q := bson.M{"userId": actor}
-	set := bson.M{"activities": bson.M{"$mergeObjects": bson.A{bson.M{"$ifNull": bson.A{"$activities", bson.M{}}}, bson.M{"contacts": n}}}}
-	if key != "" {
-		field := "contactPermissionContactVersions." + key
-		q["$expr"] = newerContactVersion(field, version)
-		set[field] = version
+func SetContactCount(ctx context.Context, db *mongo.Database, actor string, count int) error {
+	set := bson.M{"activities": bson.M{"$mergeObjects": bson.A{bson.M{"$ifNull": bson.A{"$activities", bson.M{}}}, bson.M{"contacts": count}}}}
+	_, err := db.Collection("users").UpdateOne(ctx, bson.M{"userId": actor}, bson.A{bson.M{"$set": set}})
+	return err
+}
+
+func EnsureContactIndexes(ctx context.Context, db *mongo.Database) error {
+	if _, err := db.Collection("users").Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "blockedUserIds", Value: 1}},
+		Options: options.Index().SetName("users_blocked_user_ids").SetSparse(true),
+	}); err != nil {
+		return err
 	}
-	_, err := db.Collection("users").UpdateOne(ctx, q, bson.A{bson.M{"$set": set}})
+	_, err := db.Collection("navigatorContacts").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "userId", Value: 1}}, Options: options.Index().SetName("navigator_contacts_user_id").SetUnique(true)})
 	return err
 }

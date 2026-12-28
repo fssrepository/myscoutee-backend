@@ -18,6 +18,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
@@ -25,10 +29,6 @@ import (
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type EventScheduler struct {
@@ -42,6 +42,9 @@ type EventScheduler struct {
 }
 
 func EnsurePlanIndex(ctx context.Context, db *mongo.Database) error {
+	if err := store.EnsureIndexes(ctx, db, "userFriendships"); err != nil {
+		return err
+	}
 	_, err := db.Collection("schedulerPlanMarkers").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "syncKey", Value: 1}}, Options: options.Index().SetName("scheduler_plan_marker_sync_key").SetSparse(true).SetUnique(true)})
 	return err
 }
@@ -78,9 +81,10 @@ func recordPlanMarker(ctx context.Context, db *mongo.Database, wrapper, action, 
 }
 
 type priorityEvent struct {
-	event  bson.M
-	locked []string
-	spots  int
+	event    bson.M
+	locked   []string
+	requests []string
+	spots    int
 }
 
 func schedulerEvents(ctx context.Context, db *mongo.Database, filter bson.M, stages bool) ([]bson.M, error) {
@@ -124,7 +128,7 @@ func prioritySnapshot(ctx context.Context, db *mongo.Database, event bson.M) (pr
 		return priorityEvent{}, err
 	}
 	accepted, _ := snapshot["acceptedMemberUserIds"].([]string)
-	pending, _ := snapshot["pendingMemberUserIds"].([]string)
+	requests, _ := snapshot["pendingRequestMemberUserIds"].([]string)
 	invited, _ := snapshot["invitedMemberUserIds"].([]string)
 	spots := accounts.Count(event["capacityTotal"]) - len(accepted)
 	for _, uid := range invited {
@@ -133,8 +137,8 @@ func prioritySnapshot(ctx context.Context, db *mongo.Database, event bson.M) (pr
 		}
 	}
 	locked := append([]string{memberText(event, "creatorUserId")}, accepted...)
-	locked = append(locked, pending...)
-	return priorityEvent{event: event, locked: util.DistinctIDs(locked), spots: max(0, spots)}, nil
+	locked = append(locked, invited...)
+	return priorityEvent{event: event, locked: util.DistinctIDs(locked), requests: requests, spots: max(0, spots)}, nil
 }
 
 func (s EventScheduler) GeneratePriorityPlans(ctx context.Context, outbox jobs.Outbox, client redis.Client, filter bson.M) (int, int) {
@@ -193,7 +197,7 @@ func (s EventScheduler) GeneratePriorityPlans(ctx context.Context, outbox jobs.O
 	if err != nil {
 		return 0, 503
 	}
-	var users []string
+	users := required
 	planners := map[string]algorithm.StableGroupPlanner{}
 	for key, graph := range graphs {
 		planners[key] = algorithm.NewPlanner(graph)
@@ -203,32 +207,49 @@ func (s EventScheduler) GeneratePriorityPlans(ctx context.Context, outbox jobs.O
 	if len(users) == 0 {
 		return 0, 200
 	}
-	profiles, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": users}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "profileStatus": 1, "status": 1}))
+	profiles, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": users}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "profileStatus": 1, "status": 1, "blockedUserIds": 1}))
 	if err != nil {
 		return 0, 503
 	}
 	byID := map[string]bson.M{}
+	blocked := algorithm.Pairs{}
 	for _, u := range profiles {
-		byID[memberText(u, "userId")] = u
+		uid := memberText(u, "userId")
+		byID[uid] = u
+		addProfileBlocks(blocked, uid, u)
+	}
+	for key, planner := range planners {
+		planner.Restrict(blocked, nil)
+		planners[key] = planner
 	}
 	total := 0
 	for _, plan := range plans {
 		event := plan.event
 		campaign := memberText(event, "campaignId")
 		planner := planners[campaign]
-		if len(planner) == 0 {
+		if len(planner.Weights) == 0 {
 			continue
 		}
 		id, creator := memberText(event, "sourceId"), memberText(event, "creatorUserId")
+		excludedIDs := map[string]bool{}
+		for _, uid := range plan.requests {
+			excludedIDs[uid] = true
+		}
+		for _, uid := range disqualified[id] {
+			excludedIDs[uid] = true
+		}
 		candidates := []string{}
-		for uid := range planner {
+		for uid := range planner.Weights {
+			if excludedIDs[uid] {
+				continue
+			}
 			u := byID[uid]
 			if u != nil && u["workspaceGroupId"] == event["workspaceGroupId"] && !slices.Contains([]string{"inactive", "blocked", "deleted"}, memberText(u, "profileStatus")) {
 				candidates = append(candidates, uid)
 			}
 		}
 		slices.SortFunc(candidates, algorithm.CompareIDs)
-		invited := planner.PlanInviteBatch(candidates, append(plan.locked, disqualified[id]...), plan.spots)
+		invited := planner.PlanInviteBatch(candidates, plan.locked, plan.spots)
 		if len(invited) == 0 {
 			continue
 		}
@@ -258,6 +279,7 @@ func (s EventScheduler) GeneratePriorityPlans(ctx context.Context, outbox jobs.O
 
 const inviteRule = "event-auto-inviter"
 const RandomRule = "event-random-groups"
+const MetRule = "event-met-groups"
 
 type eventJob struct {
 	actor                                 string
@@ -306,7 +328,11 @@ func (s EventScheduler) RunTournamentReview(ctx context.Context, registry *jobs.
 }
 
 func (s EventScheduler) RunRandomGroups(ctx context.Context, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat RoomChatSync) error {
-	return runEventJob(ctx, registry, outbox, eventJob{key: RandomRule, started: "admin.jobs.run.detail.scheduled.random.started", completed: "admin.jobs.run.detail.generated.scheduled", failed: "admin.jobs.run.detail.matched.failed", unit: "admin.jobs.table.users", execute: func(box jobs.Outbox, run *jobs.JobRun) (int, error) {
+	return errors.Join(s.runRoomJob(ctx, registry, outbox, syncChat, RandomRule), s.runRoomJob(ctx, registry, outbox, syncChat, MetRule))
+}
+
+func (s EventScheduler) runRoomJob(ctx context.Context, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat RoomChatSync, key string) error {
+	return runEventJob(ctx, registry, outbox, eventJob{key: key, started: "admin.jobs.run.detail.scheduled.random.started", completed: "admin.jobs.run.detail.generated.scheduled", failed: "admin.jobs.run.detail.matched.failed", unit: "admin.jobs.table.users", execute: func(box jobs.Outbox, run *jobs.JobRun) (int, error) {
 		_, affected, err := s.AssignRandomGroups(ctx, box, run, syncChat)
 		return affected, err
 	}})
@@ -327,7 +353,7 @@ func (s EventScheduler) AssignRandomGroups(ctx context.Context, box jobs.Outbox,
 	if ids := util.DistinctIDs(sources); len(ids) > 0 {
 		filter["sourceId"] = bson.M{"$in": ids}
 	}
-	totals := groupTotals{users: map[string]bool{}}
+	totals := groupTotals{users: map[string]bool{}, round: scheduledRoomRound(run)}
 	notices, code := s.generateRandomPlans(ctx, box, nil, filter, false, syncChat, &totals)
 	if code != 200 {
 		return 0, 0, fmt.Errorf("random grouping failed (%d)", code)

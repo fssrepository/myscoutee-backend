@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -34,6 +35,28 @@ func TestGameCardsSeparateSinglesAndFriendsInCommon(t *testing.T) {
 	s.suggestions("friends-in-common", ids, "alice", "ben", collect)
 	if len(got) != 0 {
 		t.Fatal("ignored right-hand filter")
+	}
+}
+
+func TestGameCardsExcludeBlockedBridgeAndPair(t *testing.T) {
+	viewer := bson.M{"userId": "me", "name": "me", "profileStatus": "public", "homeGameRateProjectionVersion": 1, "homeGameRatedUserIds": bson.A{}, "homeGameRatedPairKeys": bson.A{}}
+	db := testdb.Offline(t, testdb.Rows("users", viewer,
+		bson.M{"userId": "a", "name": "a", "profileStatus": "public", "blockedUserIds": bson.A{"b"}},
+		bson.M{"userId": "b", "name": "b", "profileStatus": "public", "affinity": 99},
+		bson.M{"userId": "c", "name": "c", "profileStatus": "public"}),
+		testdb.Rows("userFriendships", bson.M{"leftUserId": "me", "rightUserId": "b"}, bson.M{"leftUserId": "me", "rightUserId": "c"},
+			bson.M{"leftUserId": "b", "rightUserId": "a"}, bson.M{"leftUserId": "c", "rightUserId": "a"}))
+	s, err := loadGameStack(t.Context(), db.DB, viewer, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(db.Commands) != 2 || s.users["a"]["blockedUserIds"] != nil || !s.pairs[gamePair("b", "a")] {
+		t.Fatal("missing exclusion, leaked private data or extra read")
+	}
+	var cards []dto.UserGameSocialCard
+	s.suggestions("friends-in-common", []string{"a"}, "", "", func(c dto.UserGameSocialCard, _ float64) { cards = append(cards, c) })
+	if len(cards) != 1 || *cards[0].BridgeUserID != "c" || *cards[0].BridgeCount != 1 {
+		t.Fatalf("bridges: %+v", cards)
 	}
 }
 

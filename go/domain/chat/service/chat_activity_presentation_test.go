@@ -4,7 +4,10 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
+	eventsDTO "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
+	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -31,6 +34,51 @@ func TestEventChatContext(t *testing.T) {
 	}
 }
 
+func TestEventChatLeaveUsesPageMembers(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("activityMembers",
+		bson.M{"ownerId": "e", "userId": "host", "status": "accepted", "role": "Admin"},
+		bson.M{"ownerId": "e", "userId": "guest", "status": "accepted", "role": "Member", "invitedByUserId": "host"},
+		bson.M{"ownerId": "e", "userId": "invited", "status": "pending"}))
+	var rooms []api.Chat
+	for _, viewer := range []string{"host", "guest", "invited"} {
+		rooms = append(rooms, api.Chat{ChatID: viewer, ChannelType: "mainEvent", OwnerID: "e", OwnerUserID: viewer})
+	}
+	rows, err := PresentPage(t.Context(), db.DB, rooms)
+	if err != nil || len(db.Commands) != 1 || !rows["guest"].CanLeave || rows["host"].CanLeave || rows["invited"].CanLeave {
+		t.Fatalf("leave actions %v, calls %d, err %v", rows, len(db.Commands), err)
+	}
+	if rooms[1].InvitedByUserID != "host" || rooms[0].InvitedByUserID != "" || rooms[2].InvitedByUserID != "" {
+		t.Fatal("only the invited member can target their inviter")
+	}
+}
+
+func TestLinkedChatUsesStoredRosterAndKeepsEventRequestsSeparate(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("activityMembers",
+		bson.M{"ownerId": "e", "userId": "event-member", "status": "accepted"},
+		bson.M{"ownerId": "e", "userId": "guest", "status": "pending"}))
+	records := []api.Chat{{ChatID: "room", ChannelType: "mainEvent", OwnerID: "e", OwnerUserID: "host", MemberIDs: []string{"host", "member"}}}
+	details, err := PresentPage(t.Context(), db.DB, records)
+	if err != nil || !reflect.DeepEqual(records[0].MemberIDs, []string{"host", "member"}) {
+		t.Fatalf("chat roster changed during presentation: %v, %v", records[0].MemberIDs, err)
+	}
+	if got := details["room"].Metrics["members"]; !reflect.DeepEqual(got, metricBucket(2, 1, 0, 0)) {
+		t.Fatalf("member counters: %v", got)
+	}
+	for _, channel := range []string{"mainEvent", "optionalSubEvent", "groupSubEvent"} {
+		row := api.Chat{ChannelType: channel, OwnerID: "e"}
+		page, err := Members(t.Context(), db.DB, &row, nil, "accepted", 0, 10)
+		if page != nil || err != nil || len(db.Commands) != 1 {
+			t.Fatalf("%s should use the Base chat roster without another event read", channel)
+		}
+	}
+	pending := testdb.Offline(t, bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{"hidden"}}}, testdb.Rows("activityMembers", bson.M{"userId": "guest"}))
+	page, err := Members(t.Context(), pending.DB, &records[0], bson.M{"userId": "host", "blockedUserIds": bson.A{"blocked"}}, "pending", 0, 10)
+	if err != nil || page == nil || page.Total != 1 || !reflect.DeepEqual(page.IDs, []string{"guest"}) ||
+		pending.Commands[1].Lookup("filter", "userId", "$nin", "0").StringValue() != "hidden" || pending.Commands[1].Lookup("filter", "userId", "$nin", "1").StringValue() != "blocked" || pending.Commands[1].Lookup("filter", "status").StringValue() != "pending" {
+		t.Fatalf("pending invitations: %v, %v", page, err)
+	}
+}
+
 func TestNonEventChatPreservesStoredMembership(t *testing.T) {
 	for _, channel := range []string{"contact", "supportCase", "appSupport", "groupSupport", "case", "campaign", "serviceEvent"} {
 		t.Run(channel, func(t *testing.T) {
@@ -38,7 +86,7 @@ func TestNonEventChatPreservesStoredMembership(t *testing.T) {
 			if got, err := PresentPage(t.Context(), nil, records); err != nil || got != nil || !reflect.DeepEqual(records[0].MemberIDs, []string{"a", "b"}) {
 				t.Fatalf("unexpected event data %v %v %v", records, got, err)
 			}
-			if members, err := Members(t.Context(), nil, &records[0], "accepted", 0, 10); members != nil || err != nil {
+			if members, err := Members(t.Context(), nil, &records[0], nil, "accepted", 0, 10); members != nil || err != nil {
 				t.Fatalf("event members: %v %v", members, err)
 			}
 		})
@@ -111,5 +159,73 @@ func TestActivityMetricsScopeRequestsAndCountSupplyQuantities(t *testing.T) {
 	group := api.Chat{ChannelType: "groupSubEvent", OwnerID: "e:s:g", OwnerUserID: "viewer"}
 	if got := d.metrics(&group, ownerParts(&group), 2, 1); got["pendingTotal"] != 1 || got["transport"].(bson.M)["capacityMax"] != 0 {
 		t.Fatalf("group inherited sibling requests: %v", got)
+	}
+}
+
+func TestEventChatStatusDoesNotCreateAMissingRoom(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("chats"))
+	c := chats.Chats{Directory: chats.Directory{DB: db.DB}}
+	if err := SyncExistingEventChat(t.Context(), c, bson.M{"sourceId": "event"}, []string{"host"}); err != nil || len(db.Commands) != 1 {
+		t.Fatalf("unexpected room creation: %v, %v", err, db.Commands)
+	}
+}
+
+func TestEventChatReinstatementUsesTheActivePreviewAndOriginalKey(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("chats",
+		bson.M{"_id": "host-key", "id": "room", "ownerUserId": "host", "lastMessage": "missed", "dateIso": "2026-03-10"},
+		bson.M{"_id": "guest-key", "id": "room", "ownerUserId": "guest", "archivedAtIso": "2026-03-08", "lastMessage": "old"},
+	), testdb.Written(2))
+	c := chats.Chats{Directory: chats.Directory{DB: db.DB}}
+	added, err := SyncPublishedMainEventChat(t.Context(), c, bson.M{"sourceId": "event"}, []string{"host", "guest"})
+	if err != nil || !reflect.DeepEqual(added, []string{"guest"}) {
+		t.Fatalf("unexpected returning members: %v, %v", added, err)
+	}
+	filter := db.Commands[0].Lookup("filter").Document()
+	if filter.Lookup("ownerId").StringValue() != "event" || filter.Lookup("channelType").StringValue() != "mainEvent" {
+		t.Fatalf("incorrect room lookup: %v", filter)
+	}
+	guest := db.Commands[1].Lookup("updates", "0").Document()
+	if guest.Lookup("q", "_id").StringValue() != "guest-key" ||
+		guest.Lookup("u", "$setOnInsert", "id").StringValue() != "room" ||
+		guest.Lookup("u", "$set", "ownerId").StringValue() != "event" ||
+		guest.Lookup("u", "$set", "lastMessage").StringValue() != "missed" ||
+		guest.Lookup("u", "$unset", "archivedAtIso").Type == 0 {
+		t.Fatalf("incorrect reactivation: %v", guest)
+	}
+}
+
+func TestLeaveActivityRoomIsScopedAndIdempotent(t *testing.T) {
+	for _, kind := range []string{"subEvent", "group"} {
+		room := bson.M{"_id": "copy", "id": "room", "ownerUserId": "me", "unread": 2, "channelType": Channels[kind]}
+		db := testdb.Offline(t, testdb.Rows("chats", room), testdb.Written(1),
+			bson.D{{Key: "ok", Value: 1}, {Key: "value", Value: room}}, testdb.Written(1), testdb.Rows("chats"))
+		c := chats.Chats{Directory: chats.Directory{DB: db.DB}, Presentation: chats.Presentation{Channels: Channels}}
+		for range 2 {
+			if err := LeaveActivityRooms(t.Context(), c, []eventsDTO.MemberOwner{{Kind: kind, ID: "stage"}}, "me", "now"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		filter := db.Commands[0].Lookup("filter").Document()
+		if len(db.Commands) != 5 || filter.Lookup("$or", "0", "ownerId").StringValue() != "stage" ||
+			filter.Lookup("$or", "0", "channelType").StringValue() != Channels[kind] || filter.Lookup("ownerUserId").StringValue() != "me" ||
+			db.Commands[1].Lookup("updates", "0", "q", "id").StringValue() != "room" ||
+			db.Commands[3].Lookup("updates", "0", "u", "$inc", "activities.chat."+kind).AsInt64() != -2 {
+			t.Fatalf("%s: wrong owner or repeated counter update: %v", kind, db.Commands)
+		}
+	}
+}
+
+func TestJoinActivityRoomOnlyAddsMissingCopies(t *testing.T) {
+	room := bson.M{"_id": "existing", "id": "room", "ownerId": "stage", "channelType": "optionalSubEvent", "ownerUserId": "peer", "memberIds": bson.A{"peer"}, "lastMessage": "welcome", "unread": 4}
+	db := testdb.Offline(t, testdb.Rows("chats", room), testdb.Written(1), testdb.Written(1), testdb.Rows("chats", room), testdb.Rows("chats"))
+	c := chats.Chats{Directory: chats.Directory{DB: db.DB}}
+	for _, id := range []string{"guest", "peer", "other"} {
+		if err := JoinActivityRooms(t.Context(), c, []eventsDTO.MemberOwner{{Kind: "subEvent", ID: "stage"}}, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := db.Commands[2].Lookup("updates", "0", "u", "$setOnInsert").Document()
+	if len(db.Commands) != 5 || add.Lookup("ownerUserId").StringValue() != "guest" || add.Lookup("unread").AsInt64() != 0 || add.Lookup("lastMessage").StringValue() != "welcome" || add.Lookup("memberIds", "1").StringValue() != "guest" {
+		t.Fatal(db.Commands)
 	}
 }

@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	eventapi "github.com/fssrepository/myscoutee-backend/go/domain/events/controller"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	eventapi "github.com/fssrepository/myscoutee-backend/go/domain/events/controller"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
-	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"io"
 	"log"
@@ -21,13 +21,13 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	notify "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/notifications/document"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
-	notify "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 )
 
 func RegisterNotifications(parent context.Context, mux *http.ServeMux, authn *auth.Auth, registries []*jobs.NotificationRuleRegistry, deletions []media.MediaDeletionWorker, chats chat.ChatState, labels map[*mongo.Database]*localization.Cache) {
@@ -144,7 +144,7 @@ func runNotification(ctx, parent context.Context, center notify.AdminNotificatio
 	case payments.RateRule:
 		detail = message("exchange.started")
 		work = func() error { return payments.RefreshExchangeRates(parent, outbox, job.Group, run) }
-	case events.RandomRule:
+	case events.RandomRule, events.MetRule:
 		detail = message("matched.started")
 		work = func() error {
 			syncChat := eventapi.RoomChat(chats.Chats(outbox.DB, outbox.Demo, outbox.Firebase, nil))

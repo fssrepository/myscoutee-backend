@@ -179,12 +179,16 @@ func Page(ctx context.Context, db *mongo.Database, profile bson.M, q PageQuery) 
 	if err != nil {
 		return nil, 503
 	}
-	rows, err := QueryStates(ctx, db, uid)
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, profile)
+	if err != nil {
+		return nil, 503
+	}
+	rows, err := QueryStates(ctx, db, uid, hidden)
 	if err != nil {
 		return nil, 503
 	}
 	state := snapshot(rows)
-	received, err := receivedByEvent(ctx, db, uid, owned)
+	received, err := receivedByEvent(ctx, db, uid, owned, hidden)
 	if err != nil {
 		return nil, 503
 	}
@@ -235,7 +239,7 @@ func Page(ctx context.Context, db *mongo.Database, profile bson.M, q PageQuery) 
 	offset := int64(max(0, q.Page)) * int64(size)
 	start := int(min(int64(len(filtered)), offset))
 	end := min(len(filtered), start+size)
-	evaluationItems, counts, total, status := evaluationWindow(ctx, db, profile, q.CampaignID, filter, max(0, offset-int64(len(filtered))), size-(end-start))
+	evaluationItems, counts, total, status := evaluationWindow(ctx, db, profile, hidden, q.CampaignID, filter, max(0, offset-int64(len(filtered))), size-(end-start))
 	if status != 0 {
 		return nil, status
 	}

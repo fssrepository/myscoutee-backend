@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+func GameEnabled(user bson.M) bool {
+	settings, _ := user["gameSettings"].(bson.M)
+	return settings["enabled"] != false
+}
+
 func ActivityRateVisible(u bson.M) bool {
 	field := func(key string) string { s, _ := u[key].(string); return strings.TrimSpace(s) }
 	if field("userId") == "" || u["operator"] == true {

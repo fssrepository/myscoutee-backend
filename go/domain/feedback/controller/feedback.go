@@ -3,17 +3,18 @@ package controller
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {
@@ -46,7 +47,12 @@ func states(w http.ResponseWriter, r *http.Request, a account.Accounts, p *accou
 	if r.URL.Path == "/feedback/received" {
 		query = service.Received
 	}
-	result, err := query(r.Context(), a.DB, user)
+	hidden, err := account.HiddenPeerIDs(r.Context(), a.DB, p.User)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	result, err := query(r.Context(), a.DB, user, hidden)
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -118,18 +124,32 @@ func evaluation(w http.ResponseWriter, r *http.Request, a account.Accounts, p *a
 		w.WriteHeader(400)
 		return
 	}
-	actor, status := community.Actor(r.Context(), a.DB, p.User)
+	actor, selected, status := community.ActorProfile(r.Context(), a.DB, p.User)
 	if status != 0 {
 		w.WriteHeader(status)
+		return
+	}
+	ids, err := account.HiddenPeerIDs(r.Context(), a.DB, selected)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	hidden, err := service.HiddenEvaluationAccounts(r.Context(), a.DB, ids)
+	if err != nil {
+		w.WriteHeader(503)
 		return
 	}
 	if r.Method == "POST" {
 		outbox := a.Roles().Outbox
 		outbox.Group = groups.BaseIDs[1]
-		w.WriteHeader(service.EvaluationAction(r.Context(), a.DB, actor, r.PathValue("id"), cmd, outbox))
+		w.WriteHeader(service.EvaluationAction(r.Context(), a.DB, actor, r.PathValue("id"), hidden, cmd, outbox))
 		return
 	}
-	result, err := service.EvaluationStats(r.Context(), a.DB, r.PathValue("provider"))
+	if slices.Contains(hidden, r.PathValue("provider")) {
+		w.WriteHeader(404)
+		return
+	}
+	result, err := service.EvaluationStats(r.Context(), a.DB, r.PathValue("provider"), hidden)
 	if err != nil {
 		w.WriteHeader(503)
 		return

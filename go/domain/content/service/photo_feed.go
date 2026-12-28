@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	mediaapi "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/mapper"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	mediaapi "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -182,24 +182,30 @@ func RemoveFeedPost(ctx context.Context, db *mongo.Database, user bson.M, id str
 }
 
 func SaveFeedSeen(ctx context.Context, db *mongo.Database, user bson.M, ids []string, limit int) ([]string, int) {
+	saved, _, code := saveFeedSeen(ctx, db, user, ids, limit)
+	return saved, code
+}
+
+func saveFeedSeen(ctx context.Context, db *mongo.Database, user bson.M, ids []string, limit int) (saved, hidden []string, code int) {
 	if len(ids) == 0 || len(ids) > limit {
-		return nil, 400
+		return nil, nil, 400
 	}
 	known := make(map[string]bool, len(ids))
 	unique := make([]string, 0, len(ids))
 	for _, id := range ids {
 		if !feedUUID.MatchString(id) {
-			return nil, 400
+			return nil, nil, 400
 		}
 		if !known[id] {
 			unique = append(unique, id)
 			known[id] = true
 		}
 	}
-	if repository.MarkSeen(ctx, db, user, unique) != nil {
-		return nil, 503
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, user)
+	if err != nil || repository.MarkSeen(ctx, db, user, unique, hidden) != nil {
+		return nil, nil, 503
 	}
-	return unique, 200
+	return unique, hidden, 200
 }
 
 func parseFeedCursor(raw string) (*dto.FeedCursor, bool) {
@@ -230,13 +236,22 @@ func FeedPage(ctx context.Context, db *mongo.Database, user bson.M, q dto.FeedSy
 	if !valid || !ok || sync && q.Status != "public" {
 		return page, 400
 	}
+	var hidden []string
 	if sync {
-		if _, code := SaveFeedSeen(ctx, db, user, q.SeenPostIDs, 5000); code != 200 {
+		var code int
+		_, hidden, code = saveFeedSeen(ctx, db, user, q.SeenPostIDs, 5000)
+		if code != 200 {
 			return page, code
+		}
+	} else if q.Status == "public" || q.Status == "seen" {
+		var err error
+		hidden, err = accounts.HiddenPeerIDs(ctx, db, user)
+		if err != nil {
+			return page, 503
 		}
 	}
 	limit := max(1, min(50, int(q.PageSize)))
-	posts, err := repository.FeedPage(ctx, db, user, q.Status, lat, lon, cursor, limit+1)
+	posts, err := repository.FeedPage(ctx, db, user, q.Status, hidden, lat, lon, cursor, limit+1)
 	if err != nil {
 		return page, 503
 	}
@@ -257,7 +272,7 @@ func FeedPage(ctx context.Context, db *mongo.Database, user bson.M, q dto.FeedSy
 		page.Context = bson.M{"revision": page.Context["revision"], "counts": page.Context["counts"]}
 	}
 	if q.Status == "public" || q.Status == "seen" {
-		page.Total, err = repository.CountFeed(ctx, db, user, q.Status)
+		page.Total, err = repository.CountFeed(ctx, db, user, q.Status, hidden)
 		if err != nil {
 			return page, 503
 		}

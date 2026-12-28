@@ -16,7 +16,37 @@ type GroupPlan struct {
 	Members []string
 }
 
-func fallbackGroups(users []string, ranges []algorithm.GroupRange) [][]string {
+// Exact assignments can fill seats without an affinity edge. Still respect
+// the same conflicts and quotas when walking candidates in stable order.
+func fallbackMembers(p algorithm.StableGroupPlanner, candidates, locked []string, size int) []string {
+	if len(p.Blocked) == 0 && p.Genders == nil && p.Met == nil {
+		return candidates[:min(size-len(locked), len(candidates))]
+	}
+	selected := slices.Clone(locked)
+	seats := map[string]int{}
+	if p.Genders != nil {
+		seats["man"] = algorithm.GenderQuota(size, true)
+		seats["woman"] = seats["man"]
+		for _, id := range locked {
+			seats[p.Genders[id]]--
+		}
+	}
+	for _, id := range candidates {
+		if len(selected) == size {
+			break
+		}
+		if p.Genders != nil && seats[p.Genders[id]] <= 0 || !p.Compatible(id, selected, "") {
+			continue
+		}
+		selected = append(selected, id)
+		if p.Genders != nil {
+			seats[p.Genders[id]]--
+		}
+	}
+	return selected[len(locked):]
+}
+
+func fallbackGroups(p algorithm.StableGroupPlanner, users []string, ranges []algorithm.GroupRange) [][]string {
 	sorted := slices.Clone(users)
 	slices.SortFunc(sorted, algorithm.CompareIDs)
 	minimum, maximum, n := 0, 0, 0
@@ -36,8 +66,16 @@ func fallbackGroups(users []string, ranges []algorithm.GroupRange) [][]string {
 		if size > len(remaining) {
 			break
 		}
-		result = append(result, remaining[:size:size])
-		remaining = remaining[size:]
+		ids := fallbackMembers(p, remaining, nil, size)
+		if len(ids) < r.Min || !p.Valid(ids) {
+			break
+		}
+		result = append(result, ids)
+		if len(p.Blocked) == 0 && p.Genders == nil && p.Met == nil {
+			remaining = remaining[size:]
+		} else {
+			remaining = slices.DeleteFunc(remaining, func(id string) bool { return slices.Contains(ids, id) })
+		}
 	}
 	return result
 }
@@ -48,7 +86,7 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 	pool := map[string]bool{}
 	remaining := []string{}
 	for _, id := range users {
-		if p[id] != nil && !pool[id] {
+		if p.Weights[id] != nil && !pool[id] {
 			pool[id] = true
 			remaining = append(remaining, id)
 		}
@@ -74,7 +112,7 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 	plans := []GroupPlan{}
 	for _, t := range targets {
 		count := len(t.Locked)
-		if count > t.Range.Max {
+		if count > t.Range.Max || count > 0 && !p.ValidPairs(t.Locked) {
 			continue
 		}
 		if count == 0 {
@@ -87,12 +125,14 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 		if upper > 0 {
 			fill = p.PlanInviteBatch(remaining, t.Locked, upper)
 		}
-		if len(fill) < lower && exact {
-			fill = slices.Clone(remaining)
-			slices.SortFunc(fill, algorithm.CompareIDs)
-			fill = fill[:min(upper, len(fill))]
+		ids := append(slices.Clone(t.Locked), fill...)
+		if exact && (len(fill) < lower || !p.Valid(ids)) {
+			sorted := slices.Clone(remaining)
+			slices.SortFunc(sorted, algorithm.CompareIDs)
+			fill = fallbackMembers(p, sorted, t.Locked, t.Range.Max)
+			ids = append(slices.Clone(t.Locked), fill...)
 		}
-		if len(fill) < lower {
+		if len(fill) < lower || !p.Valid(ids) {
 			continue
 		}
 		used := map[string]bool{}
@@ -100,14 +140,13 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 			used[id] = true
 		}
 		remaining = slices.DeleteFunc(remaining, func(id string) bool { return used[id] })
-		ids := append(slices.Clone(t.Locked), fill...)
 		assigned[t.GroupID] = ids
 		plans = append(plans, GroupPlan{t, ids})
 	}
 	if len(empty) > 0 {
 		groups := p.PlanGroups(remaining, ranges, kinds)
 		if exact && len(groups) != len(empty) {
-			groups = fallbackGroups(remaining, ranges)
+			groups = fallbackGroups(p, remaining, ranges)
 		}
 		for i, ids := range groups {
 			assigned[empty[i].GroupID] = ids
@@ -121,7 +160,7 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 	seen := map[string]bool{}
 	for _, t := range targets {
 		ids := assigned[t.GroupID]
-		if seen[t.GroupID] || len(ids) > 0 && (len(ids) < t.Range.Min || len(ids) > t.Range.Max) {
+		if !p.Valid(ids) || seen[t.GroupID] || len(ids) > 0 && (len(ids) < t.Range.Min || len(ids) > t.Range.Max) {
 			return nil, false
 		}
 		seen[t.GroupID] = true

@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	eventsDTO "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/document"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
@@ -326,45 +328,165 @@ func SyncCaseChat(ctx context.Context, c chats.Chats, id string, item *community
 	return nil
 }
 
+func activityRoomFilter(owners []eventsDTO.MemberOwner) bson.M {
+	conditions := bson.A{}
+	for _, owner := range owners {
+		conditions = append(conditions, bson.M{"ownerId": owner.ID, "channelType": Channels[owner.Kind]})
+	}
+	return bson.M{"$or": conditions}
+}
+
+func LeaveActivityRooms(ctx context.Context, c chats.Chats, owners []eventsDTO.MemberOwner, userID, now string) error {
+	if len(owners) == 0 {
+		return nil
+	}
+	filter := activityRoomFilter(owners)
+	filter["ownerUserId"], filter["archivedAtIso"] = userID, nil
+	rooms, err := store.Find[api.Chat](ctx, c.DB.Collection(api.ChatCollection), filter)
+	if err != nil {
+		return err
+	}
+	for i := range rooms {
+		if err := c.DepartMember(ctx, &rooms[i], now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func restorePreview(fields bson.M, latest *api.Chat) {
+	if latest != nil {
+		fields["lastMessageId"], fields["lastMessage"], fields["lastSenderId"] = latest.LastMessageID, latest.LastMessage, mapper.Nullable(latest.LastSenderID)
+		fields["dateIso"], fields["lastSubjectUserId"] = latest.DateISO, mapper.Nullable(latest.LastSubjectUserID)
+	}
+}
+
+// Join only existing rooms for accepted sub-event and group memberships.
+func JoinActivityRooms(ctx context.Context, c chats.Chats, owners []eventsDTO.MemberOwner, userID string) error {
+	if len(owners) == 0 {
+		return nil
+	}
+	collection := c.DB.Collection(api.ChatCollection)
+	rows, err := store.Find[api.Chat](ctx, collection, activityRoomFilter(owners))
+	if err != nil {
+		return err
+	}
+	latest := map[string]*api.Chat{}
+	owned := map[string]*api.Chat{}
+	for i := range rows {
+		row := &rows[i]
+		if row.OwnerUserID == userID {
+			owned[row.ChatID] = row
+		}
+		if prev := latest[row.ChatID]; row.ArchivedAtISO == "" && (prev == nil || row.DateISO > prev.DateISO) {
+			latest[row.ChatID] = row
+		}
+	}
+	for id, row := range owned {
+		if row.ArchivedAtISO != "" && latest[id] == nil {
+			latest[id] = row
+		}
+	}
+	var writes []mongo.WriteModel
+	for id, room := range latest {
+		row := owned[id]
+		if row != nil && row.ArchivedAtISO == "" {
+			continue
+		}
+		fields := bson.M{"memberIds": []string{userID}}
+		if room.ArchivedAtISO == "" {
+			restorePreview(fields, room)
+			fields["memberIds"] = util.DistinctIDs(append(room.MemberIDs, userID))
+			writes = append(writes, mongo.NewUpdateManyModel().SetFilter(bson.M{"id": id, "archivedAtIso": nil, "memberIds": bson.M{"$ne": userID}}).
+				SetUpdate(bson.M{"$addToSet": bson.M{"memberIds": userID}, "$inc": bson.M{"revision": 1}}))
+		}
+		if row == nil {
+			insert := bson.M{
+				"id": id, "ownerUserId": userID, "unread": 0, "revision": 1,
+				"channelType": room.ChannelType, "ownerId": room.OwnerID, "ownerStatus": room.OwnerStatus,
+				"eventId": room.EventID, "subEventId": room.SubEventID, "groupId": room.GroupID,
+				"title": room.Title, "avatar": room.Avatar,
+				"contextStartAtIso": mapper.Nullable(room.ContextStartAtISO), "contextEndAtIso": mapper.Nullable(room.ContextEndAtISO),
+			}
+			maps.Copy(insert, fields)
+			writes = append(writes, mongo.NewUpdateOneModel().SetFilter(bson.M{"_id": chats.OwnerKey(userID, id)}).
+				SetUpdate(bson.M{"$setOnInsert": insert}).SetUpsert(true))
+		} else {
+			writes = append(writes, mongo.NewUpdateOneModel().SetFilter(bson.M{"_id": row.MongoID, "archivedAtIso": row.ArchivedAtISO}).
+				SetUpdate(bson.M{"$set": fields, "$unset": bson.M{"archivedAtIso": ""}, "$inc": bson.M{"revision": 1}}))
+		}
+	}
+	if len(writes) > 0 {
+		_, err = collection.BulkWrite(ctx, writes)
+	}
+	return err
+}
+
 func SyncMainEventChat(ctx context.Context, c chats.Chats, event bson.M, participants []string) error {
 	_, err := SyncPublishedMainEventChat(ctx, c, event, participants)
 	return err
 }
 
 func SyncPublishedMainEventChat(ctx context.Context, c chats.Chats, event bson.M, participants []string) ([]string, error) {
+	return syncMainEventChat(ctx, c, event, participants, true)
+}
+
+// A departure or a status change must not create a room for an event without a chat.
+func SyncExistingEventChat(ctx context.Context, c chats.Chats, event bson.M, participants []string) error {
+	_, err := syncMainEventChat(ctx, c, event, participants, false)
+	return err
+}
+
+func syncMainEventChat(ctx context.Context, c chats.Chats, event bson.M, participants []string, create bool) ([]string, error) {
 	id := mapper.Text(event, "sourceId")
 	members := util.DistinctIDs(participants)
-	if id == "" || len(members) == 0 {
+	if id == "" {
 		return nil, nil
 	}
 	created := []string{}
 	slices.SortFunc(members, func(a, b string) int { return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b))) })
-	existing, err := c.FindByChatID(ctx, id)
-	if err != nil {
+	// Existing rooms can have a public chat ID independent of their event ID.
+	existing, err := store.Find[api.Chat](ctx, c.DB.Collection(api.ChatCollection), bson.M{"channelType": "mainEvent", "ownerId": id})
+	if err != nil || !create && len(existing) == 0 {
 		return nil, err
 	}
+	chatID := id
+	if len(existing) > 0 {
+		chatID = existing[0].ChatID
+	}
 	owners := make(map[string]*api.Chat, len(existing))
+	var latest *api.Chat
 	for i := range existing {
 		if row := &existing[i]; owners[row.OwnerUserID] == nil {
 			owners[row.OwnerUserID] = row
+			if row.ArchivedAtISO == "" && (latest == nil || row.DateISO > latest.DateISO) {
+				latest = row
+			}
 		}
 	}
 	start, end := mapper.Text(event, "startAtIso"), mapper.Text(event, "endAtIso")
 	now := util.ISO(time.Now())
 	writes := make([]mongo.WriteModel, 0, len(members))
 	for _, uid := range members {
-		key := chats.OwnerKey(uid, id)
-		insert := bson.M{"id": id, "ownerUserId": uid, "unread": 0, "lastMessage": "", "lastSenderId": nil, "dateIso": now}
+		key := chats.OwnerKey(uid, chatID)
+		insert := bson.M{"id": chatID, "ownerUserId": uid, "unread": 0}
 		fields := bson.M{"avatar": cmp.Or(mapper.Text(event, "avatar"), "SY"), "title": cmp.Or(mapper.Text(event, "title"), "Random Room"), "channelType": "mainEvent", "ownerId": id, "eventId": id, "ownerStatus": "A", "memberIds": members, "contextStartAtIso": mapper.Nullable(start), "contextEndAtIso": mapper.Nullable(end)}
 		update := bson.M{"$setOnInsert": insert, "$set": fields, "$unset": bson.M{"subEventId": "", "groupId": "", "distanceKm": "", "distanceMetersExact": "", "supportCase": ""}}
 		// Joining alone does not revise the event window. Message writes own unread and summary fields.
 		current := owners[uid]
+		delete(owners, uid)
 		if current == nil {
 			created = append(created, uid)
 			insert["revision"] = int64(1)
+			insert["lastMessage"], insert["lastSenderId"], insert["dateIso"] = "", nil, now
 		} else {
 			key = current.MongoID
-			if current.ContextStartAtISO != start || current.ContextEndAtISO != end {
+			if current.ArchivedAtISO != "" {
+				created = append(created, uid)
+				update["$unset"].(bson.M)["archivedAtIso"] = ""
+				restorePreview(fields, latest)
+			}
+			if current.ArchivedAtISO != "" || current.ContextStartAtISO != start || current.ContextEndAtISO != end {
 				fields["revision"] = mapper.Revision(current) + 1
 			} else if current.Revision == nil || *current.Revision < 1 {
 				fields["revision"] = int64(1)
@@ -372,26 +494,40 @@ func SyncPublishedMainEventChat(ctx context.Context, c chats.Chats, event bson.M
 		}
 		writes = append(writes, mongo.NewUpdateOneModel().SetFilter(bson.M{"_id": key}).SetUpdate(update).SetUpsert(true))
 	}
-	if _, err = c.DB.Collection(api.ChatCollection).BulkWrite(ctx, writes, options.BulkWrite().SetOrdered(false)); err != nil {
-		return nil, err
+	if len(writes) > 0 {
+		if _, err = c.DB.Collection(api.ChatCollection).BulkWrite(ctx, writes, options.BulkWrite().SetOrdered(false)); err != nil {
+			return nil, err
+		}
 	}
-	return created, removeStaleCopies(ctx, c, existing, members)
+	for _, row := range owners {
+		if row.ArchivedAtISO != "" {
+			continue
+		}
+		if err := c.ArchiveMember(ctx, row, now); err != nil {
+			return nil, err
+		}
+	}
+	return created, nil
 }
 
 func PostSystemMessage(ctx context.Context, c chats.Chats, id, body, kind string) int {
-	return systemMessage(ctx, c, id, body, kind, false)
+	return systemMessage(ctx, c, id, body, kind, "", false)
+}
+
+func PostMemberMessage(ctx context.Context, c chats.Chats, id, userID, action, kind string) int {
+	return systemMessage(ctx, c, id, action, kind, userID, false)
 }
 
 func EnsureInitialSystemMessage(ctx context.Context, c chats.Chats, id, body, kind string) int {
-	return systemMessage(ctx, c, id, body, cmp.Or(strings.TrimSpace(kind), "welcome"), true)
+	return systemMessage(ctx, c, id, body, cmp.Or(strings.TrimSpace(kind), "welcome"), "", true)
 }
 
-func systemMessage(ctx context.Context, c chats.Chats, id, body, kind string, initial bool) int {
+func systemMessage(ctx context.Context, c chats.Chats, id, body, kind, subject string, initial bool) int {
 	id, body = strings.TrimSpace(id), strings.TrimSpace(body)
 	if id == "" || body == "" {
 		return 200
 	}
-	records, err := c.FindByChatID(ctx, id)
+	records, err := store.Find[api.Chat](ctx, c.DB.Collection(api.ChatCollection), bson.M{"channelType": "mainEvent", "ownerId": id, "archivedAtIso": nil})
 	if err != nil {
 		return 503
 	}
@@ -403,7 +539,7 @@ func systemMessage(ctx context.Context, c chats.Chats, id, body, kind string, in
 		return 503
 	}
 	now := time.Now().UTC()
-	m := &document.ChatMessage{ChatID: id, ID: util.UUID(), ClientID: cmp.Or(strings.TrimSpace(kind), "system"), Sender: "System", SenderAvatar: &document.ChatAvatarRecord{Initials: "MS", Gender: "system"}, Text: body, Time: now.Format("3:04 PM"), SentAtISO: util.ISO(now), Mine: new(false), ReadBy: []document.ChatReadAvatarRecord{}, Reactions: []document.ChatMessageReactionRecord{}, Attachments: []document.ChatMessageAttachmentRecord{}}
+	m := &document.ChatMessage{ChatID: records[0].ChatID, SubjectUserID: subject, ID: util.UUID(), ClientID: cmp.Or(strings.TrimSpace(kind), "system"), Sender: "System", SenderAvatar: &document.ChatAvatarRecord{Initials: "MS", Gender: "system"}, Text: body, Time: now.Format("3:04 PM"), SentAtISO: util.ISO(now), Mine: new(false), ReadBy: []document.ChatReadAvatarRecord{}, Reactions: []document.ChatMessageReactionRecord{}, Attachments: []document.ChatMessageAttachmentRecord{}}
 	event, source := "chat.message.system", "system"
 	if initial {
 		m.ID = "system:" + m.ClientID

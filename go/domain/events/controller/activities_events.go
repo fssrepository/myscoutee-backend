@@ -296,6 +296,14 @@ func leaveEvent(w http.ResponseWriter, r *http.Request, a account.Accounts, p *a
 		w.WriteHeader(503)
 		return
 	}
+	if req.RemoveMembershipOnly && result["membershipStatus"] != "unchanged" {
+		counters, code := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), p.User).StoredChatCounters(ctx, plan.Actor)
+		if code != 200 {
+			w.WriteHeader(code)
+			return
+		}
+		result["chats"], result["chatCounters"] = counters["chats"], counters["chatCounters"]
+	}
 	bootstrap.JSON(w, 200, result)
 }
 
@@ -322,7 +330,10 @@ func restoreEvent(w http.ResponseWriter, r *http.Request, a account.Accounts, p 
 	}
 	if joined != nil {
 		chats := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), p.User)
-		if affinity.EventMembersChanged(ctx, a.DB, plan.ID, plan.Actor) != nil || conversations.SyncMainEventChat(ctx, chats, joined.Event, joined.Accepted) != nil || joined.MemberName != "" && conversations.PostSystemMessage(ctx, chats, plan.ID, joined.MemberName+" joined the event.", "member-joined") != 200 {
+		if affinity.EventMembersChanged(ctx, a.DB, plan.ID, plan.Actor) != nil ||
+			conversations.SyncMainEventChat(ctx, chats, joined.Event, joined.Accepted) != nil ||
+			conversations.JoinActivityRooms(ctx, chats, joined.ChildRooms, plan.Actor) != nil ||
+			joined.MemberName != "" && conversations.PostMemberMessage(ctx, chats, plan.ID, plan.Actor, "joined the event.", "member-joined") != 200 {
 			w.WriteHeader(503)
 			return
 		}

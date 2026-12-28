@@ -3,14 +3,14 @@ package service
 import (
 	"cmp"
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -279,15 +279,16 @@ func (s EventScheduler) planMingle(ctx context.Context, db *mongo.Database, even
 		}
 		request.Graph = algorithm.NewPlanner(graph)
 	}
-	if request.Balance {
-		profiles, err := memberProfiles(ctx, db, plan.Members, bson.M{"gender": 1})
-		if err != nil {
-			return plan, mingleStorage()
-		}
-		for uid, u := range profiles {
-			request.Genders[uid] = memberText(u, "gender")
-		}
+	profiles, err := memberProfiles(ctx, db, plan.Members, bson.M{"gender": 1, "blockedUserIds": 1})
+	if err != nil {
+		return plan, mingleStorage()
 	}
+	blocked := algorithm.Pairs{}
+	for uid, u := range profiles {
+		request.Genders[uid] = memberText(u, "gender")
+		addProfileBlocks(blocked, uid, u)
+	}
+	request.Graph.Restrict(blocked, nil)
 	history, err := store.Find[bson.M](ctx, db.Collection(mingleRounds), bson.M{"eventId": id, "status": "COMPLETED"}, options.Find().SetProjection(bson.M{"tables": 1}))
 	if err != nil {
 		return plan, mingleStorage()

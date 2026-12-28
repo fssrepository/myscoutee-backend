@@ -7,11 +7,11 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func Realtime(ctx context.Context, a base.Accounts, p *base.Principal, cursor string) (bson.M, error) {
@@ -48,7 +48,11 @@ func Realtime(ctx context.Context, a base.Accounts, p *base.Principal, cursor st
 	}
 	result["offlineTicketSnapshot"] = bson.M{"items": tickets, "total": ticketTotal}
 	following := doc(u["following"])
-	result["following"] = bson.M{"organizerIds": base.ProfileStrings(following["organizerIds"]), "eventCount": base.Count(following["eventCount"]), "nextExpiryAtIso": following["nextExpiryAtIso"]}
+	organizers, err := visibleOrganizers(ctx, a.DB, text(u, "userId"), base.ProfileStrings(following["organizerIds"]))
+	if err != nil {
+		return nil, err
+	}
+	result["following"] = bson.M{"organizerIds": organizers, "eventCount": base.Count(following["eventCount"]), "nextExpiryAtIso": following["nextExpiryAtIso"]}
 	result["feedCounters"] = bson.M{"revision": 0, "counts": bson.M{}}
 	if feed := doc(u["feedCounters"]); feed != nil {
 		result["feedCounters"] = bson.M{"revision": feed["revision"], "counts": feed["counts"]}

@@ -5,11 +5,11 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
 )
 
 func registerContacts(mux *http.ServeMux, authn *auth.Auth) {
@@ -17,8 +17,6 @@ func registerContacts(mux *http.ServeMux, authn *auth.Auth) {
 	mux.HandleFunc("PUT /navigator/contacts", authn.Require(contacts))
 	mux.HandleFunc("DELETE /navigator/contacts/{contactId}", authn.Require(contacts))
 	mux.HandleFunc("GET /navigator/contacts/{userId}/profile", authn.Require(contactProfile))
-	mux.HandleFunc("GET /navigator/contacts/chat-access", authn.Require(chatAccess))
-	mux.HandleFunc("PUT /navigator/contacts/{userId}/chat-access", authn.Require(chatAccess))
 }
 func contacts(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 	id, _ := p.User["userId"].(string)
@@ -46,26 +44,6 @@ func contactProfile(w http.ResponseWriter, r *http.Request, a account.Accounts, 
 	result, err := service.ContactProfile(r.Context(), a.DB, p.User, r.PathValue("userId"))
 	if err != nil {
 		w.WriteHeader(503)
-		return
-	}
-	bootstrap.JSON(w, 200, result)
-}
-func chatAccess(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
-	id, _ := p.User["userId"].(string)
-	if r.Method == http.MethodPut {
-		var body dto.ContactChatAccessCommand
-		if json.NewDecoder(r.Body).Decode(&body) != nil {
-			w.WriteHeader(400)
-			return
-		}
-		if status := service.ChangeChatAccess(r.Context(), a.Roles().Outbox, id, r.PathValue("userId"), body); status != 200 {
-			w.WriteHeader(status)
-			return
-		}
-	}
-	result, status := service.ChatAccessSnapshot(r.Context(), a.DB, id)
-	if status != 200 {
-		w.WriteHeader(status)
 		return
 	}
 	bootstrap.JSON(w, 200, result)

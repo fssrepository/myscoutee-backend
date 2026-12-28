@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -43,6 +43,7 @@ type statsSnapshot struct {
 	KnownAssets               map[string]string            `bson:"knownAssets"`
 	ActiveAssets              map[string]string            `bson:"activeAssets"`
 	ProfileStatusCounts       map[string]int64             `bson:"profileStatusCounts"`
+	GameOffProfiles           int64                        `bson:"gameOffProfiles"`
 	ProfileVisibilityCounts   map[string]int64             `bson:"profileVisibilityCounts"`
 	ActiveProfileUsers        map[string]string            `bson:"activeProfileUsers"`
 	GraphHealthScore          *int64                       `bson:"graphHealthScore"`
@@ -70,8 +71,8 @@ func (s *statsSnapshot) dashboard(now time.Time, label func(string) string) dto.
 	counters := s.Counters
 	triedUsers := int64(len(s.ActiveUsers))
 	v := s.ProfileVisibilityCounts
-	activeProfileCount := v["public"] + v["friends only"] + v["host only"]
-	caption := strings.NewReplacer("{public}", strconv.FormatInt(v["public"], 10), "{friends}", strconv.FormatInt(v["friends only"], 10), "{host}", strconv.FormatInt(v["host only"], 10)).Replace(label("stats.kpi.profile.visibility.caption"))
+	activeProfileCount := v["public"] + v["friends only"]
+	caption := strings.NewReplacer("{public}", strconv.FormatInt(v["public"], 10), "{friends}", strconv.FormatInt(v["friends only"], 10), "{gameOff}", strconv.FormatInt(s.GameOffProfiles, 10)).Replace(label("stats.kpi.profile.visibility.caption"))
 	onboardingProfiles, inactiveProfiles := s.ProfileStatusCounts["onboarding"], s.ProfileStatusCounts["inactive"]
 	knownProfiles := max(1, statsTotal(s.ProfileStatusCounts))
 	var activeUsers7d, activeUsers30d, returningUsers int64

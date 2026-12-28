@@ -63,24 +63,27 @@ func PresentPage(ctx context.Context, db *mongo.Database, records []api.Chat) (m
 		if key.kind == "" || chat.OwnerID == "" {
 			continue
 		}
-		var ids []string
 		accepted, pending := 0, 0
+		canLeave := false
 		for _, row := range data.members[[2]string{key.kind, chat.OwnerID}] {
 			switch strings.ToLower(mapper.Text(row, "status")) {
 			case "accepted":
 				accepted++
-				ids = append(ids, mapper.Text(row, "userId"))
+				if mapper.Text(row, "userId") == chat.OwnerUserID {
+					chat.InvitedByUserID = mapper.Text(row, "invitedByUserId")
+					role := mapper.Text(row, "role")
+					canLeave = role != "Admin" && (key.kind == "event" || role != "Manager")
+				}
 			case "pending":
 				pending++
 			}
 		}
-		chat.MemberIDs = util.DistinctIDs(ids)
-		metrics := data.metrics(chat, key, accepted, pending)
+		metrics := data.metrics(chat, key, len(util.DistinctIDs(chat.MemberIDs)), pending)
 		navigation, err := data.navigation(chat, key, accepted, pending)
 		if err != nil {
 			return nil, err
 		}
-		result[chat.ChatID] = chats.PageDetails{Metrics: metrics, NavigationContext: navigation}
+		result[chat.ChatID] = chats.PageDetails{CanLeave: canLeave, Metrics: metrics, NavigationContext: navigation}
 	}
 	return result, nil
 }

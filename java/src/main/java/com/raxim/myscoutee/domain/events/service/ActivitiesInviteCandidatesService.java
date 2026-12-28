@@ -143,6 +143,31 @@ public class ActivitiesInviteCandidatesService {
             blockedUserIds.addAll(querySavedContactUserIds(activeUserId));
         }
 
+        List<ActivityMember> pendingMembers = ("community".equals(ownerType) ? communityMembers
+                : snapshot == null ? List.<ActivityMember>of() : snapshot.members()).stream()
+                        .filter(member -> "pending".equals(safeText(member == null ? null : member.getStatus())))
+                        .filter(member -> !"community".equals(ownerType) || "invite".equals(member.getRequestKind()))
+                        .filter(member -> !activeUserId.equals(normalizeId(member.getUserId())))
+                        .toList();
+        return metCandidates(request, activeUserId, blockedUserIds, pendingMembers, page, pageSize);
+    }
+
+    public ActivityInviteCandidatesPageDto queryChatCandidates(ActivityInviteCandidatesRequestDto request) {
+        int page = normalizePage(request.page());
+        int pageSize = normalizePageSize(request.pageSize());
+        var actor = identity(communityGroups.actor(request.activeUserId()));
+        String actorId = normalizeId(actor == null ? null : actor.userId());
+        if (!StringUtils.hasText(actorId) || !"chat".equals(request.ownerType())) {
+            return emptyPage(page, pageSize);
+        }
+        Set<String> excluded = normalizeUserIds(request.existingMemberUserIds());
+        excluded.addAll(normalizeUserIds(request.pendingInviteUserIds()));
+        excluded.add(actorId);
+        return metCandidates(request, actorId, excluded, List.of(), page, pageSize);
+    }
+
+    private ActivityInviteCandidatesPageDto metCandidates(ActivityInviteCandidatesRequestDto request,
+            String activeUserId, Set<String> blockedUserIds, List<ActivityMember> pendingMembers, int page, int pageSize) {
         Map<String, CandidateSignal> signalsByUserId = new LinkedHashMap<>();
         for (RatingView rate : userRatesRepository.findRelevantByUserIds(List.of(activeUserId))) {
             if (!isEligibleSingleMetRate(rate, activeUserId)) {
@@ -162,12 +187,6 @@ public class ActivitiesInviteCandidatesService {
                 }
             }
         }
-        List<ActivityMember> pendingMembers = ("community".equals(ownerType) ? communityMembers
-                : snapshot == null ? List.<ActivityMember>of() : snapshot.members()).stream()
-                        .filter(member -> "pending".equals(safeText(member == null ? null : member.getStatus())))
-                        .filter(member -> !"community".equals(ownerType) || "invite".equals(member.getRequestKind()))
-                        .filter(member -> !activeUserId.equals(normalizeId(member.getUserId())))
-                        .toList();
         LinkedHashSet<String> candidateUserIds = signalsByUserId.keySet().stream()
                 .collect(LinkedHashSet::new, Set::add, Set::addAll);
         pendingMembers.stream()

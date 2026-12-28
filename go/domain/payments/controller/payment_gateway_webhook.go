@@ -109,7 +109,7 @@ func publishJoin(ctx context.Context, a account.Accounts, state chat.ChatState, 
 	for _, notice := range joined.Notices {
 		id, _ := notice.Event["sourceId"].(string)
 		chats := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), user)
-		if conversations.SyncMainEventChat(ctx, chats, notice.Event, notice.Accepted) != nil || conversations.PostSystemMessage(ctx, chats, id, notice.MemberName+" joined the event.", "member-joined") != 200 || events.NotifyJoined(ctx, a.Roles().Outbox, notice, uid) != nil {
+		if conversations.SyncMainEventChat(ctx, chats, notice.Event, notice.Accepted) != nil || conversations.PostMemberMessage(ctx, chats, id, uid, "joined the event.", "member-joined") != 200 || events.NotifyJoined(ctx, a.Roles().Outbox, notice, uid) != nil {
 			return 503
 		}
 	}

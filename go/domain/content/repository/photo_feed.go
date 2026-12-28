@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -13,11 +13,11 @@ import (
 
 const Posts = "photoFeedPosts"
 
-func visible(viewer bson.M, status string) bson.M {
+func visible(viewer bson.M, status string, hidden []string) bson.M {
 	filter := bson.M{"deleted": bson.M{"$ne": true}, "workspaceGroupId": viewer["workspaceGroupId"], "creatorUserId": viewer["userId"], "moderationStatus": status}
 	if status == "public" || status == "seen" {
 		filter["moderationStatus"] = "accepted"
-		filter["creatorUserId"] = bson.M{"$ne": viewer["userId"]}
+		filter["creatorUserId"] = bson.M{"$nin": append(hidden, viewer["userId"].(string))}
 	}
 	return filter
 }
@@ -28,8 +28,8 @@ func filterSeen(p bson.A, viewer bson.M, status string) bson.A {
 	lookup := bson.M{"from": "photoFeedViews", "localField": "_id", "foreignField": "postId", "pipeline": bson.A{bson.M{"$match": bson.M{"userId": viewer["userId"]}}, bson.M{"$project": bson.M{"_id": 1}}}, "as": "viewerSeen"}
 	return append(p, bson.M{"$lookup": lookup}, bson.M{"$match": bson.M{"viewerSeen.0": bson.M{"$exists": status == "seen"}}})
 }
-func CountFeed(ctx context.Context, db *mongo.Database, viewer bson.M, status string) (int64, error) {
-	p := filterSeen(bson.A{bson.M{"$match": visible(viewer, status)}, bson.M{"$project": bson.M{"_id": 1}}}, viewer, status)
+func CountFeed(ctx context.Context, db *mongo.Database, viewer bson.M, status string, hidden []string) (int64, error) {
+	p := filterSeen(bson.A{bson.M{"$match": visible(viewer, status, hidden)}, bson.M{"$project": bson.M{"_id": 1}}}, viewer, status)
 	c, err := db.Collection(Posts).Aggregate(ctx, append(p, bson.M{"$count": "total"}))
 	if err != nil {
 		return 0, err
@@ -43,8 +43,8 @@ func CountFeed(ctx context.Context, db *mongo.Database, viewer bson.M, status st
 	}
 	return count.Total, err
 }
-func MarkSeen(ctx context.Context, db *mongo.Database, viewer bson.M, ids []string) error {
-	filter := visible(viewer, "public")
+func MarkSeen(ctx context.Context, db *mongo.Database, viewer bson.M, ids, hidden []string) error {
+	filter := visible(viewer, "public", hidden)
 	filter["_id"] = bson.M{"$in": ids}
 	c, err := db.Collection(Posts).Find(ctx, filter, options.Find().SetProjection(bson.M{"_id": 1}))
 	if err != nil {
@@ -67,8 +67,8 @@ func MarkSeen(ctx context.Context, db *mongo.Database, viewer bson.M, ids []stri
 	_, err = db.Collection("photoFeedViews").BulkWrite(ctx, writes, options.BulkWrite().SetOrdered(false))
 	return err
 }
-func FeedPage(ctx context.Context, db *mongo.Database, viewer bson.M, status string, lat, lon float64, cursor *dto.FeedCursor, limit int) ([]bson.M, error) {
-	geo := bson.M{"near": bson.M{"type": "Point", "coordinates": bson.A{lon, lat}}, "query": visible(viewer, status), "key": "locationGeo", "distanceField": "distanceMeters", "spherical": true}
+func FeedPage(ctx context.Context, db *mongo.Database, viewer bson.M, status string, hidden []string, lat, lon float64, cursor *dto.FeedCursor, limit int) ([]bson.M, error) {
+	geo := bson.M{"near": bson.M{"type": "Point", "coordinates": bson.A{lon, lat}}, "query": visible(viewer, status, hidden), "key": "locationGeo", "distanceField": "distanceMeters", "spherical": true}
 	p := bson.A{bson.M{"$geoNear": geo}, bson.M{"$set": bson.M{"distanceBucket": bson.M{"$floor": bson.M{"$divide": bson.A{"$distanceMeters", 5000}}}}}}
 	if cursor != nil {
 		p = append(p, bson.M{"$match": bson.M{"$or": bson.A{

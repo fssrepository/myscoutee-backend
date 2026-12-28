@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	topics "github.com/fssrepository/myscoutee-backend/go/common/util"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -728,6 +728,13 @@ func explorePaged(q dto.EventsExploreQuery) bool {
 
 func (l *eventList) exploreRows(ctx context.Context, db *mongo.Database, paged, followed bool) ([]bson.M, map[string]bool, error) {
 	q := bson.M{"status": "A", "generated": bson.M{"$ne": true}, "sourceId": bson.M{"$exists": true, "$ne": ""}}
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, l.Viewer)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(hidden) > 0 {
+		q["creatorUserId"] = bson.M{"$nin": hidden}
+	}
 	rows, err := l.find(ctx, db, q, paged)
 	if err != nil {
 		return nil, nil, err

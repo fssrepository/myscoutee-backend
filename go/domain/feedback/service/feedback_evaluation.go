@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -30,8 +30,22 @@ type EvaluationCommand struct {
 	Comment  *string            `json:"comment"`
 }
 
-func EvaluationStats(ctx context.Context, db *mongo.Database, provider string) (bson.M, error) {
+// Evaluations store account IDs. Community blocks refer to workspace profile IDs.
+func HiddenEvaluationAccounts(ctx context.Context, db *mongo.Database, ids []string) ([]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var hidden []string
+	filter := bson.M{"userId": bson.M{"$in": ids}, "workspaceGroupId": groups.BaseIDs[1]}
+	err := db.Collection("users").Distinct(ctx, "accountUserId", filter).Decode(&hidden)
+	return hidden, err
+}
+
+func EvaluationStats(ctx context.Context, db *mongo.Database, provider string, hidden []string) (bson.M, error) {
 	match := bson.M{"baseGroupId": groups.BaseIDs[1], "providerAccountId": provider, "status": "feedbacked"}
+	if len(hidden) > 0 {
+		match["viewerAccountId"] = bson.M{"$nin": hidden}
+	}
 	fields := bson.M{"_id": nil, "count": bson.M{"$sum": 1}, "average": bson.M{"$avg": "$average"}}
 	for _, key := range criteria {
 		fields[key] = bson.M{"$avg": "$criteria." + key}
@@ -129,9 +143,12 @@ func finishEvaluation(ctx context.Context, db *mongo.Database, result *mongo.Sin
 	return row, community.FinishCounterChanges(ctx, db, c, row, "counterState", raw)
 }
 
-func EvaluationAction(ctx context.Context, db *mongo.Database, actor, id string, cmd EvaluationCommand, outbox notify.NotificationDelivery) int {
+func EvaluationAction(ctx context.Context, db *mongo.Database, actor, id string, hidden []string, cmd EvaluationCommand, outbox notify.NotificationDelivery) int {
 	c := db.Collection(evaluations)
 	filter := bson.M{"_id": id, "viewerAccountId": actor, "baseGroupId": groups.BaseIDs[1]}
+	if len(hidden) > 0 {
+		filter["providerAccountId"] = bson.M{"$nin": hidden}
+	}
 	row, err := finishEvaluation(ctx, db, c.FindOne(ctx, filter))
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return 404
@@ -223,7 +240,7 @@ func WatchEvaluationCounters(stream *changes.Changes, db *mongo.Database) {
 
 // The Java response fills the remainder of an event page with evaluations.
 // Evaluation counts are account menu counters, separate from profile counts.
-func evaluationWindow(ctx context.Context, db *mongo.Database, profile bson.M, campaign, filter string, offset int64, size int) ([]bson.M, bson.M, int, int) {
+func evaluationWindow(ctx context.Context, db *mongo.Database, profile bson.M, hiddenProfiles []string, campaign, filter string, offset int64, size int) ([]bson.M, bson.M, int, int) {
 	items, counts := []bson.M{}, bson.M{}
 	group := text(profile, "workspaceGroupId")
 	if strings.TrimSpace(campaign) != "" || group == "" || group == groups.BaseIDs[0] {
@@ -238,14 +255,30 @@ func evaluationWindow(ctx context.Context, db *mongo.Database, profile bson.M, c
 			return nil, nil, 0, 503
 		}
 	}
-	actor, status := community.Actor(ctx, db, profile)
+	actor, selected, status := community.ActorProfile(ctx, db, profile)
 	if status != 0 {
 		return nil, nil, 0, status
 	}
+	if text(selected, "userId") != text(profile, "userId") {
+		var err error
+		hiddenProfiles, err = accounts.HiddenPeerIDs(ctx, db, selected)
+		if err != nil {
+			return nil, nil, 0, 503
+		}
+	}
+	hidden, err := HiddenEvaluationAccounts(ctx, db, hiddenProfiles)
+	if err != nil {
+		return nil, nil, 0, 503
+	}
+	peer := "providerAccountId"
 	query := bson.M{"baseGroupId": groups.BaseIDs[1], "viewerAccountId": actor, "status": filter}
 	if filter == "own-events" {
 		filter = "received"
+		peer = "viewerAccountId"
 		query = bson.M{"baseGroupId": groups.BaseIDs[1], "providerAccountId": actor, "status": "feedbacked"}
+	}
+	if len(hidden) > 0 {
+		query[peer] = bson.M{"$nin": hidden}
 	}
 	var rows []bson.M
 	if size > 0 {
@@ -277,6 +310,24 @@ func evaluationWindow(ctx context.Context, db *mongo.Database, profile bson.M, c
 	}
 	for _, key := range []string{"pending", "feedbacked", "removed", "received"} {
 		counts[key] = accounts.Count(menu["feedbackEvaluation_"+key])
+	}
+	if len(hidden) > 0 {
+		// The stored counters include both directions until the block is lifted.
+		excluded := bson.M{"baseGroupId": groups.BaseIDs[1], "$or": bson.A{
+			bson.M{"viewerAccountId": actor, "providerAccountId": bson.M{"$in": hidden}},
+			bson.M{"providerAccountId": actor, "viewerAccountId": bson.M{"$in": hidden}, "status": "feedbacked"},
+		}}
+		blocked, err := store.Find[bson.M](ctx, db.Collection(evaluations), excluded, options.Find().SetProjection(bson.M{"_id": 0, "viewerAccountId": 1, "status": 1}))
+		if err != nil {
+			return nil, nil, 0, 503
+		}
+		for _, row := range blocked {
+			bucket := text(row, "status")
+			if text(row, "viewerAccountId") != actor {
+				bucket = "received"
+			}
+			counts[bucket] = max(0, accounts.Count(counts[bucket])-1)
+		}
 	}
 	offerings, err := community.VisibleOfferingMetadata(ctx, db, actor, util.DistinctIDs(services))
 	if err != nil {

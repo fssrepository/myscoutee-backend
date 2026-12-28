@@ -10,7 +10,7 @@ import com.raxim.myscoutee.domain.events.dto.ActivityInviteDtos.ActivityInviteCa
 import com.raxim.myscoutee.domain.events.service.ActivitiesInviteCandidatesService;
 
 @RestController
-@RequestMapping("/activities/events/invite-candidates")
+@RequestMapping("/activities")
 public class ActivitiesInviteCandidatesController {
     private final ActivitiesInviteCandidatesService activitiesInviteCandidatesService;
 
@@ -18,7 +18,12 @@ public class ActivitiesInviteCandidatesController {
         this.activitiesInviteCandidatesService = activitiesInviteCandidatesService;
     }
 
-    @PostMapping
+    @PostMapping("/chats/invite-candidates")
+    public ActivityInviteCandidatesPageDto queryChatCandidates(@RequestBody ActivityInviteCandidatesRequestDto request) {
+        return activitiesInviteCandidatesService.queryChatCandidates(request);
+    }
+
+    @PostMapping("/events/invite-candidates")
     public ActivityInviteCandidatesPageDto queryCandidates(@RequestBody ActivityInviteCandidatesRequestDto request) {
         return activitiesInviteCandidatesService.queryCandidates(request);
     }

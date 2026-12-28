@@ -135,7 +135,10 @@ func (m *ManagedMemberAction) patch(now string) (bson.M, string) {
 	case !m.Manager || self || protected && !ownerRemoval:
 		return nil, ""
 	}
-	patch["pendingSource"], patch["requestKind"], patch["invitedByUserId"] = nil, nil, nil
+	patch["pendingSource"], patch["requestKind"] = nil, nil
+	if m.Kind == "asset" {
+		patch["invitedByUserId"] = nil
+	}
 	switch m.Action {
 	case "accept":
 		if !invited && !approval {
@@ -175,7 +178,7 @@ func (m *ManagedMemberAction) patch(now string) (bson.M, string) {
 
 // ApplyManagedAction uses the same booking and membership writers as replacement,
 // but changes only the selected member. A denied transition returns the unchanged roster.
-func ApplyManagedAction(ctx context.Context, db *mongo.Database, user bson.M, q dto.MembersRequest, saveAsset func(*ManagedMemberAction, bson.M) int) (string, int) {
+func ApplyManagedAction(ctx context.Context, db *mongo.Database, user bson.M, q dto.MembersRequest, saveAsset func(*ManagedMemberAction, bson.M) int, syncRoom func(*ManagedMemberAction) error) (string, int) {
 	m := ManagedMemberAction{Kind: strings.TrimSpace(q.Owner.Kind), ID: strings.TrimSpace(q.Owner.ID), Actor: memberText(user, "userId"), Target: strings.TrimSpace(q.TargetUserID), Action: strings.ToLower(strings.TrimSpace(q.Action)), Event: strings.TrimSpace(q.EventID), Stage: strings.TrimSpace(q.SubEventID), Workspace: memberText(user, "workspaceGroupId")}
 	if m.Actor == "" || m.ID == "" || m.Target == "" || m.Action == "" {
 		return "", 200
@@ -249,7 +252,16 @@ func ApplyManagedAction(ctx context.Context, db *mongo.Database, user bson.M, q 
 			m.Current = row
 		}
 	}
-	if m.Current == nil || memberStatus(m.Current) == "deleted" {
+	if m.Current == nil {
+		return "", 200
+	}
+	childRoom := m.Kind == "group" || m.Kind == "subEvent"
+	removeFromRoom := childRoom && m.Action == "remove"
+	if memberStatus(m.Current) == "deleted" {
+		// A retry can complete a room update interrupted after the roster write.
+		if removeFromRoom && memberText(m.Current, "updatedUser") == m.Actor && syncRoom(&m) != nil {
+			return "", 503
+		}
 		return "", 200
 	}
 	m.Manager, err = m.manages(ctx, db, m.Actor, rows)
@@ -310,6 +322,11 @@ func ApplyManagedAction(ctx context.Context, db *mongo.Database, user bson.M, q 
 		}
 	}
 	if err != nil {
+		return "", 503
+	}
+	joined := childRoom && m.Action == "accept" && memberStatus(next) == "accepted"
+	left := removeFromRoom && memberStatus(m.Current) == "accepted"
+	if (joined || left) && syncRoom(&m) != nil {
 		return "", 503
 	}
 	return key, 200

@@ -14,7 +14,7 @@ import (
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 )
 
-func ReportEvidence(ctx context.Context, db *mongo.Database, profile bson.M, target, chatID, messageID string) (*document.ChatMessage, error) {
+func ReportEvidence(ctx context.Context, db *mongo.Database, profile bson.M, target, chatID, messageID, eventID string) (*document.ChatMessage, error) {
 	reporter, _ := profile["userId"].(string)
 	if reporter == "" || target == "" || chatID == "" || messageID == "" {
 		return nil, nil
@@ -22,6 +22,16 @@ func ReportEvidence(ctx context.Context, db *mongo.Database, profile bson.M, tar
 	chat, err := (chats.Directory{DB: db}).FindByOwnerUserIDAndChatID(ctx, reporter, chatID)
 	if err != nil || chat == nil || !slices.Contains(util.DistinctIDs(chat.MemberIDs), target) {
 		return nil, err
+	}
+	if chat.ChannelType == "contact" {
+		if eventID != "" || !slices.Contains(chat.MemberIDs, reporter) {
+			return nil, nil
+		}
+	} else {
+		owner, _, _ := strings.Cut(chat.OwnerID, ":")
+		if eventID == "" || eventID != util.FirstNonBlank(chat.EventID, owner) {
+			return nil, nil
+		}
 	}
 	if ok, err := Allows(ctx, db, chat, profile); err != nil || !ok {
 		return nil, err

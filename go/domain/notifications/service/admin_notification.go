@@ -7,12 +7,12 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
+	catalog "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/notifications/document"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	catalog "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
 )
 
 type AdminNotifications struct {
@@ -22,7 +22,7 @@ type AdminNotifications struct {
 
 func scheduledEventRule(key string) bool {
 	switch key {
-	case "event-random-groups", "event-auto-inviter", "event-tournament-review", "event-counter-expiry", "event-checkout-basket-purge":
+	case "event-random-groups", "event-met-groups", "event-auto-inviter", "event-tournament-review", "event-counter-expiry", "event-checkout-basket-purge":
 		return true
 	}
 	return false
@@ -140,7 +140,7 @@ func (a AdminNotifications) view(ctx context.Context, rule *document.Notificatio
 			return nil, err
 		}
 	}
-	manageable := strings.TrimSpace(rule.RuleKey) == "event-random-groups"
+	manageable := rule.RuleKey == "event-random-groups" || rule.RuleKey == "event-met-groups"
 	if rule.AdminManageable != nil {
 		manageable = *rule.AdminManageable
 	}

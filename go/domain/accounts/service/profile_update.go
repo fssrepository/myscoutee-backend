@@ -3,15 +3,18 @@ package service
 import (
 	"context"
 	"maps"
+	"net/http"
 	"strings"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	notifications "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 type ProfileWriter struct{}
@@ -20,31 +23,59 @@ func (ProfileWriter) JobGroup(ctx context.Context, db *mongo.Database, u bson.M)
 	return platform.JobGroup(ctx, db, u)
 }
 
-func (ProfileWriter) Enrich(ctx context.Context, db *mongo.Database, u, input, fields bson.M) error {
-	for _, key := range strings.Fields("birthday height physique horoscope statusText hostTier traitLabel headline about") {
+func profileAge(birthday string, today time.Time) (int, bool) {
+	birth, err := time.Parse(time.DateOnly, birthday)
+	if err != nil || birth.Year() == 0 {
+		return 0, false
+	}
+	age := today.Year() - birth.Year()
+	if today.Month() < birth.Month() || today.Month() == birth.Month() && today.Day() < birth.Day() {
+		age--
+	}
+	return age, age >= 18
+}
+
+func (ProfileWriter) Enrich(ctx context.Context, accounts base.Accounts, p *base.Principal, input, fields bson.M) int {
+	birthday, _ := input["birthday"].(string)
+	// Compact admin and operator profiles have no birthday field. Never take
+	// the role or age from the submitted form.
+	compact := p.Admin || p.Operator || accounts.Demo && strings.HasPrefix(p.UserID, "admin-demo-")
+	if !compact || input["birthday"] != nil && input["birthday"] != "" {
+		age, valid := profileAge(birthday, time.Now())
+		if !valid {
+			return http.StatusBadRequest
+		}
+		fields["birthday"], fields["age"] = birthday, age
+	}
+	for _, key := range strings.Fields("height physique horoscope statusText hostTier traitLabel headline about") {
 		v, _ := input[key].(string)
 		fields[key] = v
 	}
-	for _, key := range []string{"age", "completion", "profileFormVersion"} {
+	for _, key := range []string{"completion", "profileFormVersion"} {
 		fields[key] = base.Count(input[key])
+	}
+	if p.User["gameSettings"] == nil {
+		fields["gameSettings"] = gameSettings(nil)
 	}
 	fields["languages"] = base.ProfileStrings(input["languages"])
 	fields["profileDetails"] = details(input)
 	fields["impressions"] = storedImpressions(doc(input["impressions"]))
-	updated := maps.Clone(u)
+	updated := maps.Clone(p.User)
 	maps.Copy(updated, fields)
-	if input["age"] == nil {
-		delete(updated, "age")
-	}
-	score, err := affinity.AbsoluteUser(ctx, db, updated)
+	score, err := affinity.AbsoluteUser(ctx, accounts.DB, updated)
 	if err != nil {
-		return err
+		return http.StatusServiceUnavailable
 	}
 	fields["affinity"] = score
-	return nil
+	return 0
 }
 
 func (ProfileWriter) Saved(ctx context.Context, a base.Accounts, p *base.Principal, body, result bson.M, extended, completingRegistration bool) error {
+	if completingRegistration && (p.User["profileStatus"] == "public" || p.User["profileStatus"] == "friends only") {
+		if err := repository.InitializePreferences(ctx, a.DB, p.UserID, defaultPreferences(p.User)); err != nil {
+			return err
+		}
+	}
 	if completingRegistration && p.User["profileStatus"] != "onboarding" && p.User["status"] == "A" {
 		if err := notifications.MemberJoined(ctx, a.Roles(), p.User); err != nil {
 			return err

@@ -331,7 +331,7 @@ func (a *EventAction) TrashAsOrganizer(ctx context.Context, db *mongo.Database, 
 }
 
 func (a *EventAction) UpdateChatStatus(ctx context.Context, db *mongo.Database, status string) error {
-	_, err := db.Collection("chats").UpdateMany(ctx, bson.M{"eventId": a.ID, "ownerStatus": bson.M{"$ne": status}}, bson.M{"$set": bson.M{"ownerStatus": status, "revision": time.Now().UnixMilli()}})
+	_, err := db.Collection("chats").UpdateMany(ctx, bson.M{"eventId": a.ID, "archivedAtIso": nil, "ownerStatus": bson.M{"$ne": status}}, bson.M{"$set": bson.M{"ownerStatus": status, "revision": time.Now().UnixMilli()}})
 	return err
 }
 func (a *EventAction) PublicationResult(ctx context.Context, db *mongo.Database, w EventLifecycleWork, action string, changed bool) (bson.M, int) {
@@ -438,7 +438,7 @@ func (a *EventAction) SavePublication(ctx context.Context, db *mongo.Database, w
 	if changed {
 		firstChat := false
 		if joinHas(a.Before, "acceptedMemberUserIds", a.Actor) {
-			err := db.Collection("chats").FindOne(ctx, bson.M{"ownerUserId": a.Actor, "id": a.ID}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
+			err := db.Collection("chats").FindOne(ctx, bson.M{"ownerUserId": a.Actor, "id": a.ID, "archivedAtIso": nil}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
 			if err != nil && err != mongo.ErrNoDocuments {
 				return 503
 			}

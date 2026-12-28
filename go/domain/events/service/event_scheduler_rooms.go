@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -29,7 +29,7 @@ func (r RoomAssignment) Welcome(event bson.M) (string, string) {
 	if r.Room["eventType"] == "tournament-room" {
 		return "Welcome to your tournament group for " + cmp.Or(memberText(event, "title"), "your tournament") + ". Use this chat to coordinate with your group and follow stage updates.", "tournament-room-welcome"
 	}
-	return "Welcome! We matched you here by affinity and past interactions. Leave anytime. Set visibility to non-public in Global Settings to stop future Random Rooms.", "random-room-welcome"
+	return "Welcome! We matched you here by affinity and past interactions. Leave anytime. Open Groups on Home to change which weekly rooms you join.", "random-room-welcome"
 }
 
 func materializedRoom(source, current bson.M, target gen.GroupTarget, tournament bool, now string) bson.M {

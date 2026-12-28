@@ -18,6 +18,7 @@ type KnownMember struct {
 	Revision string `json:"revision"`
 }
 type MembersRequest struct {
+	Message        string        `json:"message,omitempty"`
 	Owner          MemberOwner   `json:"owner"`
 	Known          []KnownMember `json:"knownItems"`
 	UserIDs        []string      `json:"userIds"`

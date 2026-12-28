@@ -3,12 +3,12 @@ package service
 import (
 	"cmp"
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -52,7 +52,7 @@ func inactive(p bson.M) bool {
 	return p == nil || slices.Contains([]string{"inactive", "blocked", "deleted"}, text(p, "profileStatus"))
 }
 func discoveryProfiles(ctx context.Context, db *mongo.Database, ids []string) (map[string]bson.M, error) {
-	fields := bson.M{"userId": 1, "accountUserId": 1, "name": 1, "images": bson.M{"$slice": 1}, "profileStatus": 1, "locationCoordinates": 1, "languages": 1}
+	fields := bson.M{"userId": 1, "accountUserId": 1, "name": 1, "images": bson.M{"$slice": 1}, "profileStatus": 1, "blockedUserIds": 1, "locationCoordinates": 1, "languages": 1}
 	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"workspaceGroupId": groups.BaseIDs[1], "accountUserId": bson.M{"$in": ids}}, options.Find().SetProjection(fields))
 	profiles := map[string]bson.M{}
 	for _, p := range rows {
@@ -87,7 +87,7 @@ func OfferingDetail(ctx context.Context, db *mongo.Database, actor, id string) (
 		return nil, 503
 	}
 	viewer, owner := profiles[actor], profiles[row.OwnerAccountID]
-	if viewer == nil || owner == nil || actor != row.OwnerAccountID && inactive(owner) {
+	if viewer == nil || owner == nil || actor != row.OwnerAccountID && (inactive(owner) || accounts.PersonalBlockBetween(viewer, owner)) {
 		return nil, 404
 	}
 	uid := text(owner, "userId")
@@ -168,7 +168,7 @@ func OfferingsPage(ctx context.Context, db *mongo.Database, actor string, q Offe
 	matches := []offeringMatch{}
 	for _, v := range candidates {
 		owner := profiles[v.OwnerAccountID]
-		if inactive(owner) {
+		if inactive(owner) || accounts.PersonalBlockBetween(viewer, owner) {
 			continue
 		}
 		d := profile.Distance(owner, viewer)

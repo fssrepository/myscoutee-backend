@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	game "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"slices"
 	"time"
 
@@ -9,10 +10,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 )
 
 func EnsureRecomputeIndexes(ctx context.Context, db *mongo.Database) error {
@@ -49,7 +50,7 @@ func enqueueUser(ctx context.Context, db *mongo.Database, u bson.M, reason strin
 	if err != nil {
 		return err
 	}
-	return enqueue(ctx, db, recomputeTarget{kind: "USER", id: id, actor: id, reason: reason, group: group, public: u["profileStatus"] == "public"})
+	return enqueue(ctx, db, recomputeTarget{kind: "USER", id: id, actor: id, reason: reason, group: group, public: u["profileStatus"] == "public" && game.GameEnabled(u)})
 }
 
 func EventMembersChanged(ctx context.Context, db *mongo.Database, id, actor string) error {

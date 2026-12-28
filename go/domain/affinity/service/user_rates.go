@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	distance "github.com/fssrepository/myscoutee-backend/go/common/util"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -318,12 +318,13 @@ func rateItems(ctx context.Context, db *mongo.Database, viewer bson.M, campaign 
 	for _, v := range byID {
 		visible := true
 		for _, uid := range []string{v.UserID, rateText(v.SecondaryUserID), rateText(v.BridgeUserID)} {
-			if uid != "" && uid != id && !profiles.ActivityRateVisible(users[uid]) {
+			if uid != "" && uid != id && (!profiles.ActivityRateVisible(users[uid]) || accounts.PersonalBlockBetween(viewer, users[uid])) {
 				visible = false
 				break
 			}
 		}
-		if visible {
+		if visible && !accounts.PersonalBlockBetween(users[v.UserID], users[rateText(v.SecondaryUserID)]) &&
+			!accounts.PersonalBlockBetween(users[v.UserID], users[rateText(v.BridgeUserID)]) {
 			items = append(items, v)
 		}
 	}
@@ -337,7 +338,7 @@ func loadRateUsers(ctx context.Context, db *mongo.Database, ids []string, brief 
 	}
 	opt := options.Find()
 	if brief {
-		opt.SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "operator": 1, "profileStatus": 1, "status": 1, "name": 1, "age": 1, "images": 1, "locationCoordinates": 1})
+		opt.SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "gameSettings.enabled": 1, "blockedUserIds": 1, "operator": 1, "profileStatus": 1, "status": 1, "name": 1, "age": 1, "images": 1, "locationCoordinates": 1})
 	}
 	users, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, opt)
 	for _, u := range users {

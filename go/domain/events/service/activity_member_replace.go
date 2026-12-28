@@ -3,12 +3,12 @@ package service
 import (
 	"cmp"
 	"context"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"slices"
@@ -23,6 +23,7 @@ type MemberReplacement struct {
 	CanManage                            bool
 	current, requested                   map[string]bson.M
 	managers                             map[string]bool
+	hiddenOccupied                       int
 }
 
 func managerRole(role string) bool { return role == "Admin" || role == "Manager" }
@@ -47,6 +48,9 @@ func (p *MemberReplacement) invitesOnly() bool {
 			return false
 		}
 		for _, key := range []string{"pendingSource", "requestKind", "invitedByUserId"} {
+			if key == "invitedByUserId" && memberStatus(current) == "accepted" {
+				continue
+			}
 			if memberText(current, key) != memberText(next, key) {
 				return false
 			}
@@ -167,6 +171,23 @@ func (p *MemberReplacement) index() bool {
 	return true
 }
 
+// A roster replacement only covers visible members. Retain hidden rows
+// without writing them or releasing the seats they occupy.
+func (p *MemberReplacement) preserveHiddenMembers(hidden []string) bool {
+	for _, uid := range util.DistinctIDs(hidden) {
+		if p.requested[uid] != nil {
+			return false
+		}
+		if current := p.current[uid]; current != nil {
+			p.requested[uid] = current
+			if occupiesCapacity(current) {
+				p.hiddenOccupied++
+			}
+		}
+	}
+	return true
+}
+
 func (p *MemberReplacement) managedRuntime() string {
 	var runtime, stage string
 	id := p.ID
@@ -226,6 +247,13 @@ func PrepareMemberReplacement(ctx context.Context, db *mongo.Database, user bson
 	p.Existing = rows
 	if !p.index() {
 		return nil, 409
+	}
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, user)
+	if err != nil {
+		return nil, 503
+	}
+	if !p.preserveHiddenMembers(hidden) {
+		return nil, 403
 	}
 	actor := p.current[p.Actor]
 	if p.Kind == "event" {
@@ -331,6 +359,9 @@ func (p *MemberReplacement) buildEntry(entry bson.M, uid, now string, creator, a
 	next["status"] = memberStatus(entry)
 	next["pendingSource"], next["requestKind"], _ = memberRequest(entry, memberStatus(entry))
 	next["invitedByUserId"] = nil
+	if !creator && p.Kind != "asset" && next["status"] == "accepted" && memberStatus(current) == "accepted" {
+		next["invitedByUserId"] = current["invitedByUserId"]
+	}
 	if creator {
 		next["role"] = "Admin"
 		if p.Kind == "asset" {
@@ -378,7 +409,7 @@ func (p *MemberReplacement) Build(now string) (*ReplacementChanges, int) {
 		changes.Members = append(changes.Members, p.buildEntry(nil, owner, now, true, true))
 	}
 	if p.Kind == "event" {
-		occupied := 0
+		occupied := p.hiddenOccupied
 		for _, row := range changes.Members {
 			if occupiesCapacity(row) {
 				occupied++
@@ -444,7 +475,7 @@ func (p *MemberReplacement) RefreshParent(ctx context.Context, db *mongo.Databas
 	return nil
 }
 
-type MemberMessage struct{ Body, Kind string }
+type MemberMessage struct{ UserID, Body, Kind string }
 
 func (p *MemberReplacement) FinishEvent(ctx context.Context, db *mongo.Database, c *ReplacementChanges, outbox notify.NotificationDelivery, finish FinalizeReservation) ([]string, []MemberMessage, error) {
 	if _, err := refreshWithWaitlist(ctx, db, p.Source, true, outbox); err != nil {
@@ -472,7 +503,7 @@ func (p *MemberReplacement) FinishEvent(ctx context.Context, db *mongo.Database,
 	name := func(uid string) string { return cmp.Or(memberText(profiles[uid], "name"), uid) }
 	var messages []MemberMessage
 	for _, uid := range c.Joined {
-		messages = append(messages, MemberMessage{name(uid) + " joined the event.", "member-joined"})
+		messages = append(messages, MemberMessage{uid, "joined the event.", "member-joined"})
 	}
 	for _, uid := range c.Departed {
 		change.Name = name(uid)
@@ -480,9 +511,9 @@ func (p *MemberReplacement) FinishEvent(ctx context.Context, db *mongo.Database,
 			return nil, nil, err
 		}
 		if uid == p.Actor {
-			messages = append(messages, MemberMessage{change.Name + " left the event.", "member-left"})
+			messages = append(messages, MemberMessage{uid, "left the event.", "member-left"})
 		} else {
-			messages = append(messages, MemberMessage{change.Name + " was removed from the event.", "member-removed"})
+			messages = append(messages, MemberMessage{uid, "was removed from the event.", "member-removed"})
 		}
 	}
 	return change.ChatUsers, messages, nil

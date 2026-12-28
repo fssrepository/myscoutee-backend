@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/accounts/repository"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -35,7 +35,7 @@ func gameProjectionCurrent(u bson.M) bool {
 }
 func gameFields(viewer string) bson.M {
 	fields := bson.M{"_id": 0}
-	for _, key := range strings.Fields("userId status profileStatus operator name age images gender city locationCoordinates affinity height physique languages horoscope traitLabel profileDetails homeGameRateProjectionVersion homeGameLastRateActivityMs initials partitionKey previousProfileStatus deletedAtIso headline about completion birthday statusText hostTier profileFormVersion activities paymentRefundsPending contactRequestsPending") {
+	for _, key := range strings.Fields("userId status profileStatus gameSettings.enabled gameSettings.newContacts blockedUserIds operator name age images gender city locationCoordinates affinity height physique languages horoscope traitLabel profileDetails homeGameRateProjectionVersion homeGameLastRateActivityMs initials partitionKey previousProfileStatus deletedAtIso headline about completion birthday statusText hostTier profileFormVersion activities paymentRefundsPending contactRequestsPending") {
 		fields[key] = 1
 	}
 	// Only the viewer's exclusions are needed. For the other profiles preserve just the projection's presence.
@@ -47,10 +47,14 @@ func gameFields(viewer string) bson.M {
 func loadGameStack(ctx context.Context, db *mongo.Database, viewer bson.M, single bool) (*gameStack, error) {
 	id := text(viewer, "userId")
 	s := &gameStack{viewer: id, users: map[string]bson.M{}, neighbors: map[string]map[string]bool{}, events: map[string]string{}, rated: map[string]bool{}, pairs: map[string]bool{}, latest: map[string]int64{}}
-	if id == "" {
+	if id == "" || !api.GameEnabled(viewer) || doc(viewer["gameSettings"])["newContacts"] == false {
 		return s, nil
 	}
-	query := bson.M{"workspaceGroupId": viewer["workspaceGroupId"], "profileStatus": bson.M{"$in": bson.A{"public", "friends only"}}}
+	query := accounts.VisiblePeerFilter(viewer)
+	query["workspaceGroupId"] = viewer["workspaceGroupId"]
+	query["gameSettings.enabled"] = bson.M{"$ne": false}
+	query["gameSettings.newContacts"] = bson.M{"$ne": false}
+	query["profileStatus"] = bson.M{"$in": bson.A{"public", "friends only"}}
 	users, err := store.Find[bson.M](ctx, db.Collection("users"), query, options.Find().SetProjection(gameFields(id)))
 	if err != nil {
 		return nil, err
@@ -58,10 +62,15 @@ func loadGameStack(ctx context.Context, db *mongo.Database, viewer bson.M, singl
 	ids := make([]string, 0, len(users))
 	current := true
 	for _, u := range users {
-		if !api.ActivityRateVisible(u) {
+		if !api.GameEnabled(u) || doc(u["gameSettings"])["newContacts"] == false || !api.ActivityRateVisible(u) {
 			continue
 		}
 		uid := text(u, "userId")
+		// The two people in a proposed pair must be visible to one another too.
+		for _, peer := range accounts.ProfileStrings(u["blockedUserIds"]) {
+			s.pairs[gamePair(uid, peer)] = true
+		}
+		delete(u, "blockedUserIds")
 		s.users[uid] = u
 		ids = append(ids, uid)
 		s.neighbors[uid] = map[string]bool{}
@@ -78,7 +87,7 @@ func loadGameStack(ctx context.Context, db *mongo.Database, viewer bson.M, singl
 	times := map[string]int64{}
 	for _, edge := range edges {
 		a, b := strings.TrimSpace(edge.LeftUserID), strings.TrimSpace(edge.RightUserID)
-		if a == b || s.users[a] == nil || s.users[b] == nil {
+		if a == b || s.users[a] == nil || s.users[b] == nil || s.pairs[gamePair(a, b)] {
 			continue
 		}
 		s.neighbors[a][b] = true

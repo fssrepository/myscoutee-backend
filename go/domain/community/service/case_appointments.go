@@ -7,14 +7,15 @@ import (
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	pricing "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -70,6 +71,13 @@ func appointmentAccess(ctx context.Context, db *mongo.Database, actor, caseID, s
 		}
 	}
 	if !linked {
+		return nil, 403
+	}
+	profiles, err := discoveryProfiles(ctx, db, util.DistinctIDs([]string{actor, provider, s.OwnerAccountID}))
+	if err != nil {
+		return nil, 503
+	}
+	if accounts.PersonalBlockBetween(profiles[actor], profiles[provider]) || accounts.PersonalBlockBetween(profiles[actor], profiles[s.OwnerAccountID]) {
 		return nil, 403
 	}
 	cal, err := providerCalendar(ctx, db, provider)

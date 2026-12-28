@@ -7,12 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -75,27 +74,128 @@ func NavigatorContacts(ctx context.Context, db *mongo.Database, id string) ([]dt
 		return []dto.NavigatorContact{}, nil
 	}
 	rows, err := repository.Contacts(ctx, db, id)
-	return normalizeContacts(rows, ""), err
+	if err != nil || len(rows) == 0 {
+		return []dto.NavigatorContact{}, err
+	}
+	hidden, err := hiddenContacts(ctx, db, id)
+	if err != nil {
+		return nil, err
+	}
+	return normalizeContacts(slices.DeleteFunc(rows, hidden.contains), ""), nil
 }
+
+type contactExclusions map[string]bool
+
+func (hidden contactExclusions) contains(c dto.NavigatorContact) bool {
+	return hidden[cmp.Or(c.UserID, c.ID)]
+}
+
+// Use the user ID and reverse block indexes in one read for the whole address book.
+func hiddenContacts(ctx context.Context, db *mongo.Database, id string) (contactExclusions, error) {
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"$or": bson.A{
+		bson.M{"userId": id}, bson.M{"blockedUserIds": id},
+	}}, options.Find().SetProjection(bson.M{"userId": 1, "blockedUserIds": 1}))
+	if err != nil {
+		return nil, err
+	}
+	hidden := map[string]bool{}
+	for _, row := range rows {
+		if userID := text(row, "userId"); userID != id {
+			hidden[userID] = true
+		} else {
+			for _, peer := range accounts.ProfileStrings(row["blockedUserIds"]) {
+				hidden[peer] = true
+			}
+		}
+	}
+	return hidden, nil
+}
+
 func SaveContacts(ctx context.Context, db *mongo.Database, id string, items []dto.NavigatorContact, remove string) ([]dto.NavigatorContact, error) {
 	if id == "" || remove != "" && strings.TrimSpace(remove) == "" {
 		return []dto.NavigatorContact{}, nil
 	}
+	hidden, err := hiddenContacts(ctx, db, id)
+	if err != nil {
+		return nil, err
+	}
 	now := util.ISO(time.Now())
-	rows, err := repository.UpdateContacts(ctx, db, id, normalizeContacts(items, now), strings.TrimSpace(remove), now)
-	return normalizeContacts(rows, ""), err
+	next := slices.DeleteFunc(normalizeContacts(items, now), hidden.contains)
+	if remove == "" && len(hidden) > 0 {
+		// PUT replaces the visible address book. Keep entries that the editor never received.
+		previous, err := repository.Contacts(ctx, db, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range previous {
+			if hidden.contains(c) {
+				next = append(next, c)
+			}
+		}
+	}
+	rows, err := repository.UpdateContacts(ctx, db, id, next, strings.TrimSpace(remove), now)
+	if err != nil {
+		return nil, err
+	}
+	visible := slices.DeleteFunc(rows, hidden.contains)
+	return normalizeContacts(visible, ""), repository.SetContactCount(ctx, db, id, len(visible))
 }
+
+func RefreshContactCounts(ctx context.Context, db *mongo.Database, actor, peer string) error {
+	followers, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"$or": bson.A{
+		bson.M{"userId": actor, "following.organizerIds": peer}, bson.M{"userId": peer, "following.organizerIds": actor},
+	}}, options.Find().SetProjection(bson.M{"userId": 1}))
+	if err != nil {
+		return err
+	}
+	for _, user := range followers {
+		if err := RefreshForViewers(ctx, db, []string{text(user, "userId")}); err != nil {
+			return err
+		}
+	}
+	for _, id := range []string{actor, peer} {
+		ids, err := repository.SavedCandidateIDs(ctx, db, id)
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		hidden, err := hiddenContacts(ctx, db, id)
+		if err != nil {
+			return err
+		}
+		count := 0
+		for _, saved := range ids {
+			if !hidden[saved] {
+				count++
+			}
+		}
+		if err := repository.SetContactCount(ctx, db, id, count); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func contactProfileFilter(viewer bson.M, target string) bson.M {
+	return bson.M{"userId": target, "workspaceGroupId": bson.M{"$in": bson.A{nil, viewer["workspaceGroupId"]}}}
+}
+
 func ContactProfile(ctx context.Context, db *mongo.Database, viewer bson.M, target string) (bson.M, error) {
 	result := bson.M{"user": nil, "experiences": bson.A{}, "hiddenFields": []string{}}
 	target = strings.TrimSpace(target)
 	if target == "" {
 		return result, nil
 	}
-	record, err := store.One[bson.M](db.Collection("users").FindOne(ctx, bson.M{"userId": target, "workspaceGroupId": bson.M{"$in": bson.A{nil, viewer["workspaceGroupId"]}}}))
+	record, err := store.One[bson.M](db.Collection("users").FindOne(ctx, contactProfileFilter(viewer, target)))
 	if err != nil || record == nil {
 		return result, err
 	}
 	user := *record
+	if accounts.PersonalBlockBetween(viewer, user) {
+		return result, nil
+	}
 	actor := text(viewer, "userId")
 	owner, friend := target == actor, false
 	if !owner && actor != "" {
@@ -146,71 +246,4 @@ func ContactProfile(ctx context.Context, db *mongo.Database, viewer bson.M, targ
 		return kind == "Workspace" && hidden["profile.experience.workplace"] || kind == "School" && hidden["profile.experience.school"]
 	})
 	return result, nil
-}
-
-func chatContact(peer bson.M, requested string, decided *string) dto.NavigatorContact {
-	id := text(peer, "userId")
-	updated := requested
-	if decided != nil {
-		updated = *decided
-	}
-	images := list(peer["images"])
-	var image string
-	if len(images) > 0 {
-		image, _ = images[0].(string)
-	}
-	gender := "man"
-	if text(peer, "gender") == "woman" {
-		gender = "woman"
-	}
-	return dto.NavigatorContact{ID: id, UserID: id, Name: cmp.Or(text(peer, "name"), "Contact"), Initials: text(peer, "initials"), Gender: gender, City: text(peer, "city"), AvatarURL: image, CreatedAtISO: requested, UpdatedAtISO: updated, Methods: []dto.NavigatorContactMethod{}}
-}
-
-func contactUsers(ctx context.Context, db *mongo.Database, ids []string) (map[string]bson.M, error) {
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": util.DistinctIDs(ids)}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "profileStatus": 1, "deletedAtIso": 1, "initials": 1, "name": 1, "gender": 1, "city": 1, "images": 1, "contactRequestsPending": 1}))
-	users := map[string]bson.M{}
-	for _, row := range rows {
-		users[text(row, "userId")] = row
-	}
-	return users, err
-}
-func availablePeer(owner, peer bson.M) bool {
-	return owner != nil && peer != nil && text(peer, "deletedAtIso") == "" && !strings.EqualFold(text(peer, "profileStatus"), "deleted") && owner["workspaceGroupId"] == peer["workspaceGroupId"]
-}
-
-func ChatAccessSnapshot(ctx context.Context, db *mongo.Database, id string) (dto.ContactChatAccessSnapshot, int) {
-	result := dto.ContactChatAccessSnapshot{Records: []dto.ContactChatAccess{}}
-	if id == "" || id == "anonymousUser" {
-		return result, 401
-	}
-	records, err := (chat.Permissions{DB: db}).ForUser(ctx, id)
-	if err != nil {
-		return result, 503
-	}
-	ids := []string{id}
-	for _, r := range records {
-		ids = append(ids, r.LeftUserID, r.RightUserID)
-	}
-	users, err := contactUsers(ctx, db, ids)
-	if err != nil {
-		return result, 503
-	}
-	owner := users[id]
-	for _, r := range records {
-		peer := users[r.LeftUserID]
-		if r.LeftUserID == id {
-			peer = users[r.RightUserID]
-		}
-		if !availablePeer(owner, peer) {
-			continue
-		}
-		result.Records = append(result.Records, dto.ContactChatAccess{ID: string(r.ID), RequestedBy: r.RequestedBy, Status: r.Status, RequestedAtISO: r.RequestedAtISO, DecidedAtISO: r.DecidedAtISO, Version: r.Version, Contact: chatContact(peer, r.RequestedAtISO, r.DecidedAtISO)})
-	}
-	slices.SortStableFunc(result.Records, func(a, b dto.ContactChatAccess) int { return strings.Compare(b.RequestedAtISO, a.RequestedAtISO) })
-	result.PendingCount = accounts.Count(owner["contactRequestsPending"])
-	result.Contacts, err = NavigatorContacts(ctx, db, id)
-	if err != nil {
-		return result, 503
-	}
-	return result, 200
 }

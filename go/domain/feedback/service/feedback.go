@@ -6,11 +6,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -44,8 +44,12 @@ func stateStamp(row bson.M) string {
 	return cmp.Or(text(row, "submittedAtIso"), text(row, "updatedDate"), text(row, "createdDate"))
 }
 
-func QueryStates(ctx context.Context, db *mongo.Database, user string) ([]bson.M, error) {
-	answers, err := store.Find[bson.M](ctx, db.Collection("feedbackAnswers"), bson.M{"viewerUserId": user}, options.Find().SetSort(bson.D{{Key: "eventId", Value: 1}, {Key: "submittedAtIso", Value: -1}}))
+func QueryStates(ctx context.Context, db *mongo.Database, user string, hidden []string) ([]bson.M, error) {
+	filter := bson.M{"viewerUserId": user}
+	if len(hidden) > 0 {
+		filter["targetUserId"] = bson.M{"$nin": hidden}
+	}
+	answers, err := store.Find[bson.M](ctx, db.Collection("feedbackAnswers"), filter, options.Find().SetSort(bson.D{{Key: "eventId", Value: 1}, {Key: "submittedAtIso", Value: -1}}))
 	if err != nil {
 		return nil, err
 	}

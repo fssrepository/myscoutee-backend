@@ -1,6 +1,7 @@
 package service
 
 import (
+	game "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"maps"
 	"strconv"
 	"strings"
@@ -22,7 +23,7 @@ func countryCode(user bson.M) string {
 func qualifies(user, rule bson.M, now time.Time) bool {
 	status := strings.ToUpper(stageText(user, "status"))
 	profile := strings.ToLower(util.FirstNonBlank(stageText(user, "profileStatus"), "public"))
-	if status == "D" || status == "I" || profile == "deleted" || profile == "inactive" || rule["requirePublicProfile"] == true && profile != "public" {
+	if status == "D" || status == "I" || profile == "deleted" || profile == "inactive" || rule["requirePublicProfile"] == true && (profile != "public" || !game.GameEnabled(user)) {
 		return false
 	}
 	if targets, ok := rule["countryCodes"].(bson.A); ok {

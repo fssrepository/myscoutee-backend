@@ -9,11 +9,13 @@ import (
 	"sync"
 	"time"
 
+	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	accounts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	profile "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -61,7 +63,7 @@ func loadBatch(ctx context.Context, db *mongo.Database, viewer bson.M, rates []d
 	users, keys := []string{actor}, []string{}
 	ids := []store.MongoID{}
 	for _, q := range rates {
-		users = append(users, rateText(q.FromUserID), rateText(q.ToUserID))
+		users = append(users, rateText(q.FromUserID), rateText(q.ToUserID), rateText(q.BridgeUserID))
 		keys = append(keys, cmp.Or(rateText(q.ID), rateText(q.DisplayID)))
 		if id := rateText(q.CampaignID); id != "" {
 			ids = append(ids, store.MongoID(id))
@@ -95,6 +97,10 @@ func loadBatch(ctx context.Context, db *mongo.Database, viewer bson.M, rates []d
 
 func (b rateBatch) normalize(q dto.UserRateRecord, k rateKey, key, now string) (bson.M, float64) {
 	if key == "" || !k.valid() || k.owner != b.actor || b.users[k.owner] == nil || b.users[k.first] == nil || k.second != "" && b.users[k.second] == nil {
+		return nil, 0
+	}
+	owner, first, second := b.users[k.owner], b.users[k.first], b.users[k.second]
+	if profile.PersonalBlockBetween(owner, first) || second != nil && (profile.PersonalBlockBetween(owner, second) || profile.PersonalBlockBetween(first, second)) {
 		return nil, 0
 	}
 	if k.campaign != "" {
@@ -133,6 +139,13 @@ func (b rateBatch) normalize(q dto.UserRateRecord, k rateKey, key, now string) (
 		}
 	} else if syncRow != nil && rateID(syncRow) != rateID(existing) {
 		key = field(existing, "syncKey")
+	}
+	// An existing meeting is independent of Game participation. A client
+	// cannot opt a new vote out of this check by changing its display label.
+	if k.campaign == "" && !(k.mode == "single" && existing["met"] == true) {
+		if !accounts.GameEnabled(b.users[k.owner]) || !accounts.GameEnabled(b.users[k.first]) || k.second != "" && !accounts.GameEnabled(b.users[k.second]) {
+			return nil, 0
+		}
 	}
 	direction := strings.ToLower(rateText(q.DisplayDirection))
 	row := maps.Clone(existing)
@@ -188,6 +201,10 @@ func (b rateBatch) normalize(q dto.UserRateRecord, k rateKey, key, now string) (
 	if k.mode == "single" && context == "friends-in-common" {
 		row["socialContext"] = context
 		if bridge := rateText(q.BridgeUserID); bridge != "" && bridge != k.owner && bridge != k.first {
+			peer := b.users[bridge]
+			if peer == nil || profile.PersonalBlockBetween(owner, peer) || profile.PersonalBlockBetween(first, peer) {
+				return nil, 0
+			}
 			row["bridgeUserId"] = bridge
 		}
 		if q.BridgeCount != nil {

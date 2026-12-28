@@ -84,7 +84,7 @@ func ApplyEventRole(ctx context.Context, db *mongo.Database, id, actor, target, 
 		return result, 400
 	}
 	if result.Telemetry != "" {
-		patch["status"], patch["pendingSource"], patch["requestKind"], patch["invitedByUserId"] = "accepted", nil, nil, nil
+		patch["status"], patch["pendingSource"], patch["requestKind"] = "accepted", nil, nil
 	}
 	filter := bson.M{"_id": store.MongoID(memberID(current)), "status": current["status"], "role": current["role"]}
 	update, err := members.UpdateOne(ctx, filter, bson.M{"$set": patch})
@@ -140,6 +140,7 @@ func expirePendingLocked(ctx context.Context, db *mongo.Database, id, uid, now s
 }
 
 type EventApproval struct {
+	ChildRooms                           []dto.MemberOwner
 	Event                                bson.M
 	At                                   string
 	Expired, AwaitingPayment, Invitation bool
@@ -224,7 +225,7 @@ func ApproveEventMember(ctx context.Context, db *mongo.Database, user bson.M, id
 	if limit := accounts.Count(event["capacityTotal"]); !waiting && limit > 0 && len(occupied) >= limit {
 		return nil, 200
 	}
-	patch := bson.M{"status": "accepted", "pendingSource": nil, "requestKind": nil, "invitedByUserId": nil, "actionAtIso": now, "updatedDate": now, "updatedUser": actor}
+	patch := bson.M{"status": "accepted", "pendingSource": nil, "requestKind": nil, "actionAtIso": now, "updatedDate": now, "updatedUser": actor}
 	if waiting {
 		patch["status"], patch["pendingSource"], patch["requestKind"] = "pending", "member", "payment"
 	}
@@ -300,9 +301,17 @@ func memberDisplayName(ctx context.Context, db *mongo.Database, target string) (
 }
 
 type EventMemberStatus struct {
+	ChildRooms                    []dto.MemberOwner
 	Event                         bson.M
-	Rooms, Accepted               []string
+	Tournament                    []RemovalRoom
+	Accepted, ChatUsers         []string
 	Name, At, Action, Description string
+}
+
+func eventChatMembers(snapshot bson.M) []string {
+	accepted, _ := snapshot["acceptedMemberUserIds"].([]string)
+	admins, _ := snapshot["admins"].([]string)
+	return util.DistinctIDs(slices.Concat(accepted, admins))
 }
 
 func tournamentRooms(ctx context.Context, db *mongo.Database, id string) ([]string, error) {
@@ -371,17 +380,17 @@ func ChangeEventMemberStatus(ctx context.Context, db *mongo.Database, user bson.
 	}
 	if len(rooms) > 0 {
 		roomFilter := bson.M{"ownerType": "event", "ownerId": bson.M{"$in": rooms}, "userId": target, "status": before}
-		if err = members.Distinct(ctx, "ownerId", roomFilter).Decode(&change.Rooms); err != nil {
+		var affected []string
+		if err = members.Distinct(ctx, "ownerId", roomFilter).Decode(&affected); err != nil {
 			return nil, 503
 		}
-		if len(change.Rooms) > 0 {
+		if len(affected) > 0 {
 			if _, err = members.UpdateMany(ctx, roomFilter, patch); err != nil {
 				return nil, 503
 			}
-			for _, room := range change.Rooms {
-				if refreshEventMembers(ctx, db, room, false) != nil {
-					return nil, 503
-				}
+			change.Tournament, err = refreshTournamentRooms(ctx, db, affected)
+			if err != nil {
+				return nil, 503
 			}
 		}
 	}
@@ -396,5 +405,6 @@ func ChangeEventMemberStatus(ctx context.Context, db *mongo.Database, user bson.
 		return nil, 503
 	}
 	change.Accepted, _ = snapshot["acceptedMemberUserIds"].([]string)
+	change.ChatUsers = eventChatMembers(snapshot)
 	return change, 200
 }

@@ -9,6 +9,7 @@ import (
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -242,6 +243,18 @@ func restorable(status string) bool {
 	return slices.Contains([]string{"accepted", "pending", "I", "disqualified"}, status)
 }
 
+func acceptedChildRooms(tree []bson.M) []dto.MemberOwner {
+	var rooms []dto.MemberOwner
+	for _, row := range tree {
+		kind, id := field(row, "ownerType"), field(row, "ownerId")
+		if (kind == "subEvent" || kind == "group") && id != "" &&
+			(memberStatus(row) == "accepted" || memberStatus(row) == "suppressed" && restoreMemberStatus(row) == "accepted") {
+			rooms = append(rooms, dto.MemberOwner{Kind: kind, ID: id})
+		}
+	}
+	return rooms
+}
+
 func writeParticipationStates(ctx context.Context, db *mongo.Database, root, uid, now string, tree []bson.M, restore bool) error {
 	writes := []mongo.WriteModel{}
 	for _, member := range tree {
@@ -340,12 +353,19 @@ func SuppressEventParticipation(ctx context.Context, db *mongo.Database, user bs
 	if !repair && writeParticipationStates(ctx, db, id, uid, now, tree, false) != nil {
 		return nil, 503
 	}
+	result.ChildRooms = acceptedChildRooms(tree)
 	result.Pending = state != "accepted"
 	result.Announce = !repair && !result.Pending
 	if repair && refreshParticipationTree(ctx, db, result.Sources, uid, tree) != nil {
 		return nil, 503
 	}
 	if !result.Pending {
+		if result.Announce {
+			result.Tournament, err = removeTournamentParticipation(ctx, db, id, uid, uid, now)
+			if err != nil {
+				return nil, 503
+			}
+		}
 		result.Assets, err = cleanup(now)
 		if err != nil {
 			return nil, 503
@@ -355,9 +375,12 @@ func SuppressEventParticipation(ctx context.Context, db *mongo.Database, user bs
 			return nil, 503
 		}
 		result.Promoted = waiting.promoted
+		if removalAudience(ctx, db, id, result) != nil {
+			return nil, 503
+		}
 		if result.Announce {
 			result.Name, err = memberDisplayName(ctx, db, uid)
-			if err != nil || removalAudience(ctx, db, id, result) != nil || NotifyEventMemberStatus(ctx, outbox, &result.EventMemberStatus, uid, uid) != nil {
+			if err != nil || NotifyEventMemberStatus(ctx, outbox, &result.EventMemberStatus, uid, uid) != nil {
 				return nil, 503
 			}
 		}
@@ -519,7 +542,7 @@ func (a *EventAction) RestoreParticipation(ctx context.Context, db *mongo.Databa
 			member["status"] = "accepted"
 		}
 	}
-	approval, code := joinedAudience(ctx, db, &EventApproval{Event: canonical, At: now}, rootMembers, uid, false)
+	approval, code := joinedAudience(ctx, db, &EventApproval{Event: canonical, At: now, ChildRooms: acceptedChildRooms(restored)}, rootMembers, uid, false)
 	return true, approval, code
 }
 

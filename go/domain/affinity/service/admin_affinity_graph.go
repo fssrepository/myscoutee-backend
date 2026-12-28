@@ -115,7 +115,7 @@ func loadGraph(ctx context.Context, db *mongo.Database, group *string, q GraphQu
 		}
 		node.ProfileStatus = strings.TrimSpace(node.ProfileStatus)
 		switch strings.ToLower(node.ProfileStatus) {
-		case "public", "friends only", "host only":
+		case "public", "friends only":
 		default:
 			continue
 		}

@@ -4,11 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
+	game "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
@@ -16,6 +12,12 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accountdoc "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/document"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
+	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -121,7 +123,7 @@ func (p stagePool) eligible(index int) []string {
 	return p.accepted
 }
 
-func assignmentTargets(ctx context.Context, db *mongo.Database, event, stage bson.M, rooms, anchors bool) ([]gen.GroupTarget, error) {
+func assignmentTargets(ctx context.Context, db *mongo.Database, event, stage bson.M, rooms, anchors bool, round string) ([]gen.GroupTarget, error) {
 	id, sub := memberText(event, "sourceId"), memberText(stage, "id")
 	definitions, err := generatedGroups(ctx, db, event, stage)
 	if err != nil || len(definitions) == 0 {
@@ -144,7 +146,7 @@ func assignmentTargets(ctx context.Context, db *mongo.Database, event, stage bso
 		if g.ID == "" || lo <= 0 || hi <= 0 {
 			return nil, nil
 		}
-		key := owner(id, sub, g.ID)
+		key := owner(id, sub, g.ID) + round
 		ids = append(ids, key)
 		targets = append(targets, gen.GroupTarget{GroupID: g.ID, OwnerID: key, Range: algorithm.GroupRange{Min: min(lo, hi), Max: max(lo, hi)}, Ordinal: len(targets) + 1})
 	}
@@ -160,7 +162,26 @@ func assignmentTargets(ctx context.Context, db *mongo.Database, event, stage bso
 	return targets, nil
 }
 
+func addProfileBlocks(pairs algorithm.Pairs, uid string, user bson.M) {
+	for _, other := range accounts.ProfileStrings(user["blockedUserIds"]) {
+		pairs.Add(uid, other)
+	}
+}
+
+func previousPairs(rows []accountdoc.UserFriendship, excludeRepeat bool, onceOnly map[string]bool) algorithm.Pairs {
+	met := algorithm.Pairs{}
+	for _, row := range rows {
+		if (excludeRepeat || onceOnly[row.LeftUserID] || onceOnly[row.RightUserID]) && row.FirstEventID != "" && row.LastEventID != "" && row.FirstEventID != row.LastEventID {
+			continue
+		}
+		met.Add(row.LeftUserID, row.RightUserID)
+	}
+	return met
+}
+
 type stageBatch struct {
+	blocked  algorithm.Pairs
+	eligible map[string]bool
 	pools    []stagePool
 	planners map[string]algorithm.StableGroupPlanner
 	kinds    map[string]string
@@ -169,7 +190,9 @@ type stageBatch struct {
 
 func (b stageBatch) planner(p stagePool) (algorithm.StableGroupPlanner, map[string]string) {
 	if b.disabled[memberText(p.event, "workspaceGroupId")] {
-		return algorithm.NewPlanner(&affinity.GraphSnapshot{Users: append(slices.Clone(p.accepted), p.existing...)}), nil
+		planner := algorithm.NewPlanner(&affinity.GraphSnapshot{Users: append(slices.Clone(p.accepted), p.existing...)})
+		planner.Restrict(b.blocked, nil)
+		return planner, nil
 	}
 	if campaign := memberText(p.event, "campaignId"); campaign != "" {
 		return b.planners[campaign], nil
@@ -177,10 +200,10 @@ func (b stageBatch) planner(p stagePool) (algorithm.StableGroupPlanner, map[stri
 	return b.planners[""], b.kinds
 }
 
-func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user, filter bson.M, mode groupMode) (stageBatch, error) {
+func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user, filter bson.M, mode groupMode, round roomRound) (stageBatch, error) {
 	publicOnly := mode == publicGroupMode
 	db := outbox.DB
-	batch := stageBatch{planners: map[string]algorithm.StableGroupPlanner{}, kinds: map[string]string{}, disabled: map[string]bool{}}
+	batch := stageBatch{blocked: algorithm.Pairs{}, planners: map[string]algorithm.StableGroupPlanner{}, kinds: map[string]string{}, disabled: map[string]bool{}}
 	events, err := schedulerEvents(ctx, db, filter, true)
 	if err != nil || len(events) == 0 {
 		return batch, err
@@ -206,6 +229,7 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 	}
 	var required, campaigns []string
 	public := map[string]bool{}
+	batch.eligible = public
 	global := false
 	for _, event := range events {
 		space := memberText(event, "workspaceGroupId")
@@ -229,9 +253,6 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 				global = true
 			}
 		}
-		for _, uid := range pool.existing {
-			public[uid] = true
-		}
 		required = append(required, pool.accepted...)
 		required = append(required, pool.existing...)
 		batch.pools = append(batch.pools, pool)
@@ -240,16 +261,19 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 	if len(required) == 0 {
 		return batch, nil
 	}
-	if global || publicOnly {
-		profiles, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": required}}, options.Find().SetProjection(bson.M{"userId": 1, "gender": 1, "profileStatus": 1}))
-		if err != nil {
-			return batch, err
-		}
-		for _, u := range profiles {
-			uid := memberText(u, "userId")
-			batch.kinds[uid] = memberText(u, "gender")
-			if strings.EqualFold(memberText(u, "profileStatus"), "public") {
-				public[uid] = true
+	profiles, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": required}}, options.Find().SetProjection(bson.M{"userId": 1, "gender": 1, "profileStatus": 1, "gameSettings": 1, "blockedUserIds": 1}))
+	if err != nil {
+		return batch, err
+	}
+	onceOnly := map[string]bool{}
+	for _, u := range profiles {
+		uid := memberText(u, "userId")
+		batch.kinds[uid] = strings.ToLower(memberText(u, "gender"))
+		addProfileBlocks(batch.blocked, uid, u)
+		if round.participates(u) {
+			public[uid] = true
+			if settings, _ := u["gameSettings"].(bson.M); round.met && settings["excludeAfterSecondMeeting"] == true {
+				onceOnly[uid] = true
 			}
 		}
 	}
@@ -264,12 +288,30 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 			return batch, nil
 		}
 	}
+	var met algorithm.Pairs
+	if round.met {
+		ids := bson.M{"$in": required}
+		rows, err := store.Find[accountdoc.UserFriendship](ctx, db.Collection(accountdoc.UserFriendshipCollection),
+			bson.M{"leftUserId": ids, "rightUserId": ids}, options.Find().SetProjection(bson.M{"leftUserId": 1, "rightUserId": 1, "firstEventId": 1, "lastEventId": 1}))
+		if err != nil {
+			return batch, err
+		}
+		met = previousPairs(rows, round.excludeRepeat, onceOnly)
+	}
+	newPlanner := func(graph *affinity.GraphSnapshot) algorithm.StableGroupPlanner {
+		planner := algorithm.NewPlanner(graph)
+		planner.Restrict(batch.blocked, met)
+		if round.balance {
+			planner.Genders = batch.kinds
+		}
+		return planner
+	}
 	if global {
 		graph, err := s.Graph(ctx, db, required)
 		if err != nil {
 			return batch, err
 		}
-		batch.planners[""] = algorithm.NewPlanner(graph)
+		batch.planners[""] = newPlanner(graph)
 	}
 	campaigns = util.DistinctIDs(campaigns)
 	if len(campaigns) > 0 {
@@ -282,7 +324,7 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 			if graph := graphs[key]; graph != nil {
 				snapshot.Edges = graph.Edges
 			}
-			batch.planners[key] = algorithm.NewPlanner(&snapshot)
+			batch.planners[key] = newPlanner(&snapshot)
 		}
 	}
 	return batch, nil
@@ -310,7 +352,52 @@ func (s EventScheduler) GenerateRandomPlans(ctx context.Context, outbox jobs.Out
 	return s.generateRandomPlans(ctx, outbox, user, filter, tournament, syncChat, nil)
 }
 
+type roomRound struct {
+	suffix                      string
+	met, excludeRepeat, balance bool
+}
+
+func scheduledRoomRound(run *jobs.JobRun) roomRound {
+	r := roomRound{met: run.Key == MetRule, balance: true}
+	for _, field := range run.Config.Parameters {
+		switch field.Key {
+		case "jobs.process.randomGroups.requireGenderBalance":
+			r.balance = field.TextValue != "false"
+		case "jobs.process.randomGroups.excludeAfterSecondMeeting":
+			r.excludeRepeat = field.TextValue == "true"
+		}
+	}
+	var latest time.Time
+	for _, slot := range run.Config.ScheduleSlots {
+		if slot == nil {
+			continue
+		}
+		at := jobs.SlotOccurrence(slot, run.Started)
+		if at.After(latest) && !at.After(run.Started) {
+			latest = at
+		}
+	}
+	if !latest.IsZero() {
+		r.suffix = ":" + run.Key + ":" + strconv.FormatInt(latest.Unix(), 10)
+	} else if r.met {
+		r.suffix = ":" + run.Key
+	}
+	return r
+}
+
+func (r roomRound) participates(user bson.M) bool {
+	if !game.GameEnabled(user) || !strings.EqualFold(memberText(user, "profileStatus"), "public") {
+		return false
+	}
+	settings, _ := user["gameSettings"].(bson.M)
+	if r.met {
+		return settings["met"] == true
+	}
+	return settings["newContacts"] != false
+}
+
 type groupTotals struct {
+	round roomRound
 	plans int
 	users map[string]bool
 }
@@ -320,7 +407,11 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 	if tournament {
 		mode = tournamentGroupMode
 	}
-	batch, err := s.loadStages(ctx, outbox, user, filter, mode)
+	var round roomRound
+	if totals != nil {
+		round = totals.round
+	}
+	batch, err := s.loadStages(ctx, outbox, user, filter, mode, round)
 	if err != nil {
 		return nil, 503
 	}
@@ -334,10 +425,13 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 		for i, stage := range p.stages {
 			sub := memberText(stage, "id")
 			users := p.eligible(i)
+			if totals != nil && i > 0 {
+				users = slices.DeleteFunc(slices.Clone(users), func(id string) bool { return !batch.eligible[id] })
+			}
 			if sub == "" || len(users) == 0 {
 				continue
 			}
-			targets, err := assignmentTargets(ctx, db, p.event, stage, true, true)
+			targets, err := assignmentTargets(ctx, db, p.event, stage, true, true, round.suffix)
 			if err != nil {
 				return nil, 503
 			}
@@ -345,7 +439,7 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 			if !ok {
 				return nil, 500
 			}
-			scope := "random:" + memberText(p.event, "sourceId") + ":" + sub
+			scope := "random:" + memberText(p.event, "sourceId") + ":" + sub + round.suffix
 			for _, plan := range plans {
 				a, code := s.MaterializeRoom(ctx, db, p.event, plan, tournament)
 				if code != 200 {
@@ -480,7 +574,7 @@ func reconcileScoreGroups(ctx context.Context, db *mongo.Database, event bson.M,
 
 func (s EventScheduler) syncAdvancing(ctx context.Context, outbox jobs.Outbox, scope bson.M) (int, error) {
 	filter := bson.M{"workspaceGroupId": scope, "$or": bson.A{bson.M{"subEvents.1": bson.M{"$exists": true}}, bson.M{"subEventDefinitions.1": bson.M{"$exists": true}}}}
-	batch, err := s.loadStages(ctx, outbox, nil, filter, scoreGroupMode)
+	batch, err := s.loadStages(ctx, outbox, nil, filter, scoreGroupMode, roomRound{})
 	if err != nil {
 		return 0, err
 	}
@@ -495,7 +589,7 @@ func (s EventScheduler) syncAdvancing(ctx context.Context, outbox jobs.Outbox, s
 			}
 			sub, to := memberText(stage, "id"), memberText(next, "id")
 			advancing := advancingParticipants(p.scores[sub])
-			targets, err := assignmentTargets(ctx, outbox.DB, p.event, next, false, false)
+			targets, err := assignmentTargets(ctx, outbox.DB, p.event, next, false, false, "")
 			if err != nil {
 				return 0, err
 			}

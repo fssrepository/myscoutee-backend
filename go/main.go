@@ -17,6 +17,7 @@ import (
 	accountservice "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/config"
 	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	chatrepo "github.com/fssrepository/myscoutee-base/server/go/domain/chat/repository"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	email "github.com/fssrepository/myscoutee-base/server/go/domain/email/controller"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
@@ -72,6 +73,9 @@ import (
 
 func initializeDatabase(ctx context.Context, _ *http.ServeMux, db bootstrap.Databases) error {
 	return db.Across(func(database *mongo.Database) error {
+		if err := chatrepo.EnsureContactAccessIndexes(ctx, database); err != nil {
+			return err
+		}
 		if err := communityconfig.EnsureIndexes(ctx, database); err != nil {
 			return err
 		}
@@ -203,7 +207,7 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 		scheduler.WatchInvitations(db.Changes[registry.DB], registry, outbox)
 		integrationService.WatchResourceChanges(ctx, db.Changes[registry.DB], registry.DB)
 		integrationService.WatchEncounters(db.Changes[registry.DB], registry, outbox.Routing)
-		profile.WatchContactAccess(db.Changes[registry.DB], outbox)
+		chats.WatchContactAccess(db.Changes[registry.DB], outbox)
 		scheduler.WatchMingle(db.Changes[registry.DB], registry, outbox)
 		scheduler.WatchGroups(db.Changes[registry.DB], registry, outbox, eventsapi.RoomChat(chatState.Chats(registry.DB, registry.Demo, auth.FirebaseEnabled(), nil)))
 		events.WatchAvailability(db.Changes[registry.DB], registry, outbox, profile.RefreshEventCounters)
@@ -254,6 +258,7 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 	auth.RegisterProfileWrites(mux, profile.ProfileWriter{})
 	auth.RegisterLifecycle(mux, observer)
 	profileapi.Register(mux, auth)
+	chatState.RegisterChatAccess(mux, auth, profile.NavigatorContacts)
 	profileapi.RegisterModeration(mux, auth, db.Redis)
 	adminapi.RegisterIdeas(mux, auth, documents, store, db.Redis)
 	adminapi.RegisterHelp(mux, auth, documents, db.Redis)

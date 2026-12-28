@@ -8,11 +8,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 )
 
 func activeMembers(ctx context.Context, db *mongo.Database, id string) ([]bson.M, error) {
@@ -47,7 +48,7 @@ func Roster(ctx context.Context, db *mongo.Database, actor bson.M, id string, pe
 	if len(ids) == 0 {
 		return result, 200
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": bson.M{"$slice": 1}}))
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "blockedUserIds": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": bson.M{"$slice": 1}}))
 	if err != nil {
 		return nil, 503
 	}
@@ -56,7 +57,7 @@ func Roster(ctx context.Context, db *mongo.Database, actor bson.M, id string, pe
 		users[text(row, "userId")] = row
 	}
 	for _, m := range visible {
-		if user := users[text(m, "userId")]; user != nil {
+		if user := users[text(m, "userId")]; user != nil && !accounts.PersonalBlockBetween(actor, user) {
 			result = append(result, mapper.Member(m, user, uid))
 		}
 	}
@@ -95,14 +96,17 @@ func Invite(ctx context.Context, db *mongo.Database, actor bson.M, id string, id
 	if ids == nil || len(ids) > 200 {
 		return nil, 400
 	}
-	people, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}, "workspaceGroupId": nil}, options.Find().SetProjection(bson.M{"userId": 1}))
+	people, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}, "workspaceGroupId": nil}, options.Find().SetProjection(bson.M{"userId": 1, "blockedUserIds": 1}))
 	if err != nil {
 		return nil, 503
 	}
 	candidates := map[string]bool{}
 	for _, u := range people {
-		candidates[text(u, "userId")] = true
+		if !accounts.PersonalBlockBetween(actor, u) {
+			candidates[text(u, "userId")] = true
+		}
 	}
+	ids = slices.DeleteFunc(ids, func(id string) bool { return !candidates[id] })
 	previous, err := store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": "community", "ownerId": id, "userId": bson.M{"$in": ids}})
 	if err != nil {
 		return nil, 503

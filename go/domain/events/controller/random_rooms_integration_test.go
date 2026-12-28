@@ -8,14 +8,14 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
-	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	chatconfig "github.com/fssrepository/myscoutee-backend/go/domain/chat/config"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
+	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/dto"
+	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 )
 
 func TestScheduledRandomRooms(t *testing.T) {
@@ -37,7 +37,11 @@ func TestScheduledRandomRooms(t *testing.T) {
 		if id == "hidden" {
 			visibility = "friends only"
 		}
-		testdb.Insert(t, db, "users", bson.M{"userId": id, "name": id, "profileStatus": visibility})
+		gender := "man"
+		if id == "a" {
+			gender = "woman"
+		}
+		testdb.Insert(t, db, "users", bson.M{"userId": id, "name": id, "gender": gender, "profileStatus": visibility})
 	}
 	for _, peer := range []string{"b", "hidden", "waiting"} {
 		testdb.Insert(t, db, "userAffinityEdges", bson.M{"leftUserId": "a", "rightUserId": peer, "edgeWeight": 1.0})

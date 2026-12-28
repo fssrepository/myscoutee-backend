@@ -2,8 +2,8 @@ package gen
 
 import (
 	"cmp"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -54,7 +54,7 @@ func balancedMembers(ids []string, genders map[string]string, size, round, limit
 	}
 	slices.SortFunc(kinds, algorithm.CompareIDs)
 	a, b := byKind[kinds[0]], byKind[kinds[1]]
-	half := size / 2
+	half := algorithm.GenderQuota(size, false)
 	tables := min((len(a)+len(b))/size, len(a)/half, len(b)/half, limit)
 	seats := tables * half
 	extra := min(tables*(size%2), len(a)-seats)
@@ -63,10 +63,7 @@ func balancedMembers(ids []string, genders map[string]string, size, round, limit
 	slices.SortFunc(selected, algorithm.CompareIDs)
 	quotas := make([]map[string]int, tables)
 	for i := range quotas {
-		first := half
-		if i < extra {
-			first++
-		}
+		first := algorithm.GenderQuota(size, i < extra)
 		quotas[i] = map[string]int{kinds[0]: first, kinds[1]: size - first}
 	}
 	return selected, quotas
@@ -135,7 +132,7 @@ func (q MingleRequest) Generate() []MingleTable {
 		var bestRepeats, bestGap, bestSize int
 		var bestAffinity float64
 		for i, t := range tables {
-			if len(t.Members) >= size {
+			if len(t.Members) >= size || !q.Graph.Compatible(uid, t.Members, "") {
 				continue
 			}
 			cost, same, gap := 0, 0, 0
@@ -174,7 +171,7 @@ func (q MingleRequest) Generate() []MingleTable {
 			donor = i
 		}
 	}
-	if single >= 0 && donor >= 0 {
+	if single >= 0 && donor >= 0 && q.Graph.Compatible(tables[donor].Members[len(tables[donor].Members)-1], tables[single].Members, "") {
 		ids := tables[donor].Members
 		tables[single].Members = append(tables[single].Members, ids[len(ids)-1])
 		tables[donor].Members = ids[:len(ids)-1]

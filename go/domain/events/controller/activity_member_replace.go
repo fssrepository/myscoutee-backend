@@ -98,7 +98,7 @@ func applyMemberReplacement(ctx context.Context, outbox jobs.Outbox, chats chats
 				return 503
 			}
 			for _, message := range messages {
-				if code := conversations.PostSystemMessage(ctx, chats, id, message.Body, message.Kind); code != 200 {
+				if code := conversations.PostMemberMessage(ctx, chats, id, message.UserID, message.Body, message.Kind); code != 200 {
 					return code
 				}
 			}

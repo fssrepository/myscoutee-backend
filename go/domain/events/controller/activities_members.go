@@ -3,7 +3,10 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"time"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
@@ -101,6 +104,19 @@ func members(w http.ResponseWriter, r *http.Request, a account.Accounts, p *acco
 		w.WriteHeader(400)
 		return
 	}
+	if r.URL.Path == path+"/invite" && strings.TrimSpace(req.Owner.Kind) == "chat" {
+		actor, _ := p.User["accountUserId"].(string)
+		if actor == "" {
+			actor, _ = p.User["userId"].(string)
+		}
+		invited, room, status := chats.InviteChatMembers(r.Context(), a.Roles().Outbox, actor, req.Owner.ID, req.UserIDs, req.Message)
+		if status != 200 {
+			w.WriteHeader(status)
+			return
+		}
+		bootstrap.JSON(w, 200, bson.M{"chat": room, "invitedUserIds": invited, "members": bson.A{}, "rejections": bson.A{}})
+		return
+	}
 	if r.URL.Path == path+"/invite" && strings.TrimSpace(req.Owner.Kind) == "event" {
 		ctx := r.Context()
 		id := strings.TrimSpace(req.Owner.ID)
@@ -149,6 +165,13 @@ func members(w http.ResponseWriter, r *http.Request, a account.Accounts, p *acco
 				return 503
 			}
 			return 200
+		}, func(m *service.ManagedMemberAction) error {
+			rooms := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), p.User)
+			owners := []dto.MemberOwner{{Kind: m.Kind, ID: m.ID}}
+			if m.Action == "accept" {
+				return conversations.JoinActivityRooms(ctx, rooms, owners, m.Target)
+			}
+			return conversations.LeaveActivityRooms(ctx, rooms, owners, m.Target, util.ISO(time.Now()))
 		})
 		if code != 200 {
 			w.WriteHeader(code)
@@ -254,7 +277,7 @@ func eventAction(w http.ResponseWriter, r *http.Request, a account.Accounts, p *
 				}
 				if !approval.AwaitingPayment {
 					chats := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), p.User)
-					if conversations.SyncMainEventChat(ctx, chats, approval.Event, approval.Accepted) != nil || conversations.PostSystemMessage(ctx, chats, id, approval.MemberName+" joined the event.", "member-joined") != 200 || service.NotifyJoined(ctx, outbox, approval, target) != nil {
+					if conversations.SyncMainEventChat(ctx, chats, approval.Event, approval.Accepted) != nil || conversations.PostMemberMessage(ctx, chats, id, target, "joined the event.", "member-joined") != 200 || service.NotifyJoined(ctx, outbox, approval, target) != nil {
 						w.WriteHeader(503)
 						return
 					}
@@ -267,14 +290,15 @@ func eventAction(w http.ResponseWriter, r *http.Request, a account.Accounts, p *
 		change, code = service.ChangeEventMemberStatus(ctx, a.DB, p.User, id, target, action, payments.FinalizeReservation)
 		if code == 200 && change != nil {
 			chats := state.Chats(a.DB, a.Demo, a.Config.FirebaseEnabled(), p.User)
-			prefix := change.Name + " was " + change.Description
-			for _, room := range change.Rooms {
-				if conversations.PostSystemMessage(ctx, chats, room, prefix+" the tournament group.", "member-"+action) != 200 {
+			prefix := "was " + change.Description
+			for _, room := range change.Tournament {
+				roomID, _ := room.Event["sourceId"].(string)
+				if conversations.SyncExistingEventChat(ctx, chats, room.Event, room.Accepted) != nil || conversations.PostMemberMessage(ctx, chats, roomID, target, prefix+" the tournament group.", "member-"+action) != 200 {
 					w.WriteHeader(503)
 					return
 				}
 			}
-			if conversations.PostSystemMessage(ctx, chats, id, prefix+" the event.", "member-"+action) != 200 || service.NotifyEventMemberStatus(ctx, a.Roles().Outbox, change, target, actor) != nil {
+			if conversations.SyncExistingEventChat(ctx, chats, change.Event, change.ChatUsers) != nil || conversations.PostMemberMessage(ctx, chats, id, target, prefix+" the event.", "member-"+action) != 200 || service.NotifyEventMemberStatus(ctx, a.Roles().Outbox, change, target, actor) != nil {
 				w.WriteHeader(503)
 				return
 			}
@@ -363,7 +387,7 @@ func publishRemoval(ctx context.Context, outbox jobs.Outbox, client redis.Client
 				}
 			}
 		}
-		if change.Repair || change.Pending {
+		if change.Pending {
 			return 200
 		}
 	} else if change.Pending {
@@ -373,24 +397,27 @@ func publishRemoval(ctx context.Context, outbox jobs.Outbox, client redis.Client
 		return 200
 	}
 	chats := state.Chats(db, outbox.Demo, outbox.Firebase, user)
+	if conversations.LeaveActivityRooms(ctx, chats, change.ChildRooms, target, change.At) != nil {
+		return 503
+	}
 	for _, room := range change.Tournament {
 		roomID, _ := room.Event["sourceId"].(string)
-		if conversations.SyncMainEventChat(ctx, chats, room.Event, room.Accepted) != nil {
+		if conversations.SyncExistingEventChat(ctx, chats, room.Event, room.Accepted) != nil {
 			return 503
 		}
-		if room.Removed && conversations.PostSystemMessage(ctx, chats, roomID, change.Name+" was removed from the tournament group.", "member-removed") != 200 {
+		if conversations.PostMemberMessage(ctx, chats, roomID, target, "was removed from the tournament group.", "member-removed") != 200 {
 			return 503
 		}
 	}
-	if conversations.SyncMainEventChat(ctx, chats, change.Event, change.ChatUsers) != nil {
+	if conversations.SyncExistingEventChat(ctx, chats, change.Event, change.ChatUsers) != nil {
 		return 503
 	}
 	if change.Announce {
-		message, kind := change.Name+" was removed from the event.", "member-removed"
+		message, kind := "was removed from the event.", "member-removed"
 		if actor == target {
-			message, kind = change.Name+" left the event.", "member-left"
+			message, kind = "left the event.", "member-left"
 		}
-		if conversations.PostSystemMessage(ctx, chats, id, message, kind) != 200 {
+		if conversations.PostMemberMessage(ctx, chats, id, target, message, kind) != 200 {
 			return 503
 		}
 	}

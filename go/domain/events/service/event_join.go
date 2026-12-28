@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -114,6 +114,11 @@ func RequestSharedJoin(ctx context.Context, db *mongo.Database, user bson.M, id 
 		return false, 409
 	}
 	if uid == "" || event["creatorUserId"] == uid {
+		return false, 403
+	}
+	if hidden, err := organizerHidden(ctx, db, user, memberText(event, "creatorUserId")); err != nil {
+		return false, 503
+	} else if hidden {
 		return false, 403
 	}
 	allowed, err := access.EventMemberAllowed(ctx, db, "event.join", id, user)
@@ -229,7 +234,9 @@ func applyJoin(ctx context.Context, db *mongo.Database, user, event bson.M, outb
 	} else if current == nil || state != "pending" {
 		issueVIP(next, current, false, nil, now)
 	}
-	if current["eventVipInvitation"] != true || next["eventVipInvitation"] == false {
+	// Keep the inviter through approval, waitlisting and payment. A new
+	// self-join must not inherit the inviter of a previous membership.
+	if !resolving && state != "pending" && state != "accepted" && !suppressed {
 		next["invitedByUserId"] = nil
 	}
 	if current == nil {
@@ -450,6 +457,11 @@ func PrepareJoin(ctx context.Context, db *mongo.Database, user bson.M, source, s
 	}
 	if memberText(event, "cancelledAtIso") != "" {
 		return nil, 409
+	}
+	if hidden, err := organizerHidden(ctx, db, user, memberText(event, "creatorUserId")); err != nil {
+		return nil, 503
+	} else if hidden {
+		return nil, 403
 	}
 	allowed, err := access.EventMemberAllowed(ctx, db, "event.join", source, user)
 	if err != nil {

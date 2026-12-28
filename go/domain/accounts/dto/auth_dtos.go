@@ -2,7 +2,15 @@ package dto
 
 import "github.com/fssrepository/myscoutee-base/server/go/common/util"
 
+type UserGameSettings struct {
+	Enabled                   *bool `json:"enabled"`
+	NewContacts               *bool `json:"newContacts"`
+	Met                       *bool `json:"met"`
+	ExcludeAfterSecondMeeting *bool `json:"excludeAfterSecondMeeting"`
+}
+
 type UserFilterPreferencesRequest struct {
+	GameSettings      *UserGameSettings          `json:"gameSettings"`
 	UserID            string                     `json:"userId"`
 	FilterPreferences *UserGameFilterPreferences `json:"filterPreferences"`
 }

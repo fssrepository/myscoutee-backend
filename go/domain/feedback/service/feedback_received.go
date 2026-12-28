@@ -8,9 +8,10 @@ import (
 	"strings"
 	"time"
 
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -65,7 +66,7 @@ func profiles(ctx context.Context, db *mongo.Database, ids []string) (map[string
 	if len(ids) == 0 {
 		return byID, nil
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "images": 1, "age": 1, "city": 1, "traitLabel": 1}))
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "images": 1, "age": 1, "city": 1, "traitLabel": 1, "blockedUserIds": 1}))
 	if err != nil {
 		return nil, err
 	}
@@ -84,12 +85,16 @@ func receivedStamp(entry bson.M) string {
 	return cmp.Or(text(entry, "updatedAtIso"), text(entry, "submittedAtIso"))
 }
 
-func receivedEntries(ctx context.Context, db *mongo.Database, user string, ids []string) (map[string][]bson.M, error) {
+func receivedEntries(ctx context.Context, db *mongo.Database, user string, ids, hidden []string) (map[string][]bson.M, error) {
 
 	entries := map[string][]bson.M{}
 	byKey := map[eligibilityKey]bson.M{}
-	filter := bson.M{"eventId": bson.M{"$in": ids}, "viewerUserId": bson.M{"$ne": user}}
+	excluded := append([]string{user}, hidden...)
 	for _, source := range []struct{ name, order string }{{states, "updatedDate"}, {"feedbackAnswers", "submittedAtIso"}} {
+		filter := bson.M{"eventId": bson.M{"$in": ids}, "viewerUserId": bson.M{"$nin": excluded}}
+		if source.name == "feedbackAnswers" && len(hidden) > 0 {
+			filter["targetUserId"] = bson.M{"$nin": hidden}
+		}
 		rows, err := store.Find[bson.M](ctx, db.Collection(source.name), filter, options.Find().SetSort(bson.D{{Key: "eventId", Value: 1}, {Key: source.order, Value: -1}}))
 		if err != nil {
 			return nil, err
@@ -119,7 +124,7 @@ func receivedEntries(ctx context.Context, db *mongo.Database, user string, ids [
 	return entries, nil
 }
 
-func receivedByEvent(ctx context.Context, db *mongo.Database, user string, owned []bson.M) ([]bson.M, error) {
+func receivedByEvent(ctx context.Context, db *mongo.Database, user string, owned []bson.M, hidden []string) ([]bson.M, error) {
 	out := []bson.M{}
 	if len(owned) == 0 {
 		return out, nil
@@ -128,7 +133,7 @@ func receivedByEvent(ctx context.Context, db *mongo.Database, user string, owned
 	for _, event := range owned {
 		ids = append(ids, text(event, "sourceId"))
 	}
-	entries, err := receivedEntries(ctx, db, user, ids)
+	entries, err := receivedEntries(ctx, db, user, ids, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -167,12 +172,12 @@ func receivedByEvent(ctx context.Context, db *mongo.Database, user string, owned
 	return out, nil
 }
 
-func Received(ctx context.Context, db *mongo.Database, user string) ([]bson.M, error) {
+func Received(ctx context.Context, db *mongo.Database, user string, hidden []string) ([]bson.M, error) {
 	owned, err := feedbackEvents(ctx, db, user, true, "", "")
 	if err != nil {
 		return nil, err
 	}
-	return receivedByEvent(ctx, db, user, owned)
+	return receivedByEvent(ctx, db, user, owned, hidden)
 }
 
 func Stat(ctx context.Context, db *mongo.Database, profile bson.M, id string) (bson.M, error) {
@@ -185,7 +190,11 @@ func Stat(ctx context.Context, db *mongo.Database, profile bson.M, id string) (b
 	if err != nil || len(owned) == 0 {
 		return result, err
 	}
-	entries, err := receivedEntries(ctx, db, user, []string{id})
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, profile)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := receivedEntries(ctx, db, user, []string{id}, hidden)
 	if err != nil {
 		return nil, err
 	}

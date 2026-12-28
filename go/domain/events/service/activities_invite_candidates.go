@@ -8,13 +8,14 @@ import (
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	contacts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -70,11 +71,41 @@ func inviteOwner(kind string) bool {
 	}
 	return false
 }
-func InviteCandidates(ctx context.Context, db *mongo.Database, user bson.M, q dto.InviteCandidatesRequest, card func(bson.M) bson.M) (bson.M, error) {
+func newInvitePage(q dto.InviteCandidatesRequest, card func(bson.M) bson.M) invitePage {
 	p := invitePage{page: max(0, int(q.Page)), size: 16, card: card}
 	if q.PageSize != nil {
 		p.size = min(100, max(1, int(*q.PageSize)))
 	}
+	return p
+}
+
+func ChatInviteCandidates(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.InviteCandidatesRequest, card func(bson.M) bson.M) (bson.M, error) {
+	p := newInvitePage(q, card)
+	actor := memberText(viewer, "userId")
+	if actor == "" || q.OwnerID == "" {
+		return p.result(nil, 0), nil
+	}
+	excluded := map[string]bool{actor: true}
+	if q.OwnerID != actor {
+		room, err := (chats.Directory{DB: db}).FindByOwnerUserIDAndChatID(ctx, actor, q.OwnerID)
+		if err != nil {
+			return nil, err
+		}
+		if room == nil || room.ChannelType != "contact" || !slices.Contains(room.MemberIDs, actor) {
+			return p.result(nil, 0), nil
+		}
+		for _, id := range room.MemberIDs {
+			excluded[id] = true
+		}
+		for _, id := range room.PendingMemberIDs {
+			excluded[id] = true
+		}
+	}
+	return p.metPage(ctx, db, viewer, q, excluded, nil, nil)
+}
+
+func InviteCandidates(ctx context.Context, db *mongo.Database, user bson.M, q dto.InviteCandidatesRequest, card func(bson.M) bson.M) (bson.M, error) {
+	p := newInvitePage(q, card)
 	kind, id, actor := strings.TrimSpace(q.OwnerType), strings.TrimSpace(q.OwnerID), memberText(user, "userId")
 	if !inviteOwner(kind) || id == "" || actor == "" {
 		return p.result(nil, 0), nil
@@ -83,22 +114,24 @@ func InviteCandidates(ctx context.Context, db *mongo.Database, user bson.M, q dt
 		if kind != "asset" || id != actor {
 			return p.result(nil, 0), nil
 		}
-		return p.paymentMembers(ctx, db, actor, memberText(user, "workspaceGroupId"))
+		return p.paymentMembers(ctx, db, user)
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": kind, "ownerId": id}, options.Find().SetProjection(bson.M{"userId": 1, "status": 1, "actionAtIso": 1, "metAtIso": 1, "metWhere": 1, "requestKind": 1, "organizerOnly": 1, "role": 1}))
+	rows, err := store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": kind, "ownerId": id}, options.Find().SetProjection(bson.M{"userId": 1, "status": 1, "actionAtIso": 1, "metAtIso": 1, "metWhere": 1, "requestKind": 1, "pendingSource": 1, "organizerOnly": 1, "role": 1}))
 	if err != nil {
 		return nil, err
 	}
 	parentKind, parentID := strings.TrimSpace(q.ParentOwnerType), strings.TrimSpace(q.ParentOwnerID)
 	if kind != "event" && parentID != "" && inviteOwner(parentKind) {
-		return p.parentMembers(ctx, db, actor, parentKind, parentID, kind, rows, q)
+		return p.parentMembers(ctx, db, user, parentKind, parentID, kind, rows, q)
 	}
-	return p.metCandidates(ctx, db, actor, kind, rows, q)
+	return p.metCandidates(ctx, db, user, kind, rows, q)
 }
 
-func (p invitePage) paymentMembers(ctx context.Context, db *mongo.Database, actor, workspace string) (bson.M, error) {
+func (p invitePage) paymentMembers(ctx context.Context, db *mongo.Database, viewer bson.M) (bson.M, error) {
 	users := db.Collection("users")
-	filter := bson.M{"workspaceGroupId": workspace, "userId": bson.M{"$ne": actor}, "profileStatus": bson.M{"$nin": bson.A{"deleted", "blocked", "inactive"}}}
+	filter := accounts.VisiblePeerFilter(viewer, memberText(viewer, "userId"))
+	filter["workspaceGroupId"] = memberText(viewer, "workspaceGroupId")
+	filter["profileStatus"] = bson.M{"$nin": bson.A{"deleted", "blocked", "inactive"}}
 	offset := int64(p.page) * int64(p.size)
 	opts := options.Find().SetSort(bson.D{{Key: "name", Value: 1}, {Key: "userId", Value: 1}}).SetLimit(int64(p.size))
 	if offset > 0 {
@@ -123,7 +156,12 @@ func memberCandidate(row bson.M, now string) inviteCandidate {
 	return inviteCandidate{id: memberText(row, "userId"), at: cmp.Or(memberText(row, "actionAtIso"), memberText(row, "metAtIso"), now), where: cmp.Or(memberText(row, "metWhere"), "Parent member")}
 }
 
-func (p invitePage) parentMembers(ctx context.Context, db *mongo.Database, actor, parentKind, parentID, kind string, rows []bson.M, q dto.InviteCandidatesRequest) (bson.M, error) {
+func (p invitePage) parentMembers(ctx context.Context, db *mongo.Database, viewer bson.M, parentKind, parentID, kind string, rows []bson.M, q dto.InviteCandidatesRequest) (bson.M, error) {
+	actor := memberText(viewer, "userId")
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, viewer)
+	if err != nil {
+		return nil, err
+	}
 	existing, pending := q.ExistingMemberUserIDs, q.PendingInviteUserIDs
 	var saved []string
 	pendingRows := map[string]bson.M{}
@@ -148,8 +186,9 @@ func (p invitePage) parentMembers(ctx context.Context, db *mongo.Database, actor
 			}
 		}
 	}
-	pending = slices.DeleteFunc(util.DistinctIDs(pending), func(id string) bool { return id == actor })
+	pending = slices.DeleteFunc(util.DistinctIDs(pending), func(id string) bool { return id == actor || slices.Contains(hidden, id) })
 	exclude := append([]string{actor}, existing...)
+	exclude = append(exclude, hidden...)
 	exclude = append(exclude, saved...)
 	exclude = append(exclude, pending...)
 	filter := bson.M{"ownerType": parentKind, "ownerId": parentID, "status": "accepted", "userId": bson.M{"$nin": util.DistinctIDs(exclude)}}
@@ -195,7 +234,8 @@ func inviteDate(s string) int64 {
 	return 0
 }
 
-func (p invitePage) metCandidates(ctx context.Context, db *mongo.Database, actor, kind string, rows []bson.M, q dto.InviteCandidatesRequest) (bson.M, error) {
+func (p invitePage) metCandidates(ctx context.Context, db *mongo.Database, viewer bson.M, kind string, rows []bson.M, q dto.InviteCandidatesRequest) (bson.M, error) {
+	actor := memberText(viewer, "userId")
 	now := time.Now()
 	stamp := util.ISO(now)
 	blocked := map[string]bool{actor: true}
@@ -229,6 +269,17 @@ func (p invitePage) metCandidates(ctx context.Context, db *mongo.Database, actor
 		}
 	}
 	slices.SortStableFunc(pending, func(a, b inviteCandidate) int { return cmp.Compare(b.met, a.met) })
+	var participants []string
+	if kind == "event" {
+		participants = eventInviteParticipants(rows)
+	}
+	return p.metPage(ctx, db, viewer, q, blocked, pending, participants)
+}
+
+func (p invitePage) metPage(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.InviteCandidatesRequest, blocked map[string]bool, pending []inviteCandidate, participants []string) (bson.M, error) {
+	actor := memberText(viewer, "userId")
+	now := time.Now()
+	stamp := util.ISO(now)
 	rates, err := ratings.SingleMeetings(ctx, db, actor)
 	if err != nil {
 		return nil, err
@@ -267,15 +318,24 @@ func (p invitePage) metCandidates(ctx context.Context, db *mongo.Database, actor
 		return cmp.Or(byDate, byAffinity)
 	})
 	all := append(pending, signals...)
+	if len(all) == 0 {
+		return p.result(nil, 0), nil
+	}
 	ids := make([]string, 0, len(all))
 	for _, c := range all {
 		ids = append(ids, c.id)
 	}
-	users, err := memberProfiles(ctx, db, ids, bson.M{"operator": 1, "profileStatus": 1, "status": 1, "name": 1, "age": 1, "images": 1, "locationCoordinates": 1})
+	users, err := memberProfiles(ctx, db, append(ids, participants...), bson.M{"blockedUserIds": 1, "operator": 1, "profileStatus": 1, "status": 1, "name": 1, "age": 1, "images": 1, "locationCoordinates": 1})
 	if err != nil {
 		return nil, err
 	}
-	visible := slices.DeleteFunc(all, func(c inviteCandidate) bool { return !profiles.ActivityRateVisible(users[c.id]) })
+	var conflicts map[string]bool
+	if len(participants) > 0 {
+		conflicts = eventInviteConflicts(users, participants)
+	}
+	visible := slices.DeleteFunc(all, func(c inviteCandidate) bool {
+		return conflicts[c.id] || !profiles.ActivityRateVisible(users[c.id]) || accounts.PersonalBlockBetween(viewer, users[c.id])
+	})
 	start := int(min(int64(len(visible)), int64(p.page)*int64(p.size)))
 	return p.render(ctx, db, visible[start:min(len(visible), start+p.size)], int64(len(visible)))
 }

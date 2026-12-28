@@ -9,10 +9,10 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	email "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func doc(v any) bson.M                 { d, _ := v.(bson.M); return d }
@@ -52,6 +52,10 @@ func preferences(ctx context.Context, db *mongo.Database, u bson.M) (*dto.UserGa
 	if err != nil || saved != nil {
 		return saved, err
 	}
+	return defaultPreferences(u), nil
+}
+
+func defaultPreferences(u bson.M) *dto.UserGameFilterPreferences {
 	minAge, maxAge, minCm, maxCm := int32(18), int32(120), int32(40), int32(250)
 	value := &dto.UserGameFilterPreferences{AgeMin: &minAge, AgeMax: &maxAge, HeightMinCm: &minCm, HeightMaxCm: &maxCm}
 	switch text(u, "gender") {
@@ -61,7 +65,7 @@ func preferences(ctx context.Context, db *mongo.Database, u bson.M) (*dto.UserGa
 		value.Genders = []string{"man"}
 	}
 	value.Normalize()
-	return value, nil
+	return value
 }
 
 func Read(ctx context.Context, accounts base.Accounts, p *base.Principal, r *http.Request, result bson.M) error {
@@ -113,9 +117,18 @@ func GameCard(u bson.M) bson.M {
 	return value
 }
 
+func gameSettings(u bson.M) bson.M {
+	settings := doc(u["gameSettings"])
+	return bson.M{
+		"enabled": settings["enabled"] != false, "newContacts": settings["newContacts"] != false, "met": settings["met"] == true,
+		"excludeAfterSecondMeeting": settings["excludeAfterSecondMeeting"] == true,
+	}
+}
+
 func load(ctx context.Context, accounts base.Accounts, p *base.Principal, result bson.M) error {
 	u := p.User
 	profileFields(u, result)
+	result["gameSettings"] = gameSettings(u)
 	result["filterPreferences"] = nil
 	result["impressions"] = nil
 	account := u
@@ -150,6 +163,7 @@ func load(ctx context.Context, accounts base.Accounts, p *base.Principal, result
 
 func menuCounters(u, account, activity bson.M) bson.M {
 	menu := maps.Clone(activity)
+	menu["blockedCount"] = len(base.ProfileStrings(account["blockedUserIds"]))
 	if text(u, "accountUserId") != "" {
 		shared := activities(account)
 		for _, key := range strings.Fields("cars accommodation supplies tickets contacts asset notifications contactRequestsPending") {

@@ -10,14 +10,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"slices"
 	"time"
 )
 
 type RemovalRoom struct {
 	Event    bson.M
 	Accepted []string
-	Removed  bool
 }
 
 type EventRemoval struct {
@@ -27,8 +25,6 @@ type EventRemoval struct {
 	Successor         string
 	Sources           []string
 	Promoted          []string
-	ChatUsers         []string
-	Tournament        []RemovalRoom
 	Assets            map[string]string
 }
 
@@ -48,6 +44,10 @@ func removeTournamentParticipation(ctx context.Context, db *mongo.Database, id, 
 	if _, err := members.UpdateMany(ctx, filter, bson.M{"$set": patch}); err != nil {
 		return nil, err
 	}
+	return refreshTournamentRooms(ctx, db, affected)
+}
+
+func refreshTournamentRooms(ctx context.Context, db *mongo.Database, rooms []string) ([]RemovalRoom, error) {
 	result := []RemovalRoom{}
 	for _, room := range rooms {
 		snapshot, err := memberSnapshot(ctx, db, "event", room, true)
@@ -57,15 +57,12 @@ func removeTournamentParticipation(ctx context.Context, db *mongo.Database, id, 
 		if err := saveEventMembers(ctx, db, room, false, snapshot); err != nil {
 			return nil, err
 		}
-		accepted, _ := snapshot["acceptedMemberUserIds"].([]string)
-		if len(accepted) > 0 {
-			event, err := memberEvent(ctx, db, room, true)
-			if err != nil {
-				return nil, err
-			}
-			if event != nil {
-				result = append(result, RemovalRoom{event, accepted, slices.Contains(affected, room)})
-			}
+		event, err := memberEvent(ctx, db, room, true)
+		if err != nil {
+			return nil, err
+		}
+		if event != nil {
+			result = append(result, RemovalRoom{event, eventChatMembers(snapshot)})
 		}
 	}
 	return result, nil

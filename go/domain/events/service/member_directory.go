@@ -17,7 +17,7 @@ func MembersByOwners(ctx context.Context, db *mongo.Database, kind string, ids [
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": kind, "ownerId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"ownerType": 1, "ownerId": 1, "userId": 1, "status": 1}))
+	return store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": kind, "ownerId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"ownerType": 1, "ownerId": 1, "userId": 1, "status": 1, "role": 1, "invitedByUserId": 1}))
 }
 
 func VIPPricingOffer(ctx context.Context, db *mongo.Database, source, uid string) (*shared.PricingConfig, error) {

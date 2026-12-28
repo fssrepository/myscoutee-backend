@@ -2,24 +2,29 @@ package service
 
 import (
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func Actor(ctx context.Context, db *mongo.Database, profile bson.M) (string, int) {
+	actor, _, status := ActorProfile(ctx, db, profile)
+	return actor, status
+}
+
+func ActorProfile(ctx context.Context, db *mongo.Database, profile bson.M) (string, bson.M, int) {
 	actor := text(profile, "accountUserId")
 	if actor == "" {
 		actor = text(profile, "userId")
 	}
 	if actor == "" {
-		return "", 401
+		return "", nil, 401
 	}
-	_, _, _, status := repository.Workspace(ctx, db, actor, groups.BaseIDs[1])
-	return actor, status
+	_, _, selected, status := repository.Workspace(ctx, db, actor, groups.BaseIDs[1])
+	return actor, selected, status
 }
 
 func adminFilter(actor string) bson.M {

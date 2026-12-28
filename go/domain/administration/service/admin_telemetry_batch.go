@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
-	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -204,6 +204,7 @@ func applyTelemetry(ctx context.Context, db *mongo.Database, group *string, reco
 		s.DailyGraphActivity = graph.Daily
 		s.ProfileStatusCounts = p.Status
 		s.ProfileVisibilityCounts = p.Visibility
+		s.GameOffProfiles = p.GameOff
 		s.ActiveProfileUsers = p.Active
 		s.ActiveProfileGenders = p.Genders
 		s.GeneratedAtIso = util.ISO(now)

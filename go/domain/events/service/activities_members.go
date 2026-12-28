@@ -366,6 +366,9 @@ func syncAcceptedOwnerMembers(ctx context.Context, db *mongo.Database, kind, id,
 			}
 		}
 		patch := bson.M{"ownerType": kind, "ownerId": id, "userId": uid, "role": role, "status": "accepted", "pendingSource": nil, "requestKind": nil, "invitedByUserId": nil, "actionAtIso": now, "metAtIso": cmp.Or(memberText(row, "metAtIso"), now), "metWhere": memberText(row, "metWhere"), "createdDate": cmp.Or(memberText(row, "createdDate"), now), "createdUser": memberText(row, "createdUser"), "updatedUser": cmp.Or(actor, memberText(row, "updatedUser"), uid), "updatedDate": now}
+		if memberStatus(row) == "accepted" || memberStatus(row) == "pending" {
+			patch["invitedByUserId"] = row["invitedByUserId"]
+		}
 		if memberText(row, "syncKey") == "" {
 			patch["syncKey"] = util.UUID()
 		}

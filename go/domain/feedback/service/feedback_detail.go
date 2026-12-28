@@ -112,13 +112,17 @@ func cardsByEvent(ctx context.Context, db *mongo.Database, profile bson.M, event
 			host = profile
 		}
 		hostID := text(host, "userId")
-		cards := []bson.M{card(event, host, true)}
+		cards := []bson.M{}
+		if !accounts.PersonalBlockBetween(profile, host) {
+			cards = append(cards, card(event, host, true))
+		}
+		limit := len(cards) + 5
 		for _, target := range attendees[id] {
-			if target == uid || target == hostID || users[target] == nil {
+			if target == uid || target == hostID || users[target] == nil || accounts.PersonalBlockBetween(profile, users[target]) {
 				continue
 			}
 			cards = append(cards, card(event, users[target], false))
-			if !mingle(event) && len(cards) == 6 {
+			if !mingle(event) && len(cards) == limit {
 				break
 			}
 		}

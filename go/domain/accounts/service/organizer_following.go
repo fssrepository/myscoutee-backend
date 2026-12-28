@@ -7,21 +7,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-func ChangeFollowing(ctx context.Context, db *mongo.Database, uid, organizer string, follow bool) (bson.M, int) {
+func ChangeFollowing(ctx context.Context, db *mongo.Database, viewer bson.M, organizer string, follow bool) (bson.M, int) {
+	uid := text(viewer, "userId")
 	if strings.TrimSpace(organizer) == "" || uid == organizer {
 		return nil, 400
 	}
 	if follow {
-		err := db.Collection("users").FindOne(ctx, bson.M{"userId": organizer, "profileStatus": bson.M{"$nin": bson.A{"deleted", "blocked", "inactive", "onboarding"}}}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
+		if slices.Contains(accounts.ProfileStrings(viewer["blockedUserIds"]), organizer) {
+			return nil, 404
+		}
+		err := db.Collection("users").FindOne(ctx, bson.M{"userId": organizer, "blockedUserIds": bson.M{"$ne": uid}, "profileStatus": bson.M{"$nin": bson.A{"deleted", "blocked", "inactive", "onboarding"}}}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
 		if err == mongo.ErrNoDocuments {
 			return nil, 404
 		}
@@ -32,15 +36,26 @@ func ChangeFollowing(ctx context.Context, db *mongo.Database, uid, organizer str
 	return updateFollowing(ctx, db, uid, organizer, follow)
 }
 
-func calculateFollowing(ctx context.Context, db *mongo.Database, viewer string, ids []string, now time.Time) (bson.D, error) {
+func visibleOrganizers(ctx context.Context, db *mongo.Database, viewer string, ids []string) ([]string, error) {
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	hidden, err := hiddenContacts(ctx, db, viewer)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return hidden[id] }), nil
+}
+
+func calculateFollowing(ctx context.Context, db *mongo.Database, viewer string, ids, visible []string, now time.Time) (bson.D, error) {
 	sources := map[string]bool{}
 	var expiry *time.Time
-	if len(ids) > 0 {
+	if len(visible) > 0 {
 		friends, err := (accounts.FriendshipFacts{DB: db}).LoadFriendIDs(ctx, viewer)
 		if err != nil {
 			return nil, err
 		}
-		rows, err := db.Collection("events").Find(ctx, bson.M{"creatorUserId": bson.M{"$in": ids}, "status": "A", "generated": bson.M{"$ne": true}}, options.Find().SetProjection(bson.M{"creatorUserId": 1, "sourceId": 1, "status": 1, "eventType": 1, "parentEventId": 1, "visibility": 1, "startAtIso": 1, "endAtIso": 1}))
+		rows, err := db.Collection("events").Find(ctx, bson.M{"creatorUserId": bson.M{"$in": visible}, "status": "A", "generated": bson.M{"$ne": true}}, options.Find().SetProjection(bson.M{"creatorUserId": 1, "sourceId": 1, "status": 1, "eventType": 1, "parentEventId": 1, "visibility": 1, "startAtIso": 1, "endAtIso": 1}))
 		if err != nil {
 			return nil, err
 		}
@@ -102,7 +117,11 @@ func updateFollowing(ctx context.Context, db *mongo.Database, uid, organizer str
 				ids = slices.DeleteFunc(ids, func(id string) bool { return id == organizer })
 			}
 		}
-		next, err := calculateFollowing(ctx, db, uid, ids, time.Now())
+		visible, err := visibleOrganizers(ctx, db, uid, ids)
+		if err != nil {
+			return nil, 503
+		}
+		next, err := calculateFollowing(ctx, db, uid, ids, visible, time.Now())
 		if err != nil {
 			return nil, 503
 		}
@@ -115,6 +134,7 @@ func updateFollowing(ctx context.Context, db *mongo.Database, uid, organizer str
 			for _, element := range next {
 				response[element.Key] = element.Value
 			}
+			response["organizerIds"] = visible
 			response["eventCountDelta"] = response["eventCount"].(int) - prior.Count
 			return response, 200
 		}
@@ -145,7 +165,8 @@ func FollowedMembers(ctx context.Context, db *mongo.Database, user bson.M) ([]bs
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": 1}))
+	filter := bson.M{"$and": bson.A{accounts.VisiblePeerFilter(user), bson.M{"userId": bson.M{"$in": ids}}}}
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), filter, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": 1}))
 	if err != nil {
 		return nil, err
 	}

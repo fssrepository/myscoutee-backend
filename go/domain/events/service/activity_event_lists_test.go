@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"slices"
 	"testing"
 
@@ -80,5 +81,26 @@ func TestLeaderboardIncludesHistoricalSeatsAndKeepsSignedScores(t *testing.T) {
 	loadScores(&group, nil)
 	if len(group.ScoreEntries)+len(group.FifaMatches) != 0 {
 		t.Fatal("kept old results")
+	}
+}
+
+func TestExploreExcludesBlockedOrganizersBeforeLoadingEvents(t *testing.T) {
+	user := bson.M{"userId": "viewer", "blockedUserIds": bson.A{"out"}}
+	db := testdb.Offline(t, bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{"in"}}}, testdb.Failure())
+	_, _, err := newEventList(user, EventListReads{}).exploreRows(t.Context(), db.DB, true, false)
+	if err == nil || len(db.Commands) != 2 {
+		t.Fatal(err, db.Commands)
+	}
+	omit := db.Commands[1].Lookup("filter", "creatorUserId", "$nin").Array()
+	if omit.Index(0).StringValue() != "in" || omit.Index(1).StringValue() != "out" {
+		t.Fatal(omit)
+	}
+	if hidden, err := organizerHidden(t.Context(), db.DB, user, "out"); err != nil || !hidden || len(db.Commands) != 2 {
+		t.Fatal("outgoing block should not need a read")
+	}
+	reverse := testdb.Offline(t, testdb.Rows("users", bson.M{"userId": "in"}))
+	hidden, err := organizerHidden(t.Context(), reverse.DB, user, "in")
+	if !hidden || err != nil || reverse.Commands[0].Lookup("filter", "blockedUserIds").StringValue() != "viewer" {
+		t.Fatal(err, reverse.Commands)
 	}
 }

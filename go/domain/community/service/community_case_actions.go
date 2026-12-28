@@ -8,12 +8,12 @@ import (
 	"slices"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -161,7 +161,7 @@ func CaseAction(ctx context.Context, db *mongo.Database, actor, id string, cmd d
 			return nil, 400
 		}
 		provider := *cmd.ProviderAccountID
-		if s := checkProvider(ctx, db, provider, cmd.ServiceID); s != 200 {
+		if s := checkProvider(ctx, db, actor, provider, cmd.ServiceID); s != 200 {
 			return nil, s
 		}
 		var service any
@@ -268,23 +268,36 @@ func CaseAction(ctx context.Context, db *mongo.Database, actor, id string, cmd d
 	}
 	return persistCase(ctx, db, row, old, a, action)
 }
-func checkProvider(ctx context.Context, db *mongo.Database, provider string, service *string) int {
-	if _, _, _, status := repository.Workspace(ctx, db, provider, groups.BaseIDs[1]); status != 0 {
+func checkProvider(ctx context.Context, db *mongo.Database, actor, provider string, service *string) int {
+	_, _, peer, status := repository.Workspace(ctx, db, provider, groups.BaseIDs[1])
+	if status != 0 {
 		return status
 	}
-	if service == nil {
-		return 200
+	owner := provider
+	ids := []string{actor}
+	if service != nil {
+		row, err := store.One[bson.M](db.Collection("serviceOfferings").FindOne(ctx, bson.M{"_id": store.MongoID(*service)}))
+		if err != nil {
+			return 503
+		}
+		if row == nil {
+			return 404
+		}
+		o := *row
+		owner = text(o, "ownerAccountId")
+		if o["baseGroupId"] != groups.BaseIDs[1] || o["status"] != "published" || owner != provider && !slices.Contains(accounts.ProfileStrings(o["staffAccountIds"]), provider) {
+			return 400
+		}
+		if owner != provider {
+			ids = append(ids, owner)
+		}
 	}
-	row, err := store.One[bson.M](db.Collection("serviceOfferings").FindOne(ctx, bson.M{"_id": store.MongoID(*service)}))
+	profiles, err := discoveryProfiles(ctx, db, ids)
 	if err != nil {
 		return 503
 	}
-	if row == nil {
-		return 404
-	}
-	o := *row
-	if o["baseGroupId"] != groups.BaseIDs[1] || o["status"] != "published" || o["ownerAccountId"] != provider && !slices.Contains(accounts.ProfileStrings(o["staffAccountIds"]), provider) {
-		return 400
+	if profiles[actor] == nil || accounts.PersonalBlockBetween(profiles[actor], peer) || accounts.PersonalBlockBetween(profiles[actor], profiles[owner]) {
+		return 403
 	}
 	return 200
 }

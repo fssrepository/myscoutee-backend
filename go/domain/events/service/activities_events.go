@@ -3,13 +3,13 @@ package service
 import (
 	"cmp"
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -38,6 +38,20 @@ func detailScore(row bson.M) int {
 		score += 5
 	}
 	return score
+}
+
+func organizerHidden(ctx context.Context, db *mongo.Database, viewer bson.M, organizer string) (bool, error) {
+	if organizer == "" || organizer == memberText(viewer, "userId") {
+		return false, nil
+	}
+	if slices.Contains(accounts.ProfileStrings(viewer["blockedUserIds"]), organizer) {
+		return true, nil
+	}
+	err := db.Collection("users").FindOne(ctx, bson.M{"userId": organizer, "blockedUserIds": memberText(viewer, "userId")}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
+	if err == mongo.ErrNoDocuments {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func VisibleDetail(ctx context.Context, db *mongo.Database, user bson.M, id string) (bson.M, error) {
@@ -89,11 +103,17 @@ func visibleRecord(ctx context.Context, db *mongo.Database, user bson.M, id stri
 	if err != nil {
 		return nil, false, err
 	}
-	for _, k := range []string{"admins", "acceptedMemberUserIds", "pendingRequestMemberUserIds", "invitedMemberUserIds"} {
+	for _, k := range []string{"admins", "acceptedMemberUserIds"} {
 		ids, _ := snapshot[k].([]string)
 		if slices.Contains(ids, uid) {
 			return best, k == "admins", nil
 		}
+	}
+	if hidden, err := organizerHidden(ctx, db, user, creator); err != nil || hidden {
+		return nil, false, err
+	}
+	if joinHas(snapshot, "pendingRequestMemberUserIds", uid) || joinHas(snapshot, "invitedMemberUserIds", uid) {
+		return best, false, nil
 	}
 	kind := strings.ToLower(memberText(best, "eventType"))
 	if best["generated"] == true || memberText(best, "parentEventId") != "" || kind == "slot" || kind == "tournament-room" || StoredStatus(best) != "A" {

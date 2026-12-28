@@ -3,10 +3,10 @@ package service
 import (
 	"cmp"
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -17,14 +17,26 @@ import (
 	"time"
 )
 
-func visibleAssetQuery(ctx context.Context, db *mongo.Database, viewer string, q dto.AssetExploreQuery) (bson.M, error) {
+func visibleAssetQuery(ctx context.Context, db *mongo.Database, user bson.M, q dto.AssetExploreQuery) (bson.M, bson.M, error) {
+	viewer := AssetAccount(user)
 	kind := strings.TrimSpace(q.Type)
 	if viewer == "" || !ValidAssetType(kind) {
-		return nil, nil
+		return nil, nil, nil
+	}
+	if viewer != text(user, "userId") {
+		base, err := store.One[bson.M](db.Collection("users").FindOne(ctx, bson.M{"userId": viewer}, options.FindOne().SetProjection(bson.M{"userId": 1, "blockedUserIds": 1, "affinity": 1})))
+		if err != nil || base == nil {
+			return nil, nil, err
+		}
+		user = *base
+	}
+	hidden, err := accounts.HiddenPeerIDs(ctx, db, user)
+	if err != nil {
+		return nil, nil, err
 	}
 	friends, err := (accounts.FriendshipFacts{DB: db}).LoadFriendIDs(ctx, viewer)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	scope := bson.A{bson.M{"visibility": bson.M{"$in": bson.A{nil, "", "Public"}}}}
 	if len(friends) > 0 {
@@ -34,11 +46,11 @@ func visibleAssetQuery(ctx context.Context, db *mongo.Database, viewer string, q
 		}
 		scope = append(scope, bson.M{"visibility": "Friends only", "ownerUserId": bson.M{"$in": ids}})
 	}
-	filter := bson.M{"type": kind, "ownerUserId": bson.M{"$ne": viewer}, "status": bson.M{"$in": bson.A{"A", "active"}}, "$or": scope}
+	filter := bson.M{"type": kind, "ownerUserId": bson.M{"$nin": append(hidden, viewer)}, "status": bson.M{"$in": bson.A{"A", "active"}}, "$or": scope}
 	if category := strings.TrimSpace(q.Category); category != "" {
 		filter["category"] = category
 	}
-	return filter, nil
+	return filter, user, nil
 }
 
 func assetCards(ctx context.Context, db *mongo.Database, viewer string, rows []bson.M) ([]dto.Asset, error) {
@@ -63,13 +75,9 @@ func assetCards(ctx context.Context, db *mongo.Database, viewer string, rows []b
 
 func QueryVisibleAssets(ctx context.Context, db *mongo.Database, user bson.M, q dto.AssetExploreQuery) ([]dto.Asset, error) {
 	viewer := AssetAccount(user)
-	filter, err := visibleAssetQuery(ctx, db, viewer, q)
+	filter, profile, err := visibleAssetQuery(ctx, db, user, q)
 	if err != nil || filter == nil {
 		return []dto.Asset{}, err
-	}
-	profile, err := store.One[bson.M](db.Collection("users").FindOne(ctx, bson.M{"userId": viewer}, options.FindOne().SetProjection(bson.M{"affinity": 1})))
-	if err != nil {
-		return nil, err
 	}
 	rows, err := store.Find[bson.M](ctx, db.Collection("assets"), filter)
 	if err != nil {
@@ -81,10 +89,7 @@ func QueryVisibleAssets(ctx context.Context, db *mongo.Database, user bson.M, q 
 		}
 		return 0
 	}
-	affinity := 0.0
-	if profile != nil {
-		affinity = max(0, number(*profile, "affinity"))
-	}
+	affinity := max(0, number(profile, "affinity"))
 	score := func(row bson.M) float64 {
 		value, boost := number(row, "affinity"), number(row, "boost")
 		if affinity > 0 && value > 0 {
@@ -157,7 +162,7 @@ func assetExplorePipeline(filter bson.M, q dto.AssetExploreQuery, start, size in
 func QueryVisibleAssetsPage(ctx context.Context, db *mongo.Database, user bson.M, q dto.AssetExploreQuery) (dto.AssetExplorePage, error) {
 	page := dto.AssetExplorePage{Items: []dto.Asset{}, CheckoutResultStates: map[string]string{}}
 	viewer := AssetAccount(user)
-	filter, err := visibleAssetQuery(ctx, db, viewer, q)
+	filter, _, err := visibleAssetQuery(ctx, db, user, q)
 	if err != nil || filter == nil {
 		return page, err
 	}
