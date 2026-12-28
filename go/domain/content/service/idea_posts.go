@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/mapper"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
+	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"
@@ -25,6 +25,17 @@ func (s IdeaPosts) articles(rows []bson.M) []bson.M {
 		out[i] = mapper.IdeaPost(r, s.Languages)
 	}
 	return out
+}
+
+func (s IdeaPosts) Article(ctx context.Context, lang, key string) (bson.M, int) {
+	rows, err := repository.PublishedArticle(ctx, s.DB, lang, s.Group, key)
+	if err != nil {
+		return nil, 500
+	}
+	if len(rows) == 0 {
+		return nil, 404
+	}
+	return mapper.IdeaPost(rows[0], s.Languages), 200
 }
 
 func (s IdeaPosts) Public(ctx context.Context, lang, raw string, page, size int32, preview bool) (bson.M, int) {

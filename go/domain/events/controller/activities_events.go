@@ -4,11 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
-	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	campaigns "github.com/fssrepository/myscoutee-backend/go/domain/campaigns/service"
@@ -19,6 +14,11 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
 	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
 	payment "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
+	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
@@ -26,11 +26,11 @@ import (
 	"strconv"
 	"strings"
 
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 )
 
 func Scheduler() service.EventScheduler {
@@ -440,7 +440,7 @@ func deliverPublication(ctx context.Context, a account.Accounts, user bson.M, cl
 	if plan.UpdateChatStatus(ctx, a.DB, "A") != nil {
 		return 503
 	}
-	if slices.Contains(created, actor) && plan.NotifyPendingInvitees(ctx, outbox, event) != nil {
+	if slices.Contains(created, actor) && plan.NotifyPendingInvitees(ctx, a.DB, outbox, event) != nil {
 		return 503
 	}
 	watchers, err := service.WatchlistAudience(ctx, a.DB, event, snapshot, actor)

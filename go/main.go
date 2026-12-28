@@ -69,10 +69,14 @@ import (
 	paymentapi "github.com/fssrepository/myscoutee-backend/go/domain/payments/controller"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	platformjobs "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
+	groupTypes "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func initializeDatabase(ctx context.Context, _ *http.ServeMux, db bootstrap.Databases) error {
 	return db.Across(func(database *mongo.Database) error {
+		if err := groupTypes.WatchWorkspaceTypes(ctx, database, db.Changes[database]); err != nil {
+			return err
+		}
 		if err := chatrepo.EnsureContactAccessIndexes(ctx, database); err != nil {
 			return err
 		}

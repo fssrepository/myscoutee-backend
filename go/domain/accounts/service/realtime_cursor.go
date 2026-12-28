@@ -116,5 +116,6 @@ func realtimeCursor(u, menu bson.M, previous, payment string) string {
 	summary := strings.ReplaceAll("{"+strings.Join(pairs, ", ")+"}", ":", "%3A")
 	cursor = append(cursor, summary, "0", "0")
 	add(menu, "blockedCount")
+	add(u, "impressionScore")
 	return strings.Join(cursor, ":")
 }

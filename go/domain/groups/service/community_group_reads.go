@@ -53,7 +53,7 @@ func memberships(ctx context.Context, db *mongo.Database, uid, id string) (map[s
 }
 
 func profiles(ctx context.Context, db *mongo.Database, uid string, ids []string) (map[string]bson.M, error) {
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"accountUserId": uid, "workspaceGroupId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "activities": 1, "hostTier": 1, "impressions.host.unreadCount": 1, "impressions.member.unreadCount": 1, "paymentRefundsPending": 1}))
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"accountUserId": uid, "workspaceGroupId": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "activities": 1, "hostTier": 1, "paymentRefundsPending": 1}))
 	result := map[string]bson.M{}
 	for _, row := range rows {
 		result[text(row, "workspaceGroupId")] = row
@@ -130,7 +130,7 @@ type entry struct {
 }
 
 func ordered(ctx context.Context, db *mongo.Database, actor bson.M, own map[string]bson.M, q dto.Query, id string) ([]entry, int) {
-	records, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), groupFilter(own, q, id))
+	records, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), api.EnabledTypes(db).Filter(groupFilter(own, q, id)))
 	if err != nil {
 		return nil, 503
 	}

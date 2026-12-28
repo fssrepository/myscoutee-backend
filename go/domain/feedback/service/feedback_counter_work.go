@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -49,7 +49,10 @@ func EnsureFeedbackIndexes(ctx context.Context, db *mongo.Database) error {
 		{Keys: bson.D{{Key: "viewerAccountId", Value: 1}, {Key: "status", Value: 1}, {Key: "createdAtIso", Value: -1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("feedback_evaluation_viewer")},
 		{Keys: bson.D{{Key: "providerAccountId", Value: 1}, {Key: "status", Value: 1}, {Key: "createdAtIso", Value: -1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("feedback_evaluation_provider")},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	return initializeImpressionScores(ctx, db)
 }
 
 func text(d bson.M, key string) string { s, _ := d[key].(string); return strings.TrimSpace(s) }

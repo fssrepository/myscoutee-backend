@@ -54,6 +54,9 @@ func (ProfileWriter) Enrich(ctx context.Context, accounts base.Accounts, p *base
 	for _, key := range []string{"completion", "profileFormVersion"} {
 		fields[key] = base.Count(input[key])
 	}
+	if p.User["profileStatus"] == "onboarding" && p.User["interfaceMode"] == nil {
+		fields["interfaceMode"] = "lite"
+	}
 	if p.User["gameSettings"] == nil {
 		fields["gameSettings"] = gameSettings(nil)
 	}

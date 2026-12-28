@@ -11,6 +11,7 @@ import (
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/mapper"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Admit(ctx context.Context, db *mongo.Database, group, account bson.M) error {
@@ -71,6 +72,10 @@ func Workspace(ctx context.Context, db *mongo.Database, account, id string) (bso
 		return nil, nil, nil, 503
 	}
 	if group == nil {
+		return nil, nil, nil, 404
+	}
+	kind, _ := (*group)["groupType"].(string)
+	if !groups.EnabledTypes(db).Allows(kind) {
 		return nil, nil, nil, 404
 	}
 	policy, _ := (*group)["policy"].(bson.M)

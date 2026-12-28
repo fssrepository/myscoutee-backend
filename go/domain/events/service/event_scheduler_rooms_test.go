@@ -174,3 +174,24 @@ func TestWeeklyRoomPastMeetings(t *testing.T) {
 		t.Fatal("incorrect meeting policy")
 	}
 }
+
+func TestPlanIndexPreservesFriendshipNames(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		var rows []bson.M
+		left := "leftUserId_1"
+		if legacy {
+			left = "leftUserId"
+			rows = append(rows, bson.M{"name": left, "key": bson.M{left: 1}, "v": 2})
+		}
+		db := testdb.Offline(t, testdb.Rows("userFriendships", rows...), testdb.Written(2), testdb.Written(1))
+		if err := EnsurePlanIndex(t.Context(), db.DB); err != nil {
+			t.Fatal(err)
+		}
+		cmd := db.Commands[1]
+		if cmd.Lookup("indexes", "0", "name").StringValue() != left ||
+			cmd.Lookup("indexes", "1", "name").StringValue() != "rightUserId_1" ||
+			db.Commands[2].Lookup("createIndexes").StringValue() != "schedulerPlanMarkers" {
+			t.Fatal(db.Commands)
+		}
+	}
+}

@@ -226,16 +226,16 @@ func TestLiteSignInProfileAndDiscovery(t *testing.T) {
 func TestLiteContactConsentAndCounters(t *testing.T) {
 	app := newLiteApp(t)
 	testdb.Insert(t, app.db, "users", bson.M{"userId": "a", "name": "Alice", "profileStatus": "friends only", "status": "F"}, bson.M{"userId": "b", "name": "Bea", "profileStatus": "public", "status": "A"}, bson.M{"userId": "other", "name": "Other", "profileStatus": "public", "workspaceGroupId": "office"})
-	const path = "/navigator/contacts/"
+	const path = "/navigator/chat-access"
 	const request = `{"action":"request"}`
-	app.request(t, "a", "PUT", path+"other/chat-access", request, 404, nil)
-	app.request(t, "a", "PUT", path+"b/chat-access", request, 200, nil)
+	app.request(t, "a", "PUT", path+"/other", request, 404, nil)
+	app.request(t, "a", "PUT", path+"/b", request, 200, nil)
 	app.request(t, "a", "PUT", "/navigator/contacts", `{"contacts":[{"id":"b","userId":"b","name":"Bea","methods":[{"value":"private","type":"email"}]}]}`, 200, nil)
 	for range 2 {
-		app.request(t, "a", "PUT", path+"b/chat-access", request, 200, nil)
+		app.request(t, "a", "PUT", path+"/b", request, 200, nil)
 	}
 	var pending chatdto.ContactChatAccessSnapshot
-	app.request(t, "b", "GET", path+"chat-access", "", 200, &pending)
+	app.request(t, "b", "GET", path, "", 200, &pending)
 	if pending.PendingCount != 1 || len(pending.Records) != 1 || pending.Records[0].Version == nil || pending.Records[0].Status != "pending" || pending.Records[0].RequestedBy != "a" {
 		t.Fatalf("expected one incoming request, got %+v", pending)
 	}
@@ -249,14 +249,14 @@ func TestLiteContactConsentAndCounters(t *testing.T) {
 	}
 	approve := func(v int64) string { return fmt.Sprintf(`{"action":"approve","version":%d}`, v) }
 	version := *pending.Records[0].Version
-	app.request(t, "a", "PUT", path+"b/chat-access", approve(version), 403, nil)
-	app.request(t, "b", "PUT", path+"a/chat-access", approve(version+1), 409, nil)
+	app.request(t, "a", "PUT", path+"/b", approve(version), 403, nil)
+	app.request(t, "b", "PUT", path+"/a", approve(version+1), 409, nil)
 	testdb.Count(t, app.db, "users", bson.M{"userId": "b", "contactRequestsPending": 1}, 1)
 	for range 2 {
-		app.request(t, "b", "PUT", path+"a/chat-access", approve(version), 200, nil)
+		app.request(t, "b", "PUT", path+"/a", approve(version), 200, nil)
 	}
 	var approved chatdto.ContactChatAccessSnapshot
-	app.request(t, "b", "GET", path+"chat-access", "", 200, &approved)
+	app.request(t, "b", "GET", path, "", 200, &approved)
 	if approved.PendingCount != 0 || len(approved.Records) != 1 || approved.Records[0].Status != "approved" || len(approved.Contacts) != 0 {
 		t.Fatalf("unexpected approval: %+v", approved)
 	}

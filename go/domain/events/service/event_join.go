@@ -282,7 +282,7 @@ func applyJoin(ctx context.Context, db *mongo.Database, user, event bson.M, outb
 	}
 	if resolving {
 		inbox := notifications.Inbox{DB: db, Recipient: cmp.Or(memberText(user, "accountUserId"), uid)}
-		if inbox.MarkEventInvitationResolved(ctx, id) != nil {
+		if decideEventRequest(ctx, db, id, uid, "approved") != nil || inbox.MarkEventInvitationResolved(ctx, id) != nil {
 			return false, 503
 		}
 	}

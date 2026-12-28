@@ -40,6 +40,9 @@ func actionGroup(ctx context.Context, db *mongo.Database, id string) (bson.M, in
 	if err != nil {
 		return nil, 503
 	}
+	if !api.EnabledTypes(db).Allows(text(g, "groupType")) {
+		return nil, 404
+	}
 	return g, 200
 }
 

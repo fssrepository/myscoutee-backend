@@ -40,7 +40,7 @@ func refreshWithWaitlist(ctx context.Context, db *mongo.Database, event bson.M, 
 		err = saveEventMembers(ctx, db, id, true, patch)
 	}
 	if err == nil && len(result.promoted) > 0 {
-		err = NotifyInvitees(ctx, outbox, event, result.promoted, actor)
+		err = invitePromoted(ctx, db, outbox, event, result.promoted, actor)
 	}
 	return result, err
 }
@@ -105,6 +105,11 @@ func adjustWaitlist(ctx context.Context, db *mongo.Database, id, actor string, p
 		if updated.ModifiedCount == 0 {
 			continue
 		}
+		if free < 0 {
+			if err := decideEventRequest(ctx, db, id, uid, "rejected"); err != nil {
+				return result, err
+			}
+		}
 		result.changed++
 		if free > 0 {
 			result.promoted = append(result.promoted, uid)
@@ -137,7 +142,7 @@ func (s EventScheduler) sweepWaitlist(ctx context.Context, outbox notify.Notific
 		if err = s.Refresh(ctx, db, change.promoted); err != nil {
 			return 0, err
 		}
-		if err = NotifyInvitees(ctx, outbox, event, change.promoted, actor); err != nil {
+		if err = invitePromoted(ctx, db, outbox, event, change.promoted, actor); err != nil {
 			return 0, err
 		}
 	}

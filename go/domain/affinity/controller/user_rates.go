@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
@@ -30,6 +31,9 @@ func syncRates(w http.ResponseWriter, r *http.Request, a account.Accounts, p *ac
 		return
 	}
 	if count > 0 {
+		if !a.Demo {
+			auth.AccountEvent(w, "rated")
+		}
 		telemetry.Record(r.Context(), client, a.Demo, nil, admin.AdminTelemetryEvent{EventKey: "rates.synced", Domain: "matching", ActorUserID: actor, Amount: &count})
 	}
 	bootstrap.JSON(w, 200, res)

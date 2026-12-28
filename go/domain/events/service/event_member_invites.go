@@ -109,7 +109,7 @@ func persistEventInvites(ctx context.Context, db *mongo.Database, actor, id stri
 			return result, 503
 		}
 		if selected != nil {
-			err = db.Collection("events").FindOne(ctx, bson.M{"_id": store.MongoID(memberID(selected))}, options.FindOne().SetProjection(bson.M{"sourceId": 1, "title": 1, "imageUrl": 1, "location": 1, "updatedDate": 1, "createdDate": 1, "startAtIso": 1, "pricing": 1, "creatorUserId": 1, "admins": 1, "capacityTotal": 1})).Decode(&result.Event)
+			err = db.Collection("events").FindOne(ctx, bson.M{"_id": store.MongoID(memberID(selected))}, options.FindOne().SetProjection(bson.M{"sourceId": 1, "title": 1, "imageUrl": 1, "location": 1, "updatedDate": 1, "createdDate": 1, "startAtIso": 1, "endAtIso": 1, "status": 1, "generated": 1, "cancelledAtIso": 1, "pricing": 1, "creatorUserId": 1, "admins": 1, "capacityTotal": 1})).Decode(&result.Event)
 			if err != nil {
 				return result, 503
 			}
@@ -218,6 +218,9 @@ func persistEventInvites(ctx context.Context, db *mongo.Database, actor, id stri
 		return result, 409
 	}
 	if event != nil {
+		if err = writeEventRequests(ctx, db, event, result.Invited, actor, now); err != nil {
+			return result, 503
+		}
 		if err = refreshEventMembers(ctx, db, id, false); err != nil {
 			return result, 503
 		}

@@ -44,11 +44,23 @@ func TestDatingMenuCountsEventChatsAndContactRequestsOnlyOnTheirOwnButtons(t *te
 		}
 		a := doc(user["activities"])
 		a["chats"] = 6
+		a["game"] = 121
 		a["event"] = bson.M{"all": 3, "active": 3}
 		a["feedbackCounts"] = bson.M{"pending": 1, "ownEvents": 2, "feedbacked": 5}
 		menu = menuCounters(user, user, activities(user))
-		if got := doc(menu["menuCounters"])["datingAdvanced"]; got != 8 {
-			t.Errorf("%s advanced = %v, want 2 other chats + 3 events + 3 feedback", mode, got)
+		if got := doc(menu["menuCounters"])["datingAdvanced"]; got != 6 {
+			t.Errorf("%s advanced = %v, want 3 events + 3 feedback", mode, got)
+		}
+	}
+}
+
+func TestDatingMenuCountsAccountAssetsAndTicketsOnce(t *testing.T) {
+	account := bson.M{"activities": bson.M{"cars": 1, "accommodation": 2, "supplies": 3, "tickets": 4},
+		"menuCounters": bson.M{"groups_hosting": 6, "groups_participation": 2}}
+	for _, u := range []bson.M{account, {"accountUserId": "owner", "activities": bson.M{"cars": 50}}} {
+		counters := menuCounters(u, account, activities(u))
+		if doc(counters["asset"])["all"] != 6 || doc(counters["menuCounters"])["datingAdvanced"] != 18 {
+			t.Errorf("unexpected menu totals %v", counters)
 		}
 	}
 }

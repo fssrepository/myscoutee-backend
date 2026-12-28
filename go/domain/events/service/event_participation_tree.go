@@ -4,12 +4,12 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -391,7 +391,7 @@ func SuppressEventParticipation(ctx context.Context, db *mongo.Database, user bs
 		}
 		if result.Pending && invitation(current) {
 			inbox := notifications.Inbox{DB: db, Recipient: cmp.Or(field(user, "accountUserId"), uid)}
-			if inbox.MarkEventInvitationResolved(ctx, id) != nil {
+			if decideEventRequest(ctx, db, id, uid, "rejected") != nil || inbox.MarkEventInvitationResolved(ctx, id) != nil {
 				return nil, 503
 			}
 		} else if state == "pending" && field(current, "requestKind") != "payment" {

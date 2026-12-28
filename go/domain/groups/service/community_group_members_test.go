@@ -5,6 +5,8 @@ import (
 
 	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 )
 
 func TestGroupRosterHidesBothBlockDirections(t *testing.T) {
@@ -15,5 +17,38 @@ func TestGroupRosterHidesBothBlockDirections(t *testing.T) {
 	rows, code := Roster(t.Context(), db.DB, bson.M{"userId": "admin", "blockedUserIds": bson.A{"out"}}, "group", false)
 	if code != 200 || len(rows) != 2 || rows[0]["userId"] != "admin" || rows[1]["userId"] != "other" {
 		t.Fatal(code, rows)
+	}
+}
+
+func TestDisabledWorkspaceCannotBeSavedJoinedOrInvited(t *testing.T) {
+	disabled := bson.M{"_id": "w", "groupType": "work"}
+	db := testdb.Offline(t, testdb.Rows("deploymentConfigurations", bson.M{"enabledWorkspaceTypes": bson.A{"community"}}),
+		testdb.Rows("communityGroups", disabled), testdb.Rows("communityGroups", disabled), testdb.Rows("communityGroups", disabled))
+	ctx := t.Context()
+	if err := groups.WatchWorkspaceTypes(ctx, db.DB, nil); err != nil {
+		t.Fatal(err)
+	}
+	user := bson.M{"userId": "admin"}
+	q := dto.Save{Name: "Test", Category: "work", Visibility: "public", Policy: &dto.GroupPolicy{RequiredFields: []string{}}}
+	if _, code := Save(ctx, db.DB, user, q, nil); code != 403 {
+		t.Fatal("implicit Dating", code)
+	}
+	work := "work"
+	q.GroupType = &work
+	if _, code := Save(ctx, db.DB, user, q, nil); code != 403 {
+		t.Fatal("create", code)
+	}
+	q.ID = "w"
+	if _, code := Save(ctx, db.DB, user, q, nil); code != 404 {
+		t.Fatal("edit", code)
+	}
+	if _, code := Join(ctx, db.DB, user, "w", nil); code != 404 {
+		t.Fatal("join", code)
+	}
+	if _, code := Invite(ctx, db.DB, user, "w", []string{"friend"}, nil); code != 404 {
+		t.Fatal("invite", code)
+	}
+	if len(db.Commands) != 4 {
+		t.Fatal(db.Commands)
 	}
 }

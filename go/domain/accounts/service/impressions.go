@@ -192,7 +192,7 @@ func impressions(ctx context.Context, db *mongo.Database, u bson.M) (bson.M, err
 		"host":   n(a["events"])+n(a["hosting"]) > 0,
 		"member": n(a["chats"])+n(a["invitations"])+n(a["tickets"])+n(a["feedback"])+n(feedback["pending"])+n(feedback["feedbacked"])+n(feedback["removed"]) > 0,
 	}
-	result := bson.M{"host": nil, "member": nil}
+	result := bson.M{"host": nil, "member": nil, "score": n(u["impressionScore"])}
 	for section, kind := range map[string]string{"host": "event", "member": "attendee"} {
 		row := doc(doc(u["impressions"])[section])
 		var s scores

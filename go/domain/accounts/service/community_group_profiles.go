@@ -12,6 +12,7 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func Select(ctx context.Context, a base.Accounts, p *base.Principal, r *http.Request) int {
@@ -20,14 +21,45 @@ func Select(ctx context.Context, a base.Accounts, p *base.Principal, r *http.Req
 		return 0
 	}
 	account := p.User
+	uid := text(account, "userId")
 	id := text(account, "activeWorkspaceGroupId")
-	if path == "/auth/me/profile-ext" && r.Method == "GET" && r.URL.Query().Has("groupId") {
-		id = r.URL.Query().Get("groupId")
+	enabled := groups.EnabledTypes(a.DB)
+	profileRead := path == "/auth/me/profile-ext" && r.Method == "GET"
+	explicit := profileRead && r.URL.Query().Has("groupId")
+	if explicit {
+		id = strings.TrimSpace(r.URL.Query().Get("groupId"))
 	}
-	if strings.TrimSpace(id) == "" {
+	if id == "" && (enabled.Allows("dating") || p.Operator || path == "/auth/me") {
 		return 0
 	}
-	group, member, selected, status := repository.Workspace(ctx, a.DB, text(account, "userId"), id)
+	var group, member, selected bson.M
+	status := 403
+	if id != "" {
+		group, member, selected, status = repository.Workspace(ctx, a.DB, uid, id)
+	}
+	// Only restore an unavailable saved selection on bootstrap. Never redirect a
+	// write or an explicit selection to a different profile.
+	if profileRead && !explicit && (status == 404 || id == "") {
+		for _, kind := range enabled {
+			next := groups.BaseID(kind)
+			if next == "" {
+				if repository.Activate(ctx, a.DB, uid, nil) != nil {
+					return 503
+				}
+				return 0
+			}
+			group, member, selected, status = repository.Workspace(ctx, a.DB, uid, next)
+			if status == 503 {
+				return status
+			}
+			if status == 0 {
+				if repository.Activate(ctx, a.DB, uid, next) != nil {
+					return 503
+				}
+				break
+			}
+		}
+	}
 	if status != 0 {
 		return status
 	}

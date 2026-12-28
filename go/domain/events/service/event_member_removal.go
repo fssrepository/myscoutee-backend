@@ -2,11 +2,11 @@ package service
 
 import (
 	"context"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -173,7 +173,7 @@ func RemoveManagedEventMember(ctx context.Context, db *mongo.Database, user bson
 	if change.Pending {
 		if invited {
 			inbox := notifications.Inbox{DB: db, Recipient: target}
-			if inbox.MarkEventInvitationResolved(ctx, id) != nil {
+			if decideEventRequest(ctx, db, id, target, "rejected") != nil || inbox.MarkEventInvitationResolved(ctx, id) != nil {
 				return nil, 503
 			}
 		}

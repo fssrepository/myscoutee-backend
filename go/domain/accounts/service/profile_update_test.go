@@ -6,8 +6,29 @@ import (
 
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
+
+func TestRegistrationStartsInLiteAndPreservesSavedMode(t *testing.T) {
+	for _, u := range []bson.M{
+		{"profileStatus": "onboarding"},
+		{"profileStatus": "public", "interfaceMode": "advanced"},
+	} {
+		db := testdb.Offline(t, testdb.Rows("affinityConfigs"), testdb.Rows("userExperienceProfiles"))
+		fields := bson.M{}
+		input := bson.M{"birthday": "1990-01-01", "interfaceMode": "advanced"}
+		if code := (ProfileWriter{}).Enrich(t.Context(), base.Accounts{Sessions: base.Sessions{DB: db.DB}}, &base.Principal{User: u}, input, fields); code != 0 {
+			t.Fatalf("profile update failed with %d", code)
+		}
+		if u["profileStatus"] == "onboarding" && fields["interfaceMode"] != "lite" {
+			t.Fatal("expected a Lite registration")
+		}
+		if u["interfaceMode"] == "advanced" && fields["interfaceMode"] != nil {
+			t.Fatal("editing the profile must not overwrite the saved mode")
+		}
+	}
+}
 
 func TestRegistrationFilterDefaults(t *testing.T) {
 	for gender, want := range map[string]string{"man": "woman", "woman": "man"} {

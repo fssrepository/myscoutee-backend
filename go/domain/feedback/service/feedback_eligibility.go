@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -106,6 +106,7 @@ func ProjectFeedbackEligibility(ctx context.Context, db *mongo.Database, ids []s
 		}
 	}
 	desired := map[eligibilityKey]bool{}
+	var scoreUsers []string
 	markers := map[bool][]string{}
 	for _, id := range ids {
 		event := preferred[id]
@@ -116,6 +117,8 @@ func ProjectFeedbackEligibility(ctx context.Context, db *mongo.Database, ids []s
 		if !valid || waiting {
 			continue
 		}
+		scoreUsers = append(scoreUsers, text(event, "creatorUserId"))
+		scoreUsers = append(scoreUsers, accounts.ProfileStrings(event["acceptedMemberUserIds"])...)
 		excluded := map[string]bool{text(event, "ownerUserId"): true, text(event, "creatorUserId"): true}
 		for _, uid := range accounts.ProfileStrings(event["admins"]) {
 			excluded[uid] = true
@@ -142,6 +145,7 @@ func ProjectFeedbackEligibility(ctx context.Context, db *mongo.Database, ids []s
 		}
 		seen[key] = true
 		if fields := eligibilityChange(key, state, desired[key], stamp); fields != nil {
+			scoreUsers = append(scoreUsers, key.viewer)
 			if fields["counterChangeId"] != nil {
 				updated++
 			}
@@ -156,6 +160,9 @@ func ProjectFeedbackEligibility(ctx context.Context, db *mongo.Database, ids []s
 		if err := saveState(ctx, db, nil, eligibilityChange(key, nil, true, stamp)); err != nil {
 			return updated, err
 		}
+	}
+	if err := refreshImpressionScores(ctx, db, scoreUsers, now); err != nil {
+		return updated, err
 	}
 	for _, projected := range []bool{true, false} {
 		if sources := markers[projected]; len(sources) > 0 {

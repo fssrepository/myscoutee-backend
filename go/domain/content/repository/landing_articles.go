@@ -42,12 +42,23 @@ func articleRows(ctx context.Context, db *mongo.Database, filter bson.M, cursor 
 	return store.Find[bson.M](ctx, db.Collection(Ideas), filter, opt)
 }
 
-func LandingArticles(ctx context.Context, db *mongo.Database, lang string, group *string, preview bool, cursor *ArticleCursor, page, size int32) ([]bson.M, int64, error) {
+func publishedArticles(lang string, group *string) bson.M {
 	filter := articleScope(lang, group)
 	filter["published"], filter["trashed"] = true, bson.M{"$ne": true}
 	for _, key := range []string{"title", "contentHtml", "submittedAtIso"} {
 		filter[key] = bson.Regex{Pattern: "\\S"}
 	}
+	return filter
+}
+
+func PublishedArticle(ctx context.Context, db *mongo.Database, lang string, group *string, key string) ([]bson.M, error) {
+	filter := publishedArticles(lang, group)
+	filter["contentKey"] = key
+	return store.Find[bson.M](ctx, db.Collection(Ideas), filter, options.Find().SetLimit(1))
+}
+
+func LandingArticles(ctx context.Context, db *mongo.Database, lang string, group *string, preview bool, cursor *ArticleCursor, page, size int32) ([]bson.M, int64, error) {
+	filter := publishedArticles(lang, group)
 	total, err := db.Collection(Ideas).CountDocuments(ctx, filter)
 	if err != nil || total == 0 {
 		return nil, total, err
@@ -127,4 +138,29 @@ func AdminArticles(ctx context.Context, db *mongo.Database, lang, status string,
 	}
 	rows, err := articleRows(ctx, db, filter, cursor, 0, int64(size)+1)
 	return rows, counts, err
+}
+
+// ArticleTranslations uses the contentKey/lang index for a single workspace.
+func ArticleTranslations(ctx context.Context, db *mongo.Database, group *string, key string, languages []string) ([]bson.M, error) {
+	filter := publishedArticles("", group)
+	filter["lang"], filter["contentKey"] = bson.M{"$in": languages}, key
+	return store.Find[bson.M](ctx, db.Collection(Ideas), filter, options.Find().SetProjection(bson.M{"lang": 1, "title": 1, "excerpt": 1, "contentHtml": 1, "submittedAtIso": 1, "imageUrl": 1}))
+}
+
+func LandingLinks(ctx context.Context, db *mongo.Database, group *string, lang string) ([]bson.M, error) {
+	filter := publishedArticles(lang, group)
+	opt := options.Find().SetSort(bson.D{{Key: "submittedAtIso", Value: -1}, {Key: "_id", Value: -1}}).SetProjection(bson.M{"contentKey": 1, "title": 1, "excerpt": 1, "imageUrl": 1})
+	return store.Find[bson.M](ctx, db.Collection(Ideas), filter, opt)
+}
+
+// Sitemap records deliberately omit article bodies, contact details and drafts.
+func SitemapArticles(ctx context.Context, db *mongo.Database, groups, languages []string) ([]bson.M, error) {
+	filter := publishedArticles("", nil)
+	ids := bson.A{nil}
+	for _, group := range groups {
+		ids = append(ids, group)
+	}
+	filter["workspaceGroupId"] = bson.M{"$in": ids}
+	filter["lang"] = bson.M{"$in": languages}
+	return store.Find[bson.M](ctx, db.Collection(Ideas), filter, options.Find().SetProjection(bson.M{"_id": 0, "contentKey": 1, "lang": 1, "workspaceGroupId": 1}))
 }

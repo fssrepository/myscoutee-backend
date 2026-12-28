@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -150,6 +150,9 @@ func (a *EventAction) CancelAsOrganizer(ctx context.Context, db *mongo.Database,
 	initial := func(k string, v any) bson.M { return bson.M{"$cond": bson.A{first, bson.M{"$literal": v}, "$" + k}} }
 	fields := bson.M{"cancellationSessionMode": mode, "cancelledAtIso": initial("cancelledAtIso", now), "cancelledByUserId": initial("cancelledByUserId", a.Actor), "cancellationRefundsComplete": initial("cancellationRefundsComplete", false), "updatedUser": bson.M{"$literal": a.Actor}, "updatedDate": now, "admins": bson.M{"$literal": a.Before["admins"]}}
 	if _, err = db.Collection("events").UpdateMany(ctx, filter, mongo.Pipeline{bson.D{{Key: "$set", Value: fields}}}); err != nil {
+		return nil, err
+	}
+	if err = decideEventRequest(ctx, db, a.ID, "", "archived"); err != nil {
 		return nil, err
 	}
 	if err = enqueue(ctx, db, a.ID, a.Actor); err != nil {

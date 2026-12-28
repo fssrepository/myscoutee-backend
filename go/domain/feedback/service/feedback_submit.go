@@ -7,11 +7,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -109,6 +109,9 @@ func Submit(ctx context.Context, db *mongo.Database, profile bson.M, req Feedbac
 		return nil, 503
 	}
 	changed = util.DistinctIDs(changed)
+	if refreshImpressionScores(ctx, db, append(changed, user), now) != nil {
+		return nil, 503
+	}
 	recipients := []string{}
 	if feedbackBucket(state) != "feedbacked" {
 		for _, uid := range changed {

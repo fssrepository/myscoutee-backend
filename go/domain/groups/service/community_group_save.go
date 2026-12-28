@@ -17,6 +17,7 @@ import (
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 var profileFields = strings.Fields("profile.name profile.city profile.birthday profile.height profile.physique profile.languages profile.profession profile.experience.workplace profile.experience.school profile.horoscope profile.details.interest profile.details.drinking profile.details.smoking profile.details.workout profile.details.pets profile.details.familyPlans profile.details.children profile.details.loveStyle profile.details.communicationStyle profile.details.sexualOrientation profile.gender profile.details.religion profile.details.values")
@@ -28,7 +29,7 @@ func validGroup(q dto.Save) bool {
 	if !slices.Contains([]string{"friends", "work", "sport", "learning", "hobbies", "neighbourhood"}, q.Category) || !slices.Contains([]string{"public", "private", "invitation"}, q.Visibility) {
 		return false
 	}
-	if q.GroupType != nil && !slices.Contains([]string{"dating", "work", "community"}, *q.GroupType) {
+	if q.GroupType != nil && !slices.Contains(groups.AllTypes, *q.GroupType) {
 		return false
 	}
 	if q.Policy == nil || q.Policy.RequiredFields == nil {
@@ -69,6 +70,9 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 	}
 	if q.GroupType != nil {
 		kind = *q.GroupType
+	}
+	if !groups.EnabledTypes(db).Allows(kind) {
+		return nil, 403
 	}
 	p := q.Policy
 	required := util.DistinctIDs(p.RequiredFields)

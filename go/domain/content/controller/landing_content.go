@@ -3,13 +3,13 @@ package controller
 import (
 	"cmp"
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
-	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"
@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type Landing struct {
@@ -25,9 +26,20 @@ type Landing struct {
 }
 
 func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	mux.HandleFunc("GET /landing/sitemap.xml", l.sitemap(db.Real))
+	mux.HandleFunc("GET /landing/robots.txt", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Write([]byte("User-agent: *\nAllow: /\nSitemap: " + publicOrigin() + "/sitemap.xml\n"))
+	})
+	mux.HandleFunc("GET /landing/pages/{lang}/{mode}", l.page(db.Real))
+	mux.HandleFunc("GET /landing/pages/{lang}/{mode}/articles/{key}", l.page(db.Real))
 	for _, path := range []string{"/landing/articles", "/landing/content"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
+			if !groups.EnabledTypes(db.For(r)).AllowsBase(q.Get("groupId")) {
+				w.WriteHeader(404)
+				return
+			}
 			var group *string
 			if id := q.Get("groupId"); strings.TrimSpace(id) != "" {
 				if !slices.Contains(l.Documents.Groups, id) {
@@ -39,6 +51,15 @@ func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Da
 			lang := l.Documents.Language(q.Get("lang"), r.Header.Get("Accept-Language"))
 			ideas := service.IdeaPosts{DB: db.For(r), Languages: l.Documents, Group: group}
 			if path == "/landing/articles" {
+				if key := q.Get("contentKey"); key != "" {
+					post, code := ideas.Article(r.Context(), lang, key)
+					if code != 200 {
+						w.WriteHeader(code)
+						return
+					}
+					bootstrap.JSON(w, 200, bson.M{"records": bson.A{post}, "total": 1, "nextCursor": nil})
+					return
+				}
 				page, e := strconv.ParseInt(cmp.Or(q.Get("page"), "0"), 10, 32)
 				size, f := strconv.ParseInt(cmp.Or(q.Get("pageSize"), "10"), 10, 32)
 				if e != nil || f != nil {

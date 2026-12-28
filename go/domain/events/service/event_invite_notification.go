@@ -3,11 +3,13 @@ package service
 import (
 	"cmp"
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"strconv"
+	"time"
 )
 
 func NotifyInvitees(ctx context.Context, outbox notify.NotificationDelivery, event bson.M, invited []string, actor string) error {
@@ -146,7 +148,7 @@ func NotifyEventMemberStatus(ctx context.Context, outbox notify.NotificationDeli
 	return send("event-participant", "event-participants", body, audience)
 }
 
-func (a *EventAction) NotifyPendingInvitees(ctx context.Context, outbox notify.NotificationDelivery, event bson.M) error {
+func (a *EventAction) NotifyPendingInvitees(ctx context.Context, db *mongo.Database, outbox notify.NotificationDelivery, event bson.M) error {
 	ids, _ := a.Before["invitedMemberUserIds"].([]string)
 	recipients := []string{}
 	for _, uid := range ids {
@@ -154,7 +156,14 @@ func (a *EventAction) NotifyPendingInvitees(ctx context.Context, outbox notify.N
 			recipients = append(recipients, uid)
 		}
 	}
-	return NotifyInvitees(ctx, outbox, event, recipients, a.Actor)
+	return invitePromoted(ctx, db, outbox, event, recipients, a.Actor)
+}
+
+func invitePromoted(ctx context.Context, db *mongo.Database, outbox notify.NotificationDelivery, event bson.M, ids []string, actor string) error {
+	if err := writeEventRequests(ctx, db, event, ids, actor, util.ISO(time.Now())); err != nil {
+		return err
+	}
+	return NotifyInvitees(ctx, outbox, event, ids, actor)
 }
 
 func NotifyTournamentStartReview(ctx context.Context, outbox notify.NotificationDelivery, event, snapshot bson.M, actor string) error {

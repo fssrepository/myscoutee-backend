@@ -42,10 +42,27 @@ type EventScheduler struct {
 }
 
 func EnsurePlanIndex(ctx context.Context, db *mongo.Database) error {
-	if err := store.EnsureIndexes(ctx, db, "userFriendships"); err != nil {
+	// Older installations named these two indexes after the field. Reuse
+	// those names and let MongoDB validate the keys and options on creation.
+	friendships := db.Collection("userFriendships").Indexes()
+	existing, err := friendships.ListSpecifications(ctx)
+	if err != nil {
 		return err
 	}
-	_, err := db.Collection("schedulerPlanMarkers").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "syncKey", Value: 1}}, Options: options.Index().SetName("scheduler_plan_marker_sync_key").SetSparse(true).SetUnique(true)})
+	var models []mongo.IndexModel
+	for _, field := range []string{"leftUserId", "rightUserId"} {
+		name := field + "_1"
+		for _, index := range existing {
+			if index.Name == field {
+				name = field
+			}
+		}
+		models = append(models, mongo.IndexModel{Keys: bson.D{{Key: field, Value: 1}}, Options: options.Index().SetName(name)})
+	}
+	if _, err := friendships.CreateMany(ctx, models); err != nil {
+		return err
+	}
+	_, err = db.Collection("schedulerPlanMarkers").Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "syncKey", Value: 1}}, Options: options.Index().SetName("scheduler_plan_marker_sync_key").SetSparse(true).SetUnique(true)})
 	return err
 }
 
@@ -88,9 +105,9 @@ type priorityEvent struct {
 }
 
 func schedulerEvents(ctx context.Context, db *mongo.Database, filter bson.M, stages bool) ([]bson.M, error) {
-	fields := bson.M{"sourceId": 1, "creatorUserId": 1, "workspaceGroupId": 1, "status": 1, "acceptedMembers": 1, "campaignId": 1, "autoInviter": 1, "capacityTotal": 1, "title": 1, "imageUrl": 1, "location": 1, "updatedDate": 1, "createdDate": 1, "startAtIso": 1, "admins": 1, "pricing": 1}
+	fields := bson.M{"sourceId": 1, "creatorUserId": 1, "workspaceGroupId": 1, "status": 1, "acceptedMembers": 1, "campaignId": 1, "autoInviter": 1, "capacityTotal": 1, "title": 1, "imageUrl": 1, "location": 1, "updatedDate": 1, "createdDate": 1, "startAtIso": 1, "endAtIso": 1, "generated": 1, "cancelledAtIso": 1, "admins": 1, "pricing": 1}
 	if stages {
-		for _, k := range []string{"mode", "mingleConfiguration", "subEvents", "subEventDefinitions", "subEventsEnabled", "endAtIso", "capacityMin", "capacityMax", "timeframe", "creatorName", "creatorGender", "creatorCity", "creatorInitials", "distanceKm", "locationCoordinates", "locationGeo", "parentEventId", "generated", "slotTemplateId", "eventType"} {
+		for _, k := range []string{"mode", "mingleConfiguration", "subEvents", "subEventDefinitions", "subEventsEnabled", "capacityMin", "capacityMax", "timeframe", "creatorName", "creatorGender", "creatorCity", "creatorInitials", "distanceKm", "locationCoordinates", "locationGeo", "parentEventId", "slotTemplateId", "eventType"} {
 			fields[k] = 1
 		}
 	}

@@ -66,7 +66,7 @@ func Workspaces(ctx context.Context, db *mongo.Database, profile bson.M) ([]bson
 	if strings.EqualFold(text(account, "hostTier"), "Admin") {
 		ids = append(ids, api.BaseIDs...)
 	}
-	groups, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), bson.M{"_id": bson.M{"$in": ids}, "lifecycleStatus": bson.M{"$ne": "deleted"}}, options.Find().SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
+	groups, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), api.EnabledTypes(db).Filter(bson.M{"_id": bson.M{"$in": ids}, "lifecycleStatus": bson.M{"$ne": "deleted"}}), options.Find().SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
 	if err != nil {
 		return nil, 503
 	}
@@ -142,6 +142,9 @@ func VisibleGroup(ctx context.Context, db *mongo.Database, id, uid string) (bson
 		return nil, nil, 404
 	}
 	g := *group
+	if !api.EnabledTypes(db).Allows(text(g, "groupType")) {
+		return nil, nil, 404
+	}
 	m, err := findMember(ctx, db, id, uid)
 	if err != nil {
 		return nil, nil, 503
