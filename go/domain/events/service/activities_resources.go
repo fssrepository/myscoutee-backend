@@ -4,15 +4,15 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -875,6 +875,26 @@ func MarkResourceRead(ctx context.Context, db *mongo.Database, user bson.M, q sh
 	return &shared.ActivitySubEventResourceReadReceipt{OwnerID: owner, SubEventID: sub, GroupID: group, ResourceType: kind, UserID: uid, ReadAtISO: now}, 200
 }
 
+func supplyEntries(ctx context.Context, db *mongo.Database, owner, sub, asset string) ([]bson.M, error) {
+	records, err := store.Find[bson.M](ctx, db.Collection("activityResources"), resourceScope(owner, sub), options.Find().SetProjection(bson.M{"_id": 0, "entries": bson.M{"$getField": bson.M{
+		"field": bson.M{"$literal": asset}, "input": "$supplyContributionEntriesByAssetId",
+	}}}))
+	if err != nil {
+		return nil, err
+	}
+	var entries []bson.M
+	for _, record := range records {
+		values, _ := record["entries"].(bson.A)
+		for _, raw := range values {
+			if entry, ok := raw.(bson.M); ok {
+				entries = append(entries, entry)
+			}
+		}
+	}
+	slices.SortStableFunc(entries, func(a, b bson.M) int { return strings.Compare(field(b, "addedAtIso"), field(a, "addedAtIso")) })
+	return entries, nil
+}
+
 func SupplyContributions(ctx context.Context, db *mongo.Database, user bson.M, owner, sub, asset string, page, size int) (*shared.SubEventSupplyContributionPage, int) {
 	result := &shared.SubEventSupplyContributionPage{Items: []shared.SubEventSupplyContributionEntry{}, Page: max(0, page), PageSize: max(1, min(60, size))}
 	if asset == "" {
@@ -883,20 +903,10 @@ func SupplyContributions(ctx context.Context, db *mongo.Database, user bson.M, o
 	if code := resourceAccess(ctx, db, user, owner, sub); code != 200 {
 		return nil, code
 	}
-	records, err := store.Find[bson.M](ctx, db.Collection("activityResources"), resourceScope(owner, sub), options.Find().SetProjection(bson.M{"supplyContributionEntriesByAssetId": 1}))
+	entries, err := supplyEntries(ctx, db, owner, sub, asset)
 	if err != nil {
 		return nil, 503
 	}
-	var entries []bson.M
-	for _, record := range records {
-		values, _ := resourceMap(record, "supplyContributionEntriesByAssetId")[asset].(bson.A)
-		for _, raw := range values {
-			if entry, ok := raw.(bson.M); ok {
-				entries = append(entries, entry)
-			}
-		}
-	}
-	slices.SortStableFunc(entries, func(a, b bson.M) int { return strings.Compare(field(b, "addedAtIso"), field(a, "addedAtIso")) })
 	result.Total = len(entries)
 	start := int(min(int64(result.Total), int64(result.Page)*int64(result.PageSize)))
 	entries = entries[start:min(start+result.PageSize, result.Total)]

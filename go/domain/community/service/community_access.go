@@ -42,24 +42,44 @@ func isAdmin(ctx context.Context, db *mongo.Database, group, actor string) (bool
 	}
 	return err == nil, err
 }
-func memberGroups(ctx context.Context, db *mongo.Database, actor string, adminOnly bool) ([]string, error) {
+
+type communityMemberships struct {
+	managed, joined []string
+	names           map[string]string
+}
+
+func memberGroups(ctx context.Context, db *mongo.Database, actor string, adminOnly bool) (communityMemberships, error) {
+	out := communityMemberships{managed: []string{}, joined: []string{}, names: map[string]string{}}
 	scope := adminFilter(actor)
+	fields := bson.M{"_id": 1}
 	if !adminOnly {
 		delete(scope, "role")
+		fields["name"] = 1
 	}
-	members, err := store.Find[bson.M](ctx, db.Collection("activityMembers"), scope, options.Find().SetProjection(bson.M{"ownerId": 1}))
-	ids := []store.MongoID{}
-	for _, member := range members {
-		ids = append(ids, store.MongoID(text(member, "ownerId")))
-	}
-	out := []string{}
-	if err != nil || len(ids) == 0 {
+	members, err := store.Find[bson.M](ctx, db.Collection("activityMembers"), scope, options.Find().SetProjection(bson.M{"_id": 0, "ownerId": 1, "role": 1}))
+	if err != nil || len(members) == 0 {
 		return out, err
 	}
+	ids := make([]store.MongoID, 0, len(members))
+	admins := map[string]bool{}
+	for _, member := range members {
+		id := text(member, "ownerId")
+		ids = append(ids, store.MongoID(id))
+		if member["role"] == "Admin" {
+			admins[id] = true
+		}
+	}
 	filter := bson.M{"_id": bson.M{"$in": ids, "$nin": groups.BaseIDs}, "groupType": "community", "lifecycleStatus": bson.M{"$nin": bson.A{"deleted", "under-review"}}}
-	rows, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), filter, options.Find().SetProjection(bson.M{"_id": 1}))
+	rows, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), filter, options.Find().SetProjection(fields))
 	for _, row := range rows {
-		out = append(out, documentID(row))
+		id := documentID(row)
+		if adminOnly || admins[id] {
+			out.managed = append(out.managed, id)
+		}
+		if !adminOnly {
+			out.joined = append(out.joined, id)
+			out.names[id] = text(row, "name")
+		}
 	}
 	return out, err
 }

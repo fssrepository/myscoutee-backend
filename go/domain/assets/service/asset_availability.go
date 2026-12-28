@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/mapper"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -18,7 +18,10 @@ func ownerRequests(ctx context.Context, db *mongo.Database, owner, asset string)
 	if owner == "" || asset == "" {
 		return nil, nil
 	}
-	return store.Find[bson.M](ctx, db.Collection("assetRequests"), bson.M{"ownerUserId": owner, "assetId": asset, "status": bson.M{"$ne": "D"}})
+	return store.Find[bson.M](ctx, db.Collection("assetRequests"), bson.M{"ownerUserId": owner, "assetId": asset, "status": bson.M{"$ne": "D"}}, options.Find().SetProjection(bson.M{
+		"ownerUserId": 1, "assetId": 1, "userId": 1, "requestId": 1, "requestKind": 1, "requestedAtIso": 1,
+		"name": 1, "initials": 1, "gender": 1, "note": 1, "booking": 1, "assetCapacity": 1, "status": 1,
+	}))
 }
 func LoadOccupancy(ctx context.Context, db *mongo.Database, owner, asset string, q dto.AssetAvailabilityQuery) (dto.AssetOccupancyPage[dto.AssetOccupancyRow], error) {
 	var page dto.AssetOccupancyPage[dto.AssetOccupancyRow]

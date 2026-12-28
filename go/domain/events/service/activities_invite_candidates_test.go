@@ -139,3 +139,60 @@ func TestEventInviteChecksMembersAndNewInviteesWithoutChangingTheRoster(t *testi
 		t.Fatal(code, result, db.Commands)
 	}
 }
+
+func TestInviteCandidatesPendingBoundary(t *testing.T) {
+	for page := 0; page <= 2; page++ {
+		pending := []string{"p1", "p2", "p3"}
+		var want []string
+		replies := []bson.D{{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{}}}}
+		switch page {
+		case 0:
+			want = []string{"p1", "p2"}
+		case 1:
+			want = []string{"p3", "m1"}
+			replies = append(replies, testdb.Rows("activityMembers", bson.M{"userId": "m1"}))
+		case 2:
+			want = []string{"m2"}
+			replies = append(replies, testdb.Rows("activityMembers", bson.M{"userId": "m2"}))
+		}
+		if page < 2 {
+			replies = append(replies, testdb.Rows("counts", bson.M{"n": 2}))
+		}
+		users := []bson.M{}
+		for _, id := range want {
+			users = append(users, bson.M{"userId": id})
+		}
+		replies = append(replies, testdb.Rows("users", users...))
+		db := testdb.Offline(t, replies...)
+		p := invitePage{page: page, size: 2, card: func(u bson.M) bson.M { return u }}
+		got, err := p.parentMembers(t.Context(), db.DB, bson.M{"userId": "me"}, "event", "event", "subEvent", nil, dto.InviteCandidatesRequest{PendingInviteUserIDs: pending})
+		if err != nil || got["total"] != int64(5) {
+			t.Fatal(page, got, err)
+		}
+		items := got["items"].([]bson.M)
+		if len(items) != len(want) {
+			t.Fatal(items)
+		}
+		for i, id := range want {
+			if items[i]["id"] != id {
+				t.Fatal(page, items)
+			}
+		}
+		if page == 1 && db.Commands[1].Lookup("limit").AsInt64() != 1 || page == 2 && db.Commands[1].Lookup("skip").AsInt64() != 1 {
+			t.Fatal(page, db.Commands)
+		}
+	}
+}
+
+func TestPaymentCandidatesStayInWorkspaceAndSortByName(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("users", bson.M{"userId": "peer"}))
+	p := invitePage{page: 2, size: 3, card: func(u bson.M) bson.M { return u }}
+	out, err := p.paymentMembers(t.Context(), db.DB, bson.M{"userId": "me", "workspaceGroupId": "main"})
+	if err != nil || out["total"] != int64(7) || len(db.Commands) != 1 {
+		t.Fatal(out, err)
+	}
+	cmd := db.Commands[0]
+	if cmd.Lookup("filter", "workspaceGroupId").StringValue() != "main" || cmd.Lookup("sort", "name").AsInt64() != 1 || cmd.Lookup("sort", "userId").AsInt64() != 1 {
+		t.Fatal(cmd)
+	}
+}

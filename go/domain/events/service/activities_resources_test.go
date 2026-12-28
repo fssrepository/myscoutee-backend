@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"reflect"
 	"slices"
 	"testing"
@@ -90,5 +91,17 @@ func TestAggregateSharedSuppliesCountEachContributionOnce(t *testing.T) {
 	totals := aggregateResourceMetrics([]bson.M{row(1, "a"), row(2, "b")})
 	if !reflect.DeepEqual(totals["Supplies"], bson.M{"accepted": 4, "pending": 0, "capacityMin": 2, "capacityMax": 6}) {
 		t.Fatal(totals)
+	}
+}
+
+func TestSupplyEntriesProjectOneLiteralAssetAndPreserveTies(t *testing.T) {
+	db := testdb.Offline(t, testdb.Rows("activityResources", bson.M{"entries": bson.A{bson.M{"userId": "a", "addedAtIso": "2026-03-01"}, bson.M{"userId": "b", "addedAtIso": "2026-03-02"}}}, bson.M{"entries": bson.A{bson.M{"userId": "c", "addedAtIso": "2026-03-02"}}}, bson.M{}))
+	rows, err := supplyEntries(t.Context(), db.DB, "e", "sub", "$item.bulk")
+	if err != nil || len(rows) != 3 || rows[0]["userId"] != "b" || rows[1]["userId"] != "c" || rows[2]["userId"] != "a" {
+		t.Fatal(rows, err)
+	}
+	cmd := db.Commands[0]
+	if cmd.Lookup("projection", "entries", "$getField", "field", "$literal").StringValue() != "$item.bulk" || cmd.Lookup("filter", "subEventId").StringValue() != "sub" {
+		t.Fatal(cmd)
 	}
 }

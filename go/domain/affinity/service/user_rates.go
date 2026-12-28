@@ -248,16 +248,23 @@ func rateDisplayIDs(items []dto.RateMenuItem) []string {
 	return util.DistinctIDs(ids)
 }
 
-func rateItems(ctx context.Context, db *mongo.Database, viewer bson.M, campaign string) ([]dto.RateMenuItem, error) {
+func rateItems(ctx context.Context, db *mongo.Database, viewer bson.M, campaign string, selected *rateBucket) ([]dto.RateMenuItem, error) {
 	id := field(viewer, "userId")
 	items := []dto.RateMenuItem{}
 	if id == "" {
 		return items, nil
 	}
-	rows, err := store.Find[bson.M](ctx, db.Collection("userRates"), rateQuery(id, campaign))
+	fields := bson.M{
+		"ownerUserId": 1, "relatedUserId": 1, "secondaryRelatedUserId": 1, "ratedUserIds": 1,
+		"mode": 1, "syncKey": 1, "aggregated": 1, "createdDate": 1, "updatedDate": 1, "campaignId": 1,
+		"distanceMetersExact": 1, "ownerLocation": 1, "met": 1, "scoreGiven": 1, "scoreReceived": 1,
+		"socialContext": 1, "bridgeUserId": 1, "bridgeCount": 1, "eventName": 1, "ratingSnapshots": 1,
+	}
+	rows, err := store.Find[bson.M](ctx, db.Collection("userRates"), rateQuery(id, campaign), options.Find().SetProjection(fields))
 	if err != nil {
 		return nil, err
 	}
+	items = make([]dto.RateMenuItem, 0, len(rows))
 	now := time.Now()
 	for _, row := range rows {
 		if item, ok := rateItem(row, viewer, now); ok {
@@ -271,7 +278,7 @@ func rateItems(ctx context.Context, db *mongo.Database, viewer bson.M, campaign 
 		if err != nil {
 			return nil, err
 		}
-		summaries, err := store.Find[bson.M](ctx, db.Collection("campaignRatingSummaries"), bson.M{"$or": bson.A{bson.M{"leftUserId": id}, bson.M{"rightUserId": id}}})
+		summaries, err := store.Find[bson.M](ctx, db.Collection("campaignRatingSummaries"), bson.M{"$or": bson.A{bson.M{"leftUserId": id}, bson.M{"rightUserId": id}}}, options.Find().SetProjection(bson.M{"_id": 0, "leftUserId": 1, "rightUserId": 1, "rate": 1}))
 		if err != nil {
 			return nil, err
 		}
@@ -303,19 +310,33 @@ func rateItems(ctx context.Context, db *mongo.Database, viewer bson.M, campaign 
 			}
 		}
 	}
-	users, err := loadRateUsers(ctx, db, rateDisplayIDs(items), true)
+	// A later revision can change direction. Pick it before restricting the
+	// profile lookup to the requested bucket.
+	byID := make(map[string]int, len(items))
+	unique := items[:0]
+	for i := range items {
+		v := &items[i]
+		if v.ID == "" {
+			continue
+		}
+		if j, ok := byID[v.ID]; ok {
+			if rateMillis(v.HappenedAt, 0, false) >= rateMillis(unique[j].HappenedAt, 0, false) {
+				unique[j] = *v
+			}
+			continue
+		}
+		byID[v.ID] = len(unique)
+		unique = append(unique, *v)
+	}
+	if selected != nil {
+		unique = slices.DeleteFunc(unique, func(v dto.RateMenuItem) bool { return !selected.matches(&v) })
+	}
+	users, err := loadRateUsers(ctx, db, rateDisplayIDs(unique), true)
 	if err != nil {
 		return nil, err
 	}
-	byID := map[string]dto.RateMenuItem{}
-	for _, item := range items {
-		old, ok := byID[item.ID]
-		if item.ID != "" && (!ok || rateMillis(item.HappenedAt, 0, false) >= rateMillis(old.HappenedAt, 0, false)) {
-			byID[item.ID] = item
-		}
-	}
-	items = items[:0]
-	for _, v := range byID {
+	items = unique[:0]
+	for _, v := range unique {
 		visible := true
 		for _, uid := range []string{v.UserID, rateText(v.SecondaryUserID), rateText(v.BridgeUserID)} {
 			if uid != "" && uid != id && (!profiles.ActivityRateVisible(users[uid]) || accounts.PersonalBlockBetween(viewer, users[uid])) {
@@ -348,7 +369,7 @@ func loadRateUsers(ctx context.Context, db *mongo.Database, ids []string, brief 
 }
 
 func QueryRates(ctx context.Context, db *mongo.Database, viewer bson.M, campaign string) ([]dto.RateMenuItem, error) {
-	result, err := rateItems(ctx, db, viewer, strings.TrimSpace(campaign))
+	result, err := rateItems(ctx, db, viewer, strings.TrimSpace(campaign), nil)
 	slices.SortFunc(result, func(a, b dto.RateMenuItem) int {
 		return cmp.Or(cmp.Compare(rateMillis(b.HappenedAt, 0, false), rateMillis(a.HappenedAt, 0, false)), strings.Compare(a.ID, b.ID))
 	})

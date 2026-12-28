@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	eventsDTO "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/api"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -66,13 +66,13 @@ func TestLinkedChatUsesStoredRosterAndKeepsEventRequestsSeparate(t *testing.T) {
 	}
 	for _, channel := range []string{"mainEvent", "optionalSubEvent", "groupSubEvent"} {
 		row := api.Chat{ChannelType: channel, OwnerID: "e"}
-		page, err := Members(t.Context(), db.DB, &row, nil, "accepted", 0, 10)
+		page, err := Members(t.Context(), db.DB, &row, nil, "accepted", chats.PageQuery{Limit: 10})
 		if page != nil || err != nil || len(db.Commands) != 1 {
 			t.Fatalf("%s should use the Base chat roster without another event read", channel)
 		}
 	}
 	pending := testdb.Offline(t, bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{"hidden"}}}, testdb.Rows("activityMembers", bson.M{"userId": "guest"}))
-	page, err := Members(t.Context(), pending.DB, &records[0], bson.M{"userId": "host", "blockedUserIds": bson.A{"blocked"}}, "pending", 0, 10)
+	page, err := Members(t.Context(), pending.DB, &records[0], bson.M{"userId": "host", "blockedUserIds": bson.A{"blocked"}}, "pending", chats.PageQuery{Limit: 10})
 	if err != nil || page == nil || page.Total != 1 || !reflect.DeepEqual(page.IDs, []string{"guest"}) ||
 		pending.Commands[1].Lookup("filter", "userId", "$nin", "0").StringValue() != "hidden" || pending.Commands[1].Lookup("filter", "userId", "$nin", "1").StringValue() != "blocked" || pending.Commands[1].Lookup("filter", "status").StringValue() != "pending" {
 		t.Fatalf("pending invitations: %v, %v", page, err)
@@ -86,7 +86,7 @@ func TestNonEventChatPreservesStoredMembership(t *testing.T) {
 			if got, err := PresentPage(t.Context(), nil, records); err != nil || got != nil || !reflect.DeepEqual(records[0].MemberIDs, []string{"a", "b"}) {
 				t.Fatalf("unexpected event data %v %v %v", records, got, err)
 			}
-			if members, err := Members(t.Context(), nil, &records[0], nil, "accepted", 0, 10); members != nil || err != nil {
+			if members, err := Members(t.Context(), nil, &records[0], nil, "accepted", chats.PageQuery{Limit: 10}); members != nil || err != nil {
 				t.Fatalf("event members: %v %v", members, err)
 			}
 		})

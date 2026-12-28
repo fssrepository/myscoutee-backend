@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
-	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -141,19 +141,7 @@ func eventCounts(ctx context.Context, db *mongo.Database, user string) (map[stri
 			return nil, err
 		}
 	}
-	counts := eventBucketCounts(user, rows, deleted, suppressed, now)
-	watched, err := store.Find[bson.M](ctx, db.Collection("eventWatchSubscriptions"), bson.M{"userId": user}, options.Find().SetProjection(bson.M{"eventId": 1}))
-	if err != nil {
-		return nil, err
-	}
-	watch := map[string]bool{}
-	for _, w := range watched {
-		if id := counterText(w, "eventId"); id != "" {
-			watch[id] = true
-		}
-	}
-	counts["watchlist"] = len(watch)
-	return counts, nil
+	return eventBucketCounts(user, rows, deleted, suppressed, now), nil
 }
 
 func RefreshEventCounters(ctx context.Context, db *mongo.Database, ids []string) error {
@@ -170,19 +158,41 @@ func RefreshEventCounters(ctx context.Context, db *mongo.Database, ids []string)
 	for _, u := range rows {
 		affected = append(affected, counterText(u, "userId"), counterText(u, "accountUserId"))
 	}
-	for _, user := range util.DistinctIDs(affected) {
+	affected = util.DistinctIDs(affected)
+	if len(affected) == 0 {
+		return nil
+	}
+	profiles, err := store.Find[bson.M](ctx, users, bson.M{"accountUserId": bson.M{"$in": affected}}, options.Find().SetProjection(bson.M{"_id": 0, "userId": 1, "accountUserId": 1}))
+	if err != nil {
+		return err
+	}
+	byAccount := map[string][]string{}
+	for _, u := range profiles {
+		account := counterText(u, "accountUserId")
+		byAccount[account] = append(byAccount[account], counterText(u, "userId"))
+	}
+	watched, err := store.Find[bson.M](ctx, db.Collection("eventWatchSubscriptions"), bson.M{"userId": bson.M{"$in": affected}}, options.Find().SetProjection(bson.M{"_id": 0, "userId": 1, "eventId": 1}))
+	if err != nil {
+		return err
+	}
+	watches := map[string]map[string]bool{}
+	for _, w := range watched {
+		user, id := counterText(w, "userId"), counterText(w, "eventId")
+		if id == "" {
+			continue
+		}
+		if watches[user] == nil {
+			watches[user] = map[string]bool{}
+		}
+		watches[user][id] = true
+	}
+	for _, user := range affected {
 		counts, err := eventCounts(ctx, db, user)
 		if err != nil {
 			return err
 		}
-		profiles, err := store.Find[bson.M](ctx, users, bson.M{"accountUserId": user}, options.Find().SetProjection(bson.M{"userId": 1}))
-		if err != nil {
-			return err
-		}
-		holders := []string{user}
-		for _, u := range profiles {
-			holders = append(holders, counterText(u, "userId"))
-		}
+		counts["watchlist"] = len(watches[user])
+		holders := append([]string{user}, byAccount[user]...)
 		tickets, err := events.TicketSnapshots(ctx, db, holders)
 		if err != nil {
 			return err

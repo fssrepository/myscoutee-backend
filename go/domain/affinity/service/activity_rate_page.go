@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 type rateProjection struct {
-	item      dto.RateMenuItem
+	item      *dto.RateMenuItem
 	at, day   int64
 	meters    int32
 	relevance float64
@@ -62,25 +62,49 @@ func rateRelevance(v dto.RateMenuItem) float64 {
 	}
 	return 5
 }
+func socialRate(v *dto.RateMenuItem) bool {
+	context := rateText(v.SocialContext)
+	return v.Mode == "individual" && context == "friends-in-common" || v.Mode == "pair" && context == "separated-friends"
+}
+
+type rateBucket struct {
+	mode, direction string
+	social          bool
+}
+
+func selectedRates(q dto.RateQuery) rateBucket {
+	mode := strings.ToLower(strings.TrimSpace(q.Mode))
+	switch mode {
+	case "single":
+		mode = "individual"
+	case "pair":
+	default:
+		mode = ""
+	}
+	return rateBucket{mode, strings.ToLower(strings.TrimSpace(q.Direction)), q.SocialBadgeEnabled != nil && *q.SocialBadgeEnabled}
+}
+
+func (b rateBucket) matches(v *dto.RateMenuItem) bool {
+	return b.mode == v.Mode && b.direction == v.Direction && b.social == socialRate(v)
+}
+
 func ratePage(q dto.RateQuery, items []dto.RateMenuItem, result *dto.ActivityRatePageResponse) {
-	mode, dir := strings.ToLower(strings.TrimSpace(q.Mode)), strings.ToLower(strings.TrimSpace(q.Direction))
-	badge := q.SocialBadgeEnabled != nil && *q.SocialBadgeEnabled
+	bucket := selectedRates(q)
 	start, end := rateMillis(rateText(q.RangeStartISO), 0, false), rateMillis(rateText(q.RangeEndISO), math.MaxInt64, true)
-	rows := []rateProjection{}
+	rows := make([]rateProjection, 0, len(items))
 	if rateText(q.Cursor) == "" {
 		result.RateCounters = &dto.RateCounters{Regular: make(map[string]int), Social: make(map[string]int)}
 	}
-	for _, v := range items {
-		socialContext := rateText(v.SocialContext)
-		social := v.Mode == "individual" && socialContext == "friends-in-common" || v.Mode == "pair" && socialContext == "separated-friends"
+	for i := range items {
+		v := &items[i]
 		if counters := result.RateCounters; counters != nil {
 			counts := counters.Regular
-			if social {
+			if socialRate(v) {
 				counts = counters.Social
 			}
 			counts[v.Mode+"-"+v.Direction]++
 		}
-		if badge != social || dir != v.Direction || mode == "single" && v.Mode != "individual" || mode == "pair" && v.Mode != "pair" || mode != "single" && mode != "pair" {
+		if !bucket.matches(v) {
 			continue
 		}
 		at := rateMillis(v.HappenedAt, 0, false)
@@ -91,7 +115,7 @@ func ratePage(q dto.RateQuery, items []dto.RateMenuItem, result *dto.ActivityRat
 		if v.DistanceMetersExact != nil {
 			meters = *v.DistanceMetersExact
 		}
-		rows = append(rows, rateProjection{v, at, time.UnixMilli(at).UTC().Truncate(24 * time.Hour).UnixMilli(), meters, rateRelevance(v)})
+		rows = append(rows, rateProjection{v, at, time.UnixMilli(at).UTC().Truncate(24 * time.Hour).UnixMilli(), meters, rateRelevance(*v)})
 	}
 	sort, inner, asc := rateOrder(q)
 	slices.SortFunc(rows, func(a, b rateProjection) int {
@@ -130,8 +154,9 @@ func ratePage(q dto.RateQuery, items []dto.RateMenuItem, result *dto.ActivityRat
 	}
 	result.Total = len(rows)
 	stop := min(len(rows), offset+limit)
+	result.Items = make([]dto.RateMenuItem, 0, stop-offset)
 	for _, v := range rows[offset:stop] {
-		result.Items = append(result.Items, v.item)
+		result.Items = append(result.Items, *v.item)
 	}
 	if stop < len(rows) {
 		cursor.ID = rows[stop-1].item.ID
@@ -143,7 +168,13 @@ func ratePage(q dto.RateQuery, items []dto.RateMenuItem, result *dto.ActivityRat
 
 func QueryRatePage(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.RateQuery, present func(bson.M) bson.M) (dto.ActivityRatePageResponse, error) {
 	result := dto.ActivityRatePageResponse{GameCounter: int32(account.Count(object(viewer["activities"])["game"])), Items: []dto.RateMenuItem{}, Users: []bson.M{}}
-	items, err := rateItems(ctx, db, viewer, rateText(q.CampaignID))
+	// Only the first page returns counters for the other buckets.
+	var selected *rateBucket
+	if rateText(q.Cursor) != "" {
+		bucket := selectedRates(q)
+		selected = &bucket
+	}
+	items, err := rateItems(ctx, db, viewer, rateText(q.CampaignID), selected)
 	if err != nil {
 		return result, err
 	}

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -31,6 +31,9 @@ func dateOnly(value string) time.Time {
 }
 func dateTime(s string) time.Time {
 	s = strings.TrimSpace(s)
+	if len(s) == len(time.DateOnly) && s[4] == '-' && s[7] == '-' {
+		return dateOnly(s)
+	}
 	if t := util.ParseExactInstant(s); t != nil {
 		return *t
 	}
@@ -310,32 +313,40 @@ func OccupancyStatsPage(owner, asset string, rows []bson.M, q dto.AssetAvailabil
 	}
 	total := int((end.Unix()-start.Unix())/86400) + 1
 	from, to, next := bounds(q, total, 60)
-	source := []request{}
+	// Accumulate only the requested calendar days. A booking's end day is exclusive.
+	first := start.AddDate(0, 0, from)
+	if order == "earlier" {
+		first = end.AddDate(0, 0, 1-to)
+	}
+	daily := make([]counts, to-from)
 	capacity := 0
 	for _, row := range rows {
 		r := readRequest(row)
-		if r.matches(filter, order, now) {
-			source = append(source, r)
-			if capacity == 0 {
-				capacity = r.capacity
-			}
+		if !r.matches(filter, order, now) {
+			continue
+		}
+		if capacity == 0 {
+			capacity = r.capacity
+		}
+		if r.days.start.IsZero() {
+			continue
+		}
+		left := max(0, int((r.days.start.Unix()-first.Unix())/86400))
+		right := min(len(daily), int((r.days.end.Unix()-first.Unix())/86400))
+		for j := left; j < right; j++ {
+			daily[j].add(r)
 		}
 	}
 	items := make([]dto.AssetOccupancyStat, 0, to-from)
 	for i := from; i < to; i++ {
-		day := start.AddDate(0, 0, i)
+		index := i - from
 		if order == "earlier" {
-			day = end.AddDate(0, 0, -i)
+			index = to - 1 - i
 		}
-		span := dateRange{day, day.AddDate(0, 0, 1)}
-		var c counts
-		for _, r := range source {
-			if span.overlaps(r.days) {
-				c.add(r)
-			}
-		}
+		c := daily[index]
+		day := first.AddDate(0, 0, index)
 		date := day.Format(time.DateOnly)
-		items = append(items, dto.AssetOccupancyStat{ID: asset + ":" + date, AssetID: asset, OwnerUserID: owner, DateISO: date, StartAtISO: date + "T00:00", EndAtISO: span.end.Format(time.DateOnly) + "T00:00", Occupied: c.occupied, Capacity: capacity, PendingCount: c.pending, PendingQuantity: c.quantity, ItemCount: c.items})
+		items = append(items, dto.AssetOccupancyStat{ID: asset + ":" + date, AssetID: asset, OwnerUserID: owner, DateISO: date, StartAtISO: date + "T00:00", EndAtISO: day.AddDate(0, 0, 1).Format(time.DateOnly) + "T00:00", Occupied: c.occupied, Capacity: capacity, PendingCount: c.pending, PendingQuantity: c.quantity, ItemCount: c.items})
 	}
 	return dto.AssetOccupancyPage[dto.AssetOccupancyStat]{Items: items, Total: total, NextCursor: next}
 }

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -68,11 +68,11 @@ func CasesPage(ctx context.Context, db *mongo.Database, actor string, q CaseQuer
 	if !ok || !valid {
 		return nil, 400
 	}
-	managed, err := memberGroups(ctx, db, actor, true)
+	memberships, err := memberGroups(ctx, db, actor, true)
 	if err != nil {
 		return nil, 503
 	}
-	filter["$or"] = bson.A{bson.M{"participantAccountIds": actor}, bson.M{"communityId": bson.M{"$in": managed}}}
+	filter["$or"] = bson.A{bson.M{"participantAccountIds": actor}, bson.M{"communityId": bson.M{"$in": memberships.managed}}}
 	opts := options.Find()
 	if q.RangeStart == nil {
 		opts.SetSort(bson.D{{Key: "updatedAtIso", Value: -1}, {Key: "_id", Value: 1}}).SetLimit(int64(size))

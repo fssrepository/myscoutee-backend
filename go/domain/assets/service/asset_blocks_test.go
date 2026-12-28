@@ -51,3 +51,14 @@ func TestAssetBlocksDirectAccessAndBooking(t *testing.T) {
 		t.Fatal(db.Commands)
 	}
 }
+
+func TestAssetPageSortPreservesTieBreakers(t *testing.T) {
+	for order, key := range map[string]string{"": "assetExploreAvailability", "lowest-price": "assetExplorePrice", "fewest-policies": "assetExplorePolicyCount"} {
+		pipeline := assetExplorePipeline(bson.M{}, dto.AssetExploreQuery{Order: order}, 20, 10)
+		items := pipeline[len(pipeline)-1][0].Value.(bson.M)["items"].(bson.A)
+		sort := items[1].(bson.M)["$sort"].(bson.D)
+		if sort[0].Key != key || sort[len(sort)-1].Key != "assetId" || items[2].(bson.M)["$skip"] != 20 || items[3].(bson.M)["$limit"] != 10 {
+			t.Fatal(order, items)
+		}
+	}
+}

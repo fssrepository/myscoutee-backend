@@ -1,9 +1,12 @@
 package service
 
 import (
+	"fmt"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
 	"slices"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -17,7 +20,7 @@ func TestEventListPrefersOwnerThenLargerRosterAndPaginatesTies(t *testing.T) {
 		row("b", "guest", date, 100), row("a", "host", date, 1), row("b", "host", date, 3),
 		row("c", "host", "2026-12-25T10:00:00Z", 2), row("a", "host", date, 4),
 	})
-	slices.SortFunc(rows, eventOrder)
+	orderEvents(rows)
 	if !slices.Equal(listIDs(rows), []string{"a", "b", "c"}) || rows[0]["acceptedMembers"] != 4 || rows[1]["acceptedMembers"] != 3 {
 		t.Fatal(rows)
 	}
@@ -102,5 +105,45 @@ func TestExploreExcludesBlockedOrganizersBeforeLoadingEvents(t *testing.T) {
 	hidden, err := organizerHidden(t.Context(), reverse.DB, user, "in")
 	if !hidden || err != nil || reverse.Commands[0].Lookup("filter", "blockedUserIds").StringValue() != "viewer" {
 		t.Fatal(err, reverse.Commands)
+	}
+}
+
+func BenchmarkEventListOrder(b *testing.B) {
+	rows := make([]bson.M, 5000)
+	for i := range rows {
+		rows[i] = bson.M{"sourceId": fmt.Sprint(i), "startAtIso": time.Unix(int64((i*7919)%5000)*86400, 0).UTC().Format(time.RFC3339)}
+	}
+	for b.Loop() {
+		batch := slices.Clone(rows)
+		orderEvents(batch)
+	}
+}
+
+func TestCheckoutSlotDailyTotalsIncludeReservationsAndPending(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	row := bson.M{"id": "s", "startAtIso": "2026-02-01T10:00:00Z", "capacityTotal": 10, "acceptedMembers": 2, "pendingMembers": 3}
+	slot := checkoutSlot(row, nil, 1, true, now)
+	other := slot
+	other.AvailableSlots = 2
+	other.BookedByViewer = false
+	days := checkoutDays([]dto.CheckoutSlot{slot, other})
+	if len(days) != 1 || days[0].AvailableSlots != 6 || !days[0].BookedByViewer || days[0].SlotCount != 2 || slot.AcceptedMembers != 2 || slot.PendingMembers != 3 {
+		t.Fatal(days, slot)
+	}
+}
+
+func TestTicketSnapshotsKeepLatestEligibleCopy(t *testing.T) {
+	row := func(owner, date string) bson.M {
+		return bson.M{"sourceId": "e", "ownerUserId": owner, "creatorUserId": "host", "updatedDate": date, "admins": bson.A{"admin"}}
+	}
+	db := testdb.Offline(t, testdb.Rows("eventTickets", bson.M{"eventId": "e", "code": "code", "holderUserId": "me"}), testdb.Rows("events", row("me", "2026-03-01"), row("me", "2026-03-02"), row("host", "2026-03-03"), row("admin", "2026-03-04")))
+	rows, err := TicketSnapshots(t.Context(), db.DB, []string{"me", "host", "admin"})
+	if err != nil || len(rows) != 1 || rows[0].Event["updatedDate"] != "2026-03-02" || rows[0].Credential["code"] != "code" {
+		t.Fatal(rows, err)
+	}
+	for _, key := range []string{"admins", "creatorUserId", "updatedDate", "cancelledAtIso", "distanceKm", "startAtIso", "endAtIso", "workspaceGroupId", "imageUrl", "visibility"} {
+		if db.Commands[1].Lookup("projection", key).AsInt64() != 1 {
+			t.Fatal(key)
+		}
 	}
 }

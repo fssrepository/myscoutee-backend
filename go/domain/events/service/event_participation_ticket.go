@@ -25,7 +25,7 @@ func TicketSnapshots(ctx context.Context, db *mongo.Database, holders []string) 
 	if len(holders) == 0 {
 		return nil, nil
 	}
-	credentials, err := data.Find[bson.M](ctx, db.Collection("eventTickets"), bson.M{"holderUserId": bson.M{"$in": holders}, "status": "A"})
+	credentials, err := data.Find[bson.M](ctx, db.Collection("eventTickets"), bson.M{"holderUserId": bson.M{"$in": holders}, "status": "A"}, options.Find().SetProjection(bson.M{"eventId": 1, "holderUserId": 1, "status": 1, "code": 1, "issuedAtIso": 1, "usedAtIso": 1}))
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,11 @@ func TicketSnapshots(ctx context.Context, db *mongo.Database, holders []string) 
 	events, err := data.Find[bson.M](ctx, db.Collection("events"), bson.M{
 		"ownerUserId": bson.M{"$in": holders}, "sourceId": bson.M{"$in": ids}, "generated": bson.M{"$ne": true},
 		"status": "A", "ticketing": true,
-	})
+	}, options.Find().SetProjection(bson.M{
+		"_id": 0, "ownerUserId": 1, "sourceId": 1, "creatorUserId": 1, "cancelledAtIso": 1, "admins": 1, "updatedDate": 1,
+		"status": 1, "title": 1, "subtitle": 1, "timeframe": 1, "startAtIso": 1, "endAtIso": 1, "imageUrl": 1, "visibility": 1,
+		"workspaceGroupId": 1, "distanceKm": 1, "creatorName": 1, "creatorInitials": 1,
+	}))
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@
     "LAB_GITHUB_REPOSITORY": "fssrepository/myscoutee-backend",
     "MYSCOUTEE_COMPATIBLE_PACKAGE_VERSIONS": "1.6.0"
   },
-  "base_snapshot": "e493db72b13af36a79d8b0932e04ddf8a2bde3f2",
+  "base_snapshot": "aca40d65446e8d6a7fea9bf121de0c07c4fb04de",
   "matrix": {
     "server": "go",
     "frontend": "angular",

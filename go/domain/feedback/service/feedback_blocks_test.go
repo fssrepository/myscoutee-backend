@@ -75,3 +75,13 @@ func TestFeedbackBlocksAcrossCommunityProfiles(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedbackEvaluationBoundary(t *testing.T) {
+	events := make([]pageItem, 5)
+	for i, tc := range []struct{ events, skip, remaining int }{{3, 0, 0}, {2, 0, 1}, {0, 1, 3}, {0, 4, 3}} {
+		page, skip, remaining := (PageQuery{Page: int32(i), PageSize: 3}).window(events)
+		if len(page) != tc.events || skip != int64(tc.skip) || remaining != tc.remaining {
+			t.Fatal(i, len(page), skip, remaining)
+		}
+	}
+}

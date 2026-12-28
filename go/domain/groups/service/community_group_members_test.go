@@ -3,10 +3,10 @@ package service
 import (
 	"testing"
 
-	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
-	"go.mongodb.org/mongo-driver/v2/bson"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
+	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
 func TestGroupRosterHidesBothBlockDirections(t *testing.T) {
@@ -50,5 +50,18 @@ func TestDisabledWorkspaceCannotBeSavedJoinedOrInvited(t *testing.T) {
 	}
 	if len(db.Commands) != 4 {
 		t.Fatal(db.Commands)
+	}
+}
+
+func TestGroupOrderUsesDistanceOnlyWhenRequested(t *testing.T) {
+	user := func(id string, lat float64) bson.M {
+		return bson.M{"userId": id, "locationCoordinates": bson.M{"latitude": lat, "longitude": 15.0}}
+	}
+	for sort, first := range map[string]string{"updated": "a", "distance": "b"} {
+		db := testdb.Offline(t, testdb.Rows("communityGroups", bson.M{"_id": "a", "ownerUserId": "far", "updatedAtIso": "2026-03-02"}, bson.M{"_id": "b", "ownerUserId": "near", "updatedAtIso": "2026-03-01"}), testdb.Rows("users", user("far", 49), user("near", 48.01)))
+		rows, code := ordered(t.Context(), db.DB, user("me", 48), nil, dto.Query{Bucket: "explore", Sort: sort}, "")
+		if code != 200 || len(rows) != 2 || rows[0].id != first {
+			t.Fatal(sort, code, rows)
+		}
 	}
 }

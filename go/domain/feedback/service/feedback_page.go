@@ -235,15 +235,21 @@ func Page(ctx context.Context, db *mongo.Database, profile bson.M, q PageQuery) 
 	} else if filter != "pending" {
 		orderItems(filtered, filter)
 	}
-	size := int(min(50, max(1, q.PageSize)))
-	offset := int64(max(0, q.Page)) * int64(size)
-	start := int(min(int64(len(filtered)), offset))
-	end := min(len(filtered), start+size)
-	evaluationItems, counts, total, status := evaluationWindow(ctx, db, profile, hidden, q.CampaignID, filter, max(0, offset-int64(len(filtered))), size-(end-start))
+	events, skip, remaining := q.window(filtered)
+	evaluationItems, counts, total, status := evaluationWindow(ctx, db, profile, hidden, q.CampaignID, filter, skip, remaining)
 	if status != 0 {
 		return nil, status
 	}
 	activities, _ := profile["activities"].(bson.M)
 	feedback, _ := activities["feedbackCounts"].(bson.M)
-	return bson.M{"items": filtered[start:end], "total": len(filtered) + total, "allItems": all, "organizerItems": organizer, "receivedEvents": received, "state": state, "counts": accounts.Counters(feedback, "ownEvents pending feedbacked removed"), "evaluations": evaluationItems, "evaluationCounts": counts}, 200
+	return bson.M{"items": events, "total": len(filtered) + total, "allItems": all, "organizerItems": organizer, "receivedEvents": received, "state": state, "counts": accounts.Counters(feedback, "ownEvents pending feedbacked removed"), "evaluations": evaluationItems, "evaluationCounts": counts}, 200
+}
+
+// Event cards precede evaluations in a single numbered list.
+func (q PageQuery) window(events []pageItem) ([]pageItem, int64, int) {
+	size := int(min(50, max(1, q.PageSize)))
+	offset := int64(max(0, q.Page)) * int64(size)
+	start := int(min(int64(len(events)), offset))
+	end := min(len(events), start+size)
+	return events[start:end], offset - int64(start), size - (end - start)
 }

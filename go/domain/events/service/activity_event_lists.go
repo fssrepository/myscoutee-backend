@@ -51,11 +51,23 @@ func listIDs(rows []bson.M) []string {
 	}
 	return util.DistinctIDs(ids)
 }
-func eventOrder(a, b bson.M) int {
-	if n := cmp.Compare(util.SortableDate(memberText(a, "startAtIso")), util.SortableDate(memberText(b, "startAtIso"))); n != 0 {
-		return n
+func orderEvents(rows []bson.M) {
+	if len(rows) < 2 {
+		return
 	}
-	return strings.Compare(listSource(a), listSource(b))
+	type entry struct {
+		row   bson.M
+		start int64
+		id    string
+	}
+	keys := make([]entry, len(rows))
+	for i, r := range rows {
+		keys[i] = entry{r, util.SortableDate(memberText(r, "startAtIso")), listSource(r)}
+	}
+	slices.SortStableFunc(keys, func(a, b entry) int { return cmp.Or(cmp.Compare(a.start, b.start), strings.Compare(a.id, b.id)) })
+	for i, k := range keys {
+		rows[i] = k.row
+	}
 }
 
 func (l *eventList) find(ctx context.Context, db *mongo.Database, q bson.M, cards bool) ([]bson.M, error) {
@@ -182,7 +194,7 @@ func (l *eventList) load(ctx context.Context, db *mongo.Database, kind string, p
 		if err != nil {
 			return err
 		}
-		slices.SortStableFunc(rows, eventOrder)
+		orderEvents(rows)
 		l.rows = rows
 	}
 	if !direct {
@@ -245,7 +257,7 @@ func (l *eventList) directRows() []bson.M {
 			out = append(out, row)
 		}
 	}
-	slices.SortStableFunc(out, eventOrder)
+	orderEvents(out)
 	return out
 }
 func (l *eventList) hosting(drafts bool) []bson.M {
@@ -281,7 +293,7 @@ func (l *eventList) invitations(ctx context.Context, db *mongo.Database) ([]bson
 		}
 	}
 	out := slices.Collect(maps.Values(unique))
-	slices.SortStableFunc(out, eventOrder)
+	orderEvents(out)
 	return out, nil
 }
 func (l *eventList) userRows(kind string) []bson.M {
@@ -440,8 +452,8 @@ func (reads EventListReads) List(ctx context.Context, db *mongo.Database, user b
 		}
 	default:
 		rows = l.userRows(kind)
+		orderEvents(rows)
 	}
-	slices.SortStableFunc(rows, eventOrder)
 	if !paged {
 		return mapEvents(l.MappingContext, rows)
 	}
@@ -831,7 +843,7 @@ func (reads EventListReads) Explore(ctx context.Context, db *mongo.Database, use
 		return nil, 503
 	}
 	if !paged {
-		slices.SortStableFunc(rows, eventOrder)
+		orderEvents(rows)
 		out, err := mapEvents(l.MappingContext, rows)
 		if err != nil {
 			return nil, 503
@@ -966,6 +978,6 @@ func calendarItems(ctx context.Context, db *mongo.Database, user bson.M, now tim
 			candidates = append(candidates, row)
 		}
 	}
-	slices.SortStableFunc(candidates, eventOrder)
+	orderEvents(candidates)
 	return mapEvents(l.MappingContext, candidates)
 }

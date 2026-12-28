@@ -12,12 +12,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func text(row bson.M, key string) string { s, _ := row[key].(string); return s }
@@ -160,9 +160,11 @@ func ordered(ctx context.Context, db *mongo.Database, actor bson.M, own map[stri
 		if owner == nil && (id == "" || !base) {
 			continue
 		}
-		d, ok := profileapi.Distance(owner, actor).(float64)
-		if !ok {
-			d = 1e100
+		d := 1e100
+		if q.Sort == "distance" {
+			if distance, ok := profileapi.Distance(owner, actor).(float64); ok {
+				d = distance
+			}
 		}
 		rows = append(rows, entry{g, owner, gid, d, base})
 	}

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -29,18 +29,14 @@ func TasksPage(ctx context.Context, db *mongo.Database, actor, status, cursor st
 	if !ok || !slices.Contains([]string{"active", "paused", "trash"}, status) {
 		return nil, 400
 	}
-	managed, err := memberGroups(ctx, db, actor, true)
-	if err != nil {
-		return nil, 503
-	}
-	joined, err := memberGroups(ctx, db, actor, false)
+	memberships, err := memberGroups(ctx, db, actor, false)
 	if err != nil {
 		return nil, 503
 	}
 	filter := bson.M{"baseGroupId": groups.BaseIDs[1], "$or": bson.A{
 		bson.M{"communityId": nil, "ownerAccountId": actor},
-		bson.M{"communityId": bson.M{"$in": managed}},
-		bson.M{"communityId": bson.M{"$in": joined}, "$or": bson.A{bson.M{"audienceAll": true}, bson.M{"audienceAccountIds": actor}}},
+		bson.M{"communityId": bson.M{"$in": memberships.managed}},
+		bson.M{"communityId": bson.M{"$in": memberships.joined}, "$or": bson.A{bson.M{"audienceAll": true}, bson.M{"audienceAccountIds": actor}}},
 	}}
 	if status == "trash" {
 		filter["deleted"] = true
@@ -56,7 +52,7 @@ func TasksPage(ctx context.Context, db *mongo.Database, actor, status, cursor st
 	if err != nil {
 		return nil, 503
 	}
-	items, err := taskItems(ctx, db, actor, rows, managed)
+	items, err := taskItems(ctx, db, actor, rows, memberships)
 	if err != nil {
 		return nil, 503
 	}
@@ -80,16 +76,12 @@ func TasksPage(ctx context.Context, db *mongo.Database, actor, status, cursor st
 	}
 	return bson.M{"items": items, "total": total, "context": counters, "nextCursor": next}, 200
 }
-func taskItems(ctx context.Context, db *mongo.Database, actor string, rows []bson.M, managed []string) ([]bson.M, error) {
+func taskItems(ctx context.Context, db *mongo.Database, actor string, rows []bson.M, memberships communityMemberships) ([]bson.M, error) {
 	ids := map[string]bool{}
 	for _, row := range rows {
 		if id := text(row, "communityId"); id != "" {
 			ids[id] = true
 		}
-	}
-	names, err := communityNames(ctx, db, ids)
-	if err != nil {
-		return nil, err
 	}
 	members := map[string]map[string]bool{}
 	if len(ids) > 0 {
@@ -110,12 +102,12 @@ func taskItems(ctx context.Context, db *mongo.Database, actor string, rows []bso
 	for _, row := range rows {
 		group := text(row, "communityId")
 		accepted := members[group]
-		manage := slices.Contains(managed, group)
+		manage := slices.Contains(memberships.managed, group)
 		if group == "" {
 			accepted = map[string]bool{text(row, "ownerAccountId"): true}
 			manage = row["ownerAccountId"] == actor
 		}
-		items = append(items, taskItem(row, names[group], accepted, manage))
+		items = append(items, taskItem(row, memberships.names[group], accepted, manage))
 	}
 	return items, nil
 }
