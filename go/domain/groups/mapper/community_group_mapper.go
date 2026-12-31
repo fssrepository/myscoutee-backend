@@ -6,8 +6,8 @@ import (
 	profileapi "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"strings"
 
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/mapper"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -48,7 +48,7 @@ func policy(g bson.M) any {
 	if !ok {
 		return nil
 	}
-	out := bson.M{"workspace": p["workspace"] == true, "enabled": p["enabled"] == true, "requiredFields": p["requiredFields"], "policiesEnabled": p["policiesEnabled"], "policies": nil}
+	out := bson.M{"memberMatching": p["memberMatching"] == true, "workspace": p["workspace"] == true, "enabled": p["enabled"] == true, "requiredFields": p["requiredFields"], "policiesEnabled": p["policiesEnabled"], "policies": nil}
 	if values, ok := p["policies"].(bson.A); ok {
 		items := bson.A{}
 		for _, v := range values {

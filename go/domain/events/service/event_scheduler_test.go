@@ -95,7 +95,7 @@ func TestGeneratePriorityPlans(t *testing.T) {
 		steps  []bson.D
 		status int
 	}{
-		{"events", []bson.D{fail}, 503}, {"empty", []bson.D{none}, 200}, {"route", []bson.D{active}, 503}, {"skip", []bson.D{skipped}, 200},
+		{"events", []bson.D{fail}, 503}, {"empty", []bson.D{none}, 200}, {"route", []bson.D{active}, 503}, {"skip", []bson.D{skipped, matchingIDs("space")}, 200}, {"policy error", []bson.D{skipped, fail}, 503},
 		{"snapshot", []bson.D{active, fail}, 503}, {"full", []bson.D{active, none, mingleMembers("v")}, 200},
 		{"exclusions", []bson.D{active, none, none, fail}, 503}, {"campaigns", []bson.D{active, none, none, none}, 503},
 		{"graph", []bson.D{active, none, none, none}, 503}, {"no users", []bson.D{noHost, none, none, none}, 200},
@@ -208,8 +208,8 @@ func TestSchedulerWatchers(t *testing.T) {
 		}
 	}
 	rule, saved = eventRule(RandomRule)
-	db = testdb.Offline(t, rule, rule, saved, saved, none, saved)
-	if err := s.runRoomJob(ctx, &jobs.NotificationRuleRegistry{DB: db.DB}, jobs.Outbox{DB: db.DB, Routing: eventRouting(false)}, nil, RandomRule); err != nil || len(db.Commands) != 6 {
+	db = testdb.Offline(t, rule, rule, saved, saved, matchingIDs("voting"), none, saved)
+	if err := s.runRoomJob(ctx, &jobs.NotificationRuleRegistry{DB: db.DB}, jobs.Outbox{DB: db.DB, Routing: eventRouting(false)}, nil, RandomRule); err != nil || len(db.Commands) != 7 {
 		t.Fatal(err, db.Commands)
 	}
 }

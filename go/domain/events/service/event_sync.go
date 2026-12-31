@@ -361,10 +361,13 @@ func (s *EventSync) setDefinition(user, fields bson.M) {
 }
 
 func priorityEnabled(ctx context.Context, db *mongo.Database, group string) (bool, error) {
-	if group == "" || group == groups.BaseID("community") {
+	if group == groups.BaseID("community") {
+		return false, nil
+	}
+	if group == "" {
 		return true, nil
 	}
-	community, err := store.One[bson.M](db.Collection("communityGroups").FindOne(ctx, bson.M{"_id": store.MongoID(group), "groupType": "community"}, options.FindOne().SetProjection(bson.M{"_id": 1})))
+	community, err := store.One[bson.M](db.Collection("communityGroups").FindOne(ctx, bson.M{"_id": store.MongoID(group), "groupType": "community", "policy.memberMatching": bson.M{"$ne": true}}, options.FindOne().SetProjection(bson.M{"_id": 1})))
 	return community == nil, err
 }
 

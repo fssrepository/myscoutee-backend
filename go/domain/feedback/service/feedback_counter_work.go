@@ -46,6 +46,7 @@ func EnsureFeedbackIndexes(ctx context.Context, db *mongo.Database) error {
 		return err
 	}
 	_, err = db.Collection(evaluations).Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "serviceId", Value: 1}, {Key: "status", Value: 1}, {Key: "submittedAtIso", Value: -1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("feedback_evaluation_service")},
 		{Keys: bson.D{{Key: "viewerAccountId", Value: 1}, {Key: "status", Value: 1}, {Key: "createdAtIso", Value: -1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("feedback_evaluation_viewer")},
 		{Keys: bson.D{{Key: "providerAccountId", Value: 1}, {Key: "status", Value: 1}, {Key: "createdAtIso", Value: -1}, {Key: "_id", Value: 1}}, Options: options.Index().SetName("feedback_evaluation_provider")},
 	})

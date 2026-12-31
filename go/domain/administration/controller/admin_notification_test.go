@@ -89,7 +89,7 @@ func TestManualNotificationWorkers(t *testing.T) {
 		{"exchange unavailable", payments.RateRule, []bson.D{fail, saved}, false, "failed"},
 		{"claim failed", events.RandomRule, []bson.D{fail, w, saved}, false, "failed"},
 		{"progress failed", events.MetRule, []bson.D{saved, fail, w, saved}, false, "failed"},
-		{"no players", events.RandomRule, []bson.D{saved, saved, testdb.Rows("users"), saved}, false, "completed"},
+		{"no players", events.RandomRule, []bson.D{saved, saved, bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{}}}, testdb.Rows("users"), saved}, false, "completed"},
 		{"cancelled", payments.RateRule, []bson.D{fail, saved}, true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

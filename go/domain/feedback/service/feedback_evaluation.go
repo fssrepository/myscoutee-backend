@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	reviews "github.com/fssrepository/myscoutee-backend/go/domain/feedback/api"
 	"math"
 	"strings"
 	"time"
@@ -20,9 +21,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-const evaluations = "feedbackEvaluations"
+const evaluations = reviews.Evaluations
 
-var criteria = []string{"quality", "reliability", "communication", "value"}
+var criteria = reviews.Criteria
 
 type EvaluationCommand struct {
 	Action   string             `json:"action"`
@@ -46,10 +47,7 @@ func EvaluationStats(ctx context.Context, db *mongo.Database, provider string, h
 	if len(hidden) > 0 {
 		match["viewerAccountId"] = bson.M{"$nin": hidden}
 	}
-	fields := bson.M{"_id": nil, "count": bson.M{"$sum": 1}, "average": bson.M{"$avg": "$average"}}
-	for _, key := range criteria {
-		fields[key] = bson.M{"$avg": "$criteria." + key}
-	}
+	fields := reviews.SummaryFields(nil)
 	cur, err := db.Collection(evaluations).Aggregate(ctx, mongo.Pipeline{
 		{{Key: "$match", Value: match}}, {{Key: "$group", Value: fields}},
 	})

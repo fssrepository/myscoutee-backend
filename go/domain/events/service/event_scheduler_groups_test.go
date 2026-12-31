@@ -159,6 +159,10 @@ func TestGroupTargets(t *testing.T) {
 		}
 	}
 }
+func matchingIDs(ids ...string) bson.D {
+	return bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: ids}}
+}
+
 func TestStageBatch(t *testing.T) {
 	none, fail, profiles, roster := eventRows(), testdb.Failure(), scheduledProfiles(), scheduledRoster("e", "u", "v")
 	simple := scheduledEvent("bad", bson.M{"id": "a"}, bson.M{})
@@ -179,7 +183,7 @@ func TestStageBatch(t *testing.T) {
 	}{
 		{"route", publicGroupMode, []bson.D{active}, -1}, {"runtime", publicGroupMode, []bson.D{active, fail}, -1},
 		{"roster", publicGroupMode, []bson.D{active, none, fail}, -1},
-		{"skip", publicGroupMode, []bson.D{eventRows(private, bson.M{"sourceId": "d", "status": "D"}), none, roster}, 0},
+		{"skip", publicGroupMode, []bson.D{eventRows(private, bson.M{"sourceId": "d", "status": "D"}), matchingIDs("space"), none, roster}, 0},
 		{"empty", publicGroupMode, []bson.D{eventRows(scheduledEvent()), none, roster}, 0},
 		{"definitions", publicGroupMode, []bson.D{eventRows(bson.M{"status": "A", "sourceId": "e", "subEventDefinitions": bson.A{"bad"}}), none, roster}, -1},
 		{"scores", publicGroupMode, []bson.D{eventRows(scheduledEvent(scheduledStage("s"))), none, roster, fail}, -1},
@@ -190,7 +194,8 @@ func TestStageBatch(t *testing.T) {
 		{"graph", tournamentGroupMode, []bson.D{active, none, roster, profiles}, -1},
 		{"campaigns", tournamentGroupMode, []bson.D{campaigns, none, roster, profiles}, -1},
 		{"campaign", tournamentGroupMode, []bson.D{campaigns, none, roster, profiles}, 1},
-		{"disabled", tournamentGroupMode, []bson.D{eventRows(private), none, roster, profiles}, 1},
+		{"policy error", tournamentGroupMode, []bson.D{eventRows(private), fail}, -1},
+		{"disabled", tournamentGroupMode, []bson.D{eventRows(private), matchingIDs("other"), none, roster, profiles}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testdb.Offline(t, tc.steps...)
@@ -435,6 +440,11 @@ func TestWeeklyGameRooms(t *testing.T) {
 		raw, want        bool
 	}{
 		{"new without an event", RandomRule, "", false, true},
+		{"fail chat", RandomRule, "", false, false},
+		{"fail notify", RandomRule, "", false, false},
+		{"fail marker", RandomRule, "", false, false},
+		{"matching", RandomRule, "", false, true},
+		{"work", RandomRule, "", false, true},
 		{"not new after meeting", RandomRule, "first", false, false},
 		{"unprojected meeting", RandomRule, "", true, false},
 		{"no repeat without history", MetRule, "", false, false},
@@ -443,17 +453,27 @@ func TestWeeklyGameRooms(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testdb.Offline(t)
+			published := false
 			db.Respond = func(cmd string, body bson.M) bson.D {
+				if cmd == "distinct" {
+					return matchingIDs("myscoutee-community", "voting")
+				}
 				if cmd != "find" {
 					return testdb.Written(1)
 				}
 				coll := body["find"].(string)
 				filter := body["filter"].(bson.M)
+				if published && (tc.name == "fail notify" && coll == "users" || tc.name == "fail marker" && coll == "schedulerPlanMarkers") {
+					return testdb.Failure()
+				}
 				switch coll {
 				case "users":
 					if filter["profileStatus"] == "public" {
 						if filter["workspaceGroupId"] == nil || filter["gameSettings.enabled"] == nil {
 							t.Fatal(filter)
+						}
+						if tc.name == "matching" || tc.name == "work" {
+							return eventRows(bson.M{"userId": "u", "workspaceGroupId": tc.name, "gender": "Man", "profileStatus": "public"}, bson.M{"userId": "v", "workspaceGroupId": tc.name, "gender": "Woman", "profileStatus": "public"})
 						}
 						return scheduledProfiles()
 					}
@@ -478,6 +498,10 @@ func TestWeeklyGameRooms(t *testing.T) {
 				if kind != "random-room-welcome" || !slices.Equal(a.Members, []string{"u", "v"}) || a.Room["parentEventId"] != nil {
 					t.Fatal(a, kind)
 				}
+				published = true
+				if tc.name == "fail chat" {
+					return 500
+				}
 				chats++
 				return 200
 			}
@@ -485,10 +509,69 @@ func TestWeeklyGameRooms(t *testing.T) {
 				{Key: "jobs.process.randomGroups.minRoomSize", NumberValue: new(2.)}, {Key: "jobs.process.randomGroups.maxRoomSize", NumberValue: new(2.)},
 			}}}
 			run.Key = tc.rule
+			if tc.name == "matching" {
+				run.Config.ScheduleSlots = []*rules.ScheduleSlot{{Frequency: "weekly", DayOfWeek: new(int32(3)), Time: "03:00", Timezone: "UTC"}}
+			}
+			if tc.name == "work" {
+				run.Started = time.Time{}
+			}
 			n, u, err := schedulerFixture("", "u", "v").AssignRandomGroups(t.Context(), jobs.Outbox{DB: db.DB, Routing: eventRouting(false)}, run, sync)
+			if tc.name == "fail chat" || tc.name == "fail marker" || tc.name == "fail notify" {
+				if err == nil || !published {
+					t.Fatal(tc.name, err)
+				}
+				return
+			}
 			if err != nil || chats != n || u != 2*n || (n == 1) != tc.want || n > 1 {
 				t.Fatal(n, u, chats, err)
 			}
 		})
+	}
+}
+
+func TestWeeklyWorkspaceRules(t *testing.T) {
+	min := rules.ParameterField{Key: "jobs.process.randomGroups.minRoomSize", NumberValue: new(2.)}
+	max := rules.ParameterField{Key: "jobs.process.randomGroups.maxRoomSize", NumberValue: new(2.)}
+	run := &jobs.JobRun{Config: &rules.NotificationRuleConfig{}}
+	run.Group = new("community")
+	s := schedulerFixture("", "u", "v")
+	if _, _, err := s.AssignRandomGroups(t.Context(), jobs.Outbox{}, run, nil); err != nil {
+		t.Fatal(err)
+	}
+	run.Group = nil
+	for _, fields := range [][]rules.ParameterField{{min}, {max}, {min, min}, {max, max}, {min, {Key: max.Key}}, {{Key: min.Key}, max}} {
+		run.Config.Parameters = fields
+		if _, _, err := s.AssignRandomGroups(t.Context(), jobs.Outbox{}, run, nil); err == nil {
+			t.Fatal(fields)
+		}
+	}
+	run.Config.Parameters = []rules.ParameterField{min, max}
+	fail, none, spaces := testdb.Failure(), eventRows(), matchingIDs("voting")
+	players := eventRows(bson.M{"userId": "u", "workspaceGroupId": "work", "gender": "Man", "profileStatus": "public"}, bson.M{"userId": "v", "workspaceGroupId": "matching", "gender": "Woman", "profileStatus": "public"})
+	for _, steps := range [][]bson.D{{fail}, {spaces, fail}, {spaces, players, fail}, {spaces, players, none, fail}, {spaces, players, none, none, fail}, {spaces, players, none, none, none, fail}, {spaces, players, none, none, none, none, none}} {
+		db := testdb.Offline(t, steps...)
+		scheduler := s
+		if len(steps) == 7 {
+			scheduler = schedulerFixture("graph")
+		}
+		if _, _, err := scheduler.AssignRandomGroups(t.Context(), jobs.Outbox{DB: db.DB}, run, nil); err == nil {
+			t.Fatal(steps)
+		}
+	}
+	excluded := eventRows(bson.M{}, bson.M{"userId": "off", "profileStatus": "public", "gameSettings": bson.M{"enabled": false}}, bson.M{"userId": "blocked", "profileStatus": "public", "status": "B"})
+	if n, _, err := s.AssignRandomGroups(t.Context(), jobs.Outbox{DB: testdb.Offline(t, spaces, excluded, none).DB}, run, nil); n != 0 || err != nil {
+		t.Fatal(n, err)
+	}
+	occupied := map[string]bool{"wk:1": true}
+	plans := weeklyPlans(algorithm.NewPlanner(&affinity.GraphSnapshot{Users: []string{"u", "v"}, Edges: []affinity.Edge{{Left: "u", Right: "v", Weight: 1}}}), []string{"u", "v"}, map[string]string{"u": "man", "v": "woman"}, 2, "wk:", occupied)
+	if len(plans) != 1 || plans[0].Target.OwnerID != "wk:2" {
+		t.Fatal(plans)
+	}
+	for _, marker := range []bson.D{none, eventRows(bson.M{"ownerId": "prior", "userIds": bson.A{"u"}})} {
+		db := testdb.Offline(t, spaces, players, marker, none, none, none)
+		n, u, err := s.AssignRandomGroups(t.Context(), jobs.Outbox{DB: db.DB}, run, nil)
+		if err != nil || n != u || n > 1 || db.Commands[1].Lookup("filter", "workspaceGroupId", "$nin", "0").StringValue() != "voting" {
+			t.Fatal(n, u, err)
+		}
 	}
 }

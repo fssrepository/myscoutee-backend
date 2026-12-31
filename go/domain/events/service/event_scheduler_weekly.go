@@ -12,6 +12,7 @@ import (
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	config "github.com/fssrepository/myscoutee-backend/go/domain/notifications/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
@@ -22,9 +23,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// Weekly Game participation belongs to the profile in its own Dating workspace.
+// Weekly Game participation belongs to the profile in its own workspace.
 // The room event is the output. There is no source event or organizer.
-func (s EventScheduler) assignWeeklyRooms(ctx context.Context, box jobs.Outbox, run *jobs.JobRun, scope bson.M, syncChat RoomChatSync) (int, int, error) {
+func (s EventScheduler) assignWeeklyRooms(ctx context.Context, box jobs.Outbox, run *jobs.JobRun, syncChat RoomChatSync) (int, int, error) {
 	if run.Group != nil {
 		return 0, 0, nil
 	}
@@ -42,6 +43,16 @@ func (s EventScheduler) assignWeeklyRooms(ctx context.Context, box jobs.Outbox, 
 		r.start = day.Truncate(24*time.Hour).AddDate(0, 0, -(int(day.Weekday())+6)%7)
 		r.suffix = ":" + run.Key + ":" + strconv.FormatInt(r.start.Unix(), 10)
 	}
+	// The global weekly job already partitions rooms by workspace. Include Work
+	// and matching groups, excluding inactive groups and Voting communities.
+	var excluded []string
+	if err := box.DB.Collection("communityGroups").Distinct(ctx, "_id", bson.M{"$or": bson.A{
+		bson.M{"groupType": "community", "policy.memberMatching": bson.M{"$ne": true}},
+		bson.M{"lifecycleStatus": bson.M{"$in": bson.A{"deleted", "under-review"}}},
+	}}).Decode(&excluded); err != nil {
+		return 0, 0, err
+	}
+	scope := bson.M{"$nin": append(excluded, groups.BaseIDs[1])}
 	filter := bson.M{"workspaceGroupId": scope, "profileStatus": "public", "operator": bson.M{"$ne": true}, "gameSettings.enabled": bson.M{"$ne": false}}
 	if r.met {
 		filter["gameSettings.met"] = true

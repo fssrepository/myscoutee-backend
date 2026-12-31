@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -21,14 +21,14 @@ var announcementStates = []string{"published", "draft", "trash"}
 var ballotChoices = []string{"yes", "no", "abstain"}
 
 func announcementAudience(ctx context.Context, db *mongo.Database, actor, group string, adminOnly bool) (audience, int) {
-	if slices.Contains(groups.BaseIDs, group) {
+	if group == groups.BaseIDs[0] {
 		return audience{}, 404
 	}
 	roster, err := loadAudience(ctx, db, group)
 	if err != nil {
 		return roster, 503
 	}
-	if !roster.active {
+	if !roster.active || roster.matching {
 		return roster, 404
 	}
 	if adminOnly && !slices.Contains(roster.admins, actor) {

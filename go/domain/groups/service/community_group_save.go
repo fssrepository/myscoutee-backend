@@ -53,6 +53,7 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 	}
 	uid := text(account, "userId")
 	id, kind := q.ID, "dating"
+	matching := q.Policy.MemberMatching == nil || *q.Policy.MemberMatching
 	create := strings.TrimSpace(id) == ""
 	if create {
 		id = util.UUID()
@@ -67,6 +68,8 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 		if g["lifecycleStatus"] == "under-review" || mapper.Bucket(m) != "hosting" {
 			return nil, 403
 		}
+		previous, _ := g["policy"].(bson.M)
+		matching = previous["memberMatching"] == true
 		if g["groupType"] == "work" || g["groupType"] == "community" {
 			kind = text(g, "groupType")
 		}
@@ -81,7 +84,7 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 	}
 	now := util.ISO(time.Now())
 	g := bson.M{"name": strings.TrimSpace(q.Name), "description": strings.TrimSpace(q.Description), "category": q.Category, "visibility": q.Visibility, "hideMembers": q.HideMembers, "groupType": kind, "updatedAtIso": now,
-		"policy": bson.M{"workspace": p.Workspace, "enabled": p.Enabled, "requiredFields": required, "policiesEnabled": p.PoliciesEnabled, "policies": policies}}
+		"policy": bson.M{"memberMatching": kind == "community" && matching && id != groups.BaseIDs[1], "workspace": p.Workspace, "enabled": p.Enabled, "requiredFields": required, "policiesEnabled": p.PoliciesEnabled, "policies": policies}}
 	if q.ImageURL != nil {
 		g["imageUrl"] = *q.ImageURL
 	}

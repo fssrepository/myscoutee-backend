@@ -31,6 +31,7 @@ type Save struct {
 }
 
 type GroupPolicy struct {
+	MemberMatching  *bool                `json:"memberMatching"`
 	Workspace       bool                 `json:"workspace"`
 	Enabled         bool                 `json:"enabled"`
 	RequiredFields  []string             `json:"requiredFields"`

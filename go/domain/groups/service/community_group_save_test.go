@@ -52,6 +52,20 @@ func TestNewGroupWithoutProductDefaultsToDating(t *testing.T) {
 	}
 }
 
+func TestNewCommunityDefaultsToMemberMatching(t *testing.T) {
+	_, user, _ := groupData()
+	for _, choice := range []*bool{nil, new(true), new(false)} {
+		q := validSave()
+		q.GroupType = new("community")
+		q.Policy.MemberMatching = choice
+		db := testdb.Offline(t, testdb.Failure())
+		_, code := Save(t.Context(), db.DB, user, q, nil)
+		if code != 503 || db.Commands[0].Lookup("documents", "0", "policy", "memberMatching").Boolean() != (choice == nil || *choice) {
+			t.Fatal(code, db.Commands)
+		}
+	}
+}
+
 func TestSaveNewGroup(t *testing.T) {
 	_, user, _ := groupData()
 	w, fail := testdb.Written(1), testdb.Failure()
@@ -110,6 +124,7 @@ func TestEditGroup(t *testing.T) {
 		g["groupType"] = kind
 		q.GroupType = new("dating") // Editing must not move an existing group to another product.
 		if kind == "community" {
+			g["policy"] = bson.M{"memberMatching": true}
 			q.ImageURL = new("image")
 		} else {
 			q.ImageURL = nil
@@ -126,6 +141,9 @@ func TestEditGroup(t *testing.T) {
 			t.Fatal(code, db.Commands)
 		}
 		cmd := db.Commands[2]
+		if cmd.Lookup("update", "$set", "policy", "memberMatching").Boolean() != (kind == "community") {
+			t.Fatal(cmd)
+		}
 		if cmd.Lookup("query", "version").Int64() != 7 || cmd.Lookup("update", "$set", "groupType").StringValue() != kind || cmd.Lookup("update", "$unset").IsZero() != (q.ImageURL != nil) {
 			t.Fatal(cmd)
 		}

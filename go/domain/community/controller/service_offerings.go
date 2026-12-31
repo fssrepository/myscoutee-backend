@@ -29,16 +29,7 @@ func offerings(w http.ResponseWriter, r *http.Request, a account.Accounts, p *ac
 		w.WriteHeader(status)
 		return
 	}
-	if id := r.PathValue("id"); id != "" {
-		item, status := service.OfferingDetail(r.Context(), a.DB, actor, id)
-		if status != 200 {
-			w.WriteHeader(status)
-			return
-		}
-		bootstrap.JSON(w, 200, item)
-		return
-	}
-	query := service.OfferingQuery{Scope: q.Get("scope"), Status: q.Get("status"), Category: q.Get("category"), Search: q.Get("search"), Cursor: q.Get("cursor"), Size: 20}
+	query := service.OfferingQuery{Sort: q.Get("sort"), Scope: q.Get("scope"), Status: q.Get("status"), Category: q.Get("category"), Search: q.Get("search"), Cursor: q.Get("cursor"), Size: 20}
 	if query.Scope == "" {
 		query.Scope = "own"
 	}
@@ -52,6 +43,20 @@ func offerings(w http.ResponseWriter, r *http.Request, a account.Accounts, p *ac
 			return
 		}
 		query.Size = int(n)
+	}
+	if id := r.PathValue("id"); id != "" {
+		var item bson.M
+		if q.Get("feedback") == "true" {
+			item, status = service.OfferingReviews(r.Context(), a.DB, actor, id, query)
+		} else {
+			item, status = service.OfferingDetail(r.Context(), a.DB, actor, id)
+		}
+		if status != 200 {
+			w.WriteHeader(status)
+			return
+		}
+		bootstrap.JSON(w, 200, item)
+		return
 	}
 	if raw := q.Get("maxDistanceKm"); raw != "" {
 		d, e := strconv.ParseFloat(raw, 64)

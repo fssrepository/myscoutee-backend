@@ -2,17 +2,18 @@ package service
 
 import (
 	"context"
+	reviews "github.com/fssrepository/myscoutee-backend/go/domain/feedback/api"
 	"slices"
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -196,5 +197,5 @@ func writeOffering(ctx context.Context, db *mongo.Database, actor string, viewer
 	if err != nil {
 		return nil, 503
 	}
-	return offeringItem(q, actor, viewer, profile.Distance(viewer, viewer), 0), 200
+	return offeringItem(q, actor, viewer, profile.Distance(viewer, viewer), reviews.Summary{}), 200
 }

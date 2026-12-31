@@ -224,9 +224,10 @@ func rateQuery(id, campaign string) bson.M {
 func rateDomain(ctx context.Context, db *mongo.Database, workspace string) (string, error) {
 	if workspace != "" {
 		var group struct {
-			Kind string `bson:"groupType"`
+			Kind   string `bson:"groupType"`
+			Policy bson.M `bson:"policy"`
 		}
-		err := db.Collection("communityGroups").FindOne(ctx, bson.M{"_id": store.MongoID(workspace)}, options.FindOne().SetProjection(bson.M{"groupType": 1})).Decode(&group)
+		err := db.Collection("communityGroups").FindOne(ctx, bson.M{"_id": store.MongoID(workspace)}, options.FindOne().SetProjection(bson.M{"groupType": 1, "policy.memberMatching": 1})).Decode(&group)
 		if err != nil && err != mongo.ErrNoDocuments {
 			return "", err
 		}
@@ -234,7 +235,9 @@ func rateDomain(ctx context.Context, db *mongo.Database, workspace string) (stri
 		case "work":
 			return "work", nil
 		case "community":
-			return "service-interest", nil
+			if group.Policy["memberMatching"] != true {
+				return "service-interest", nil
+			}
 		}
 	}
 	return "dating", nil

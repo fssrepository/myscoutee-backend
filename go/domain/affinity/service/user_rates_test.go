@@ -66,6 +66,10 @@ func TestRatingDirectionsAndVisibility(t *testing.T) {
 }
 
 func TestRateDomainAndQueries(t *testing.T) {
+	matching := rateRows(bson.M{"groupType": "community", "policy": bson.M{"memberMatching": true}})
+	if domain, err := rateDomain(t.Context(), testdb.Offline(t, matching).DB, "subgroup"); err != nil || domain != "dating" {
+		t.Fatal(domain, err)
+	}
 	ctx := t.Context()
 	fail, none := testdb.Failure(), rateRows()
 	for _, tc := range []struct{ group, want string }{{"work", "work"}, {"community", "service-interest"}, {"", "dating"}} {

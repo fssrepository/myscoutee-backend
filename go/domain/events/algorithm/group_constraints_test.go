@@ -129,6 +129,28 @@ func TestPlanGroupsRejectsIncompleteOrConflictingReplacementPair(t *testing.T) {
 	}
 }
 
+func TestSmallerPairRetainsQuotaWithinOneTarget(t *testing.T) {
+	graph := &api.GraphSnapshot{Users: []string{"a", "b", "c", "d"}, Edges: []api.Edge{
+		{Left: "a", Right: "b", Weight: 10}, {Left: "a", Right: "c", Weight: 3}, {Left: "b", Right: "d", Weight: 1},
+	}}
+	p := NewPlanner(graph)
+	p.Genders = map[string]string{"a": "man", "b": "man", "c": "woman", "d": "man"}
+	p.Genders["c"] = "man"
+	if got, ok := p.targetRooms(p.components(graph.Users), 4, []GroupRange{{Min: 2, Max: 4}}, 2); ok || len(got) != 0 {
+		t.Fatal(got)
+	}
+	p.Genders["c"] = "woman"
+	for _, conflict := range []bool{false, true} {
+		if conflict {
+			p.Blocked = Pairs{"c": {"a": true}}
+		}
+		got, ok := p.targetRooms(p.components(graph.Users), 4, []GroupRange{{Min: 2, Max: 4}}, 2)
+		if ok == conflict || ok && !reflect.DeepEqual(got, [][]string{{"a", "c"}}) {
+			t.Fatal(got, ok)
+		}
+	}
+}
+
 func TestLockedMemberConsumesInviteQuota(t *testing.T) {
 	p := NewPlanner(&api.GraphSnapshot{Edges: []api.Edge{{Left: "a", Right: "b", Weight: 9}, {Left: "a", Right: "c", Weight: 1}}})
 	p.Genders = map[string]string{"a": "man", "b": "man", "c": "woman"}

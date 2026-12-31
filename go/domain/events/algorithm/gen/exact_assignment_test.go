@@ -90,6 +90,9 @@ func TestExactAssignmentRejectsUnusableTargets(t *testing.T) {
 	if got := fallbackGroups(p, ids, []algorithm.GroupRange{{Min: 2, Max: 3}}); len(got) != 0 {
 		t.Fatal(got)
 	}
+	if got := fallbackGroups(p, ids, []algorithm.GroupRange{{Min: 1, Max: 3}}); len(got) != 0 {
+		t.Fatal(got)
+	}
 	if got := fallbackGroups(algorithm.StableGroupPlanner{}, ids, []algorithm.GroupRange{pair, {Min: 1, Max: -1}}); len(got) != 0 {
 		t.Fatal(got)
 	}

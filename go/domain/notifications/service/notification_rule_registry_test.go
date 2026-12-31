@@ -90,6 +90,7 @@ func TestAdminSaveAndStateFailures(t *testing.T) {
 		code    int
 	}{
 		{"lookup failure", incoming, []bson.D{testdb.Failure()}, 503},
+		{"different rule", []document.NotificationRuleConfig{{RuleKey: "event-auto-inviter"}}, []bson.D{testdb.Failure()}, 503},
 		{"unknown rule", incoming, []bson.D{testdb.Rows(c)}, 400},
 		{"state failed", nil, []bson.D{testdb.Failure()}, 503},
 		{"task failure", nil, []bson.D{testdb.Rows(c, bson.M{"ruleKey": "scheduled-messages"}), testdb.Failure()}, 503},

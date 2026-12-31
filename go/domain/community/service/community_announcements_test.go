@@ -74,7 +74,13 @@ func TestViewAnnouncements(t *testing.T) {
 	if _, ok := VotingFilter("maybe"); ok {
 		t.Fatal("invalid voting filter")
 	}
-	if _, s := announcementAudience(t.Context(), nil, "owner", groups.BaseIDs[1], true); s != 404 {
+	if _, s := announcementAudience(t.Context(), testdb.Offline(t, group, members).DB, "owner", groups.BaseIDs[1], true); s != 200 {
+		t.Fatal(s)
+	}
+	if _, s := announcementAudience(t.Context(), testdb.Offline(t, communityRows(bson.M{"policy": bson.M{"memberMatching": true}}), members).DB, "owner", "matching", true); s != 404 {
+		t.Fatal(s)
+	}
+	if _, s := announcementAudience(t.Context(), nil, "owner", groups.BaseIDs[0], true); s != 404 {
 		t.Fatal(s)
 	}
 	for _, tc := range []struct {

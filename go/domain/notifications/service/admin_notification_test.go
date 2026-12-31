@@ -38,6 +38,14 @@ func TestWeeklyRoomSize(t *testing.T) {
 		if len(fields) != 3 || *fields[0].NumberValue != 6 || *fields[1].NumberValue != 6 || fields[2].TextValue != "true" || !*fields[2].ReadOnly {
 			t.Fatal(fields)
 		}
+		rule.Parameters = fields
+		if _, err := admin.view(t.Context(), &rule); err != nil {
+			t.Fatal(err)
+		}
+		rule.Parameters = fields[:1]
+		if _, err := admin.view(t.Context(), &rule); err != nil {
+			t.Fatal(err)
+		}
 		for _, limits := range [][2]float64{{0, 0}, {-2, -2}, {5, 5}, {6.5, 6.5}, {6, 8}, {2, 4}} {
 			fields[0].NumberValue = &limits[0]
 			fields[1].NumberValue = &limits[1]

@@ -149,7 +149,11 @@ func TestOfferingsAndAnnouncements(t *testing.T) {
 	}
 	request(t, offerPath+userQuery+"&serviceIds=a&serviceIds=b", "", 200, rows(), viewer)
 	request(t, offerPath+"/s"+userQuery, "", 404)
-	request(t, offerPath+"/s"+userQuery, "", 200, offer, viewer)
+	clear := bson.D{{Key: "ok", Value: 1}, {Key: "values", Value: bson.A{}}}
+	request(t, offerPath+"/s"+userQuery, "", 200, offer, viewer, clear, rows())
+	request(t, offerPath+"/s"+userQuery+"&feedback=true", "", 200, offer, viewer, clear, rows())
+	request(t, offerPath+"/s"+userQuery+"&feedback=true", "", 404)
+	request(t, offerPath+"/s"+userQuery+"&feedback=true&cursor=-1", "", 400)
 	request(t, offerPath, "{}", 400)
 	request(t, offerPath+"/s/action", `{"action":"publish"}`, 200, offer, viewer)
 	group, admin := rows(bson.M{"_id": "g"}), rows(bson.M{"userId": "u", "role": "Admin"})

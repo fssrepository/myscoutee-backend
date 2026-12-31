@@ -38,6 +38,7 @@ func revision(m bson.M) int64 {
 }
 
 type audience struct {
+	matching bool
 	name     string
 	active   bool
 	id       string
@@ -51,10 +52,12 @@ func loadAudience(ctx context.Context, db *mongo.Database, id string) (audience,
 		return a, nil
 	}
 	c := db.Collection("communityGroups")
-	active, err := store.One[bson.M](c.FindOne(ctx, bson.M{"_id": store.MongoID(id), "groupType": "community", "lifecycleStatus": bson.M{"$nin": bson.A{"deleted", "under-review"}}}, options.FindOne().SetProjection(bson.M{"name": 1})))
+	active, err := store.One[bson.M](c.FindOne(ctx, bson.M{"_id": store.MongoID(id), "groupType": "community", "lifecycleStatus": bson.M{"$nin": bson.A{"deleted", "under-review"}}}, options.FindOne().SetProjection(bson.M{"name": 1, "policy.memberMatching": 1})))
 	if err != nil || active == nil {
 		return a, err
 	}
+	p, _ := (*active)["policy"].(bson.M)
+	a.matching = p["memberMatching"] == true
 	a.active = true
 	a.name = text(*active, "name")
 	a.accepted, err = store.Find[bson.M](ctx, db.Collection("activityMembers"), bson.M{"ownerType": "community", "ownerId": id, "status": "accepted"}, options.Find().SetProjection(bson.M{"userId": 1, "role": 1, "votingEligible": 1}))

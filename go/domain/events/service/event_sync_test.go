@@ -151,7 +151,7 @@ func TestPrepareEventSync(t *testing.T) {
 	ctx := t.Context()
 	fail, none := testdb.Failure(), eventRows()
 	user := bson.M{"userId": "u", "workspaceGroupId": "w"}
-	if enabled, err := priorityEnabled(ctx, nil, groups.BaseID("community")); !enabled || err != nil {
+	if enabled, err := priorityEnabled(ctx, nil, groups.BaseID("community")); enabled || err != nil {
 		t.Fatal(err)
 	}
 	if enabled, err := priorityEnabled(ctx, nil, ""); !enabled || err != nil {

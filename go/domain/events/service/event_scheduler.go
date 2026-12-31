@@ -73,6 +73,28 @@ func userFingerprint(sortedIDs []string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(sortedIDs, "|"))))
 }
 
+// Resolve matching policy once per batch. Only Community subgroups can opt in.
+func votingSpaces(ctx context.Context, db *mongo.Database, directory map[string]jobs.Workspace, spaces []string) (map[string]bool, error) {
+	disabled := map[string]bool{groups.BaseIDs[1]: true}
+	var ids []string
+	for _, id := range spaces {
+		if id != groups.BaseIDs[1] && directory[id].BaseID == groups.BaseIDs[1] {
+			disabled[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > 0 {
+		var enabled []string
+		if err := db.Collection("communityGroups").Distinct(ctx, "_id", bson.M{"_id": bson.M{"$in": ids}, "policy.memberMatching": true}).Decode(&enabled); err != nil {
+			return nil, err
+		}
+		for _, id := range enabled {
+			delete(disabled, id)
+		}
+	}
+	return disabled, nil
+}
+
 func planMarkerKey(wrapper, action, owner, scope string) string {
 	return strings.Join([]string{"scheduler", wrapper, action, owner, scope}, ":")
 }
@@ -174,11 +196,15 @@ func (s EventScheduler) GeneratePriorityPlans(ctx context.Context, outbox jobs.O
 	if err != nil {
 		return 0, 503
 	}
+	disabled, err := votingSpaces(ctx, db, directory, util.DistinctIDs(spaces))
+	if err != nil {
+		return 0, 503
+	}
 	plans := []priorityEvent{}
 	var required, ids, campaigns []string
 	for _, event := range events {
 		space := memberText(event, "workspaceGroupId")
-		if space != groups.BaseIDs[1] && directory[space].BaseID == groups.BaseIDs[1] || event["autoInviter"] != true || StoredStatus(event) != "A" {
+		if disabled[space] || event["autoInviter"] != true || StoredStatus(event) != "A" {
 			continue
 		}
 		plan, err := prioritySnapshot(ctx, db, event)
@@ -355,11 +381,6 @@ func (s EventScheduler) runRoomJob(ctx context.Context, registry *jobs.Notificat
 }
 
 func (s EventScheduler) AssignRandomGroups(ctx context.Context, box jobs.Outbox, run *jobs.JobRun, syncChat RoomChatSync) (int, int, error) {
-	scope, err := eventWorkspaceCriteria(ctx, box.DB, run.Group, box.Routing)
-	if err != nil {
-		return 0, 0, err
-	}
-	filter := bson.M{"workspaceGroupId": scope}
 	var sources []string
 	for _, p := range run.Config.Parameters {
 		if strings.TrimSpace(p.Key) == "jobs.process.randomGroups.sourceEventIds" {
@@ -368,8 +389,13 @@ func (s EventScheduler) AssignRandomGroups(ctx context.Context, box jobs.Outbox,
 	}
 	// Only explicit event-scoped runs (including admin fixtures) use a roster.
 	if len(sources) == 0 {
-		return s.assignWeeklyRooms(ctx, box, run, scope, syncChat)
+		return s.assignWeeklyRooms(ctx, box, run, syncChat)
 	}
+	scope, err := eventWorkspaceCriteria(ctx, box.DB, run.Group, box.Routing)
+	if err != nil {
+		return 0, 0, err
+	}
+	filter := bson.M{"workspaceGroupId": scope}
 	filter["sourceId"] = bson.M{"$in": util.DistinctIDs(sources)}
 	totals := groupTotals{users: map[string]bool{}, round: scheduledRoomRound(run)}
 	notices, code := s.generateRandomPlans(ctx, box, nil, filter, false, syncChat, &totals)

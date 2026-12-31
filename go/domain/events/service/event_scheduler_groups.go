@@ -11,7 +11,7 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accountdoc "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/document"
@@ -225,6 +225,10 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 	if err != nil {
 		return batch, err
 	}
+	batch.disabled, err = votingSpaces(ctx, db, directory, util.DistinctIDs(spaces))
+	if err != nil {
+		return batch, err
+	}
 	states, err := loadStageRuntimes(ctx, db, ids)
 	if err != nil {
 		return batch, err
@@ -251,7 +255,7 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 		if len(pool.stages) == 0 || mode != scoreGroupMode && len(pool.accepted) < 2 && len(pool.existing) == 0 {
 			continue
 		}
-		batch.disabled[space] = space != groups.BaseIDs[1] && base == groups.BaseIDs[1]
+
 		if !batch.disabled[space] {
 			if campaign := memberText(event, "campaignId"); campaign != "" {
 				campaigns = append(campaigns, campaign)
