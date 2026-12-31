@@ -156,7 +156,11 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 	if !exact {
 		return plans, true
 	}
-	plans = plans[:0]
+	return appendExactPlans(plans[:0], p, targets, assigned, pool)
+}
+
+// Check the final assignment in target order, consuming each eligible user once.
+func appendExactPlans(plans []GroupPlan, p algorithm.StableGroupPlanner, targets []GroupTarget, assigned map[string][]string, pool map[string]bool) ([]GroupPlan, bool) {
 	seen := map[string]bool{}
 	for _, t := range targets {
 		ids := assigned[t.GroupID]

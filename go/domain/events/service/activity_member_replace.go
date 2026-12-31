@@ -57,7 +57,12 @@ func (p *MemberReplacement) invitesOnly() bool {
 		}
 	}
 	added := false
-	for uid, entry := range p.requested {
+	// Only submitted entries can be new invitations. Hidden rows are retained unchanged.
+	for _, entry := range p.Entries {
+		uid := memberText(entry, "userId")
+		if uid == "" {
+			continue
+		}
 		if m := p.current[uid]; m != nil && memberStatus(m) != "deleted" {
 			continue
 		}
@@ -93,7 +98,11 @@ func (p *MemberReplacement) validEvent() bool {
 		}
 	}
 	if !p.admin(p.Actor) {
-		for uid, next := range p.requested {
+		for _, next := range p.Entries {
+			uid := memberText(next, "userId")
+			if uid == "" {
+				continue
+			}
 			current := p.current[uid]
 			if memberText(next, "role") == "Admin" && (current == nil || memberStatus(current) != "accepted" || p.role(current) != "Admin") {
 				return false
@@ -132,7 +141,11 @@ func (p *MemberReplacement) validManaged() bool {
 		return true
 	}
 	actor := p.current[p.Actor]
-	for uid, next := range p.requested {
+	for _, next := range p.Entries {
+		uid := memberText(next, "userId")
+		if uid == "" {
+			continue
+		}
 		if current := p.current[uid]; current != nil && memberStatus(current) != "deleted" {
 			continue
 		}

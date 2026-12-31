@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 )
 
 const linkCollection = "globalIdentityLinkStates"
@@ -57,7 +57,7 @@ func (s OperatorRegistry) validateEvidence(ctx context.Context, d bson.M, user s
 	return nil
 }
 
-func (s OperatorRegistry) validateLink(ctx context.Context, n *registry.Network, d bson.M, user string) error {
+func (s OperatorRegistry) validateLink(ctx context.Context, n operatorNetwork, d bson.M, user string) error {
 	if reportLong(d, "schemaVersion") != 1 || d["registryScope"] != n.Scope() || d["deploymentId"] != n.DeploymentID() || user == "" || d["localUserId"] != user {
 		return registry.ErrState
 	}
@@ -108,7 +108,7 @@ func (s OperatorRegistry) validateLink(ctx context.Context, n *registry.Network,
 	return nil
 }
 
-func identityRequest(n *registry.Network, d, o bson.M) (p.GlobalIdentityLinkRequest, p.GlobalIdentityLinkActionRequest, string) {
+func identityRequest(n operatorNetwork, d, o bson.M) (p.GlobalIdentityLinkRequest, p.GlobalIdentityLinkActionRequest, string) {
 	link := p.GlobalIdentityLinkRequest{ProtocolVersion: p.Version, RegistryScope: n.Scope(), DeploymentID: n.DeploymentID(), IdempotencyKey: mapper.Text(o, "idempotencyKey"), KeyVersion: reportLong(o, "keyVersion"), Suite: mapper.Text(o, "suite"), NetworkIdentityCommitment: mapper.Text(o, "networkIdentityCommitment"), ConsentVersion: mapper.Text(o, "consentVersion"), ConsentEvidenceCommitment: mapper.Text(o, "consentEvidenceCommitment"), VerifiedAt: mapper.Text(o, "verifiedAt"), EffectivePeriod: mapper.Text(o, "effectivePeriod"), PayloadHash: mapper.Text(o, "payloadHash")}
 	change := p.GlobalIdentityLinkActionRequest{ProtocolVersion: p.Version, RegistryScope: n.Scope(), DeploymentID: n.DeploymentID(), IdempotencyKey: link.IdempotencyKey, Action: mapper.Text(o, "action"), LinkID: mapper.Text(d, "linkId"), EffectivePeriod: link.EffectivePeriod, ReasonCommitment: mapper.Text(o, "reasonCommitment"), PayloadHash: link.PayloadHash}
 	if change.Action == p.GlobalIdentityActionLink {
@@ -134,7 +134,7 @@ func scrubIdentity(d bson.M, stamp string) {
 }
 
 // A queued operation is durable before the registry sees it. Retrying never re-blinds the identity.
-func (s OperatorRegistry) completeIdentity(ctx context.Context, n *registry.Network, d bson.M) error {
+func (s OperatorRegistry) completeIdentity(ctx context.Context, n operatorNetwork, d bson.M) error {
 	o := nested(d, "pendingOperation")
 	q, a, hash := identityRequest(n, d, o)
 	initial, unlink := a.Action == p.GlobalIdentityActionLink, a.Action == p.GlobalIdentityActionUnlink
@@ -189,7 +189,7 @@ func (s OperatorRegistry) completeIdentity(ctx context.Context, n *registry.Netw
 	return s.saveReport(ctx, linkCollection, d)
 }
 
-func (s OperatorRegistry) queueIdentity(ctx context.Context, n *registry.Network, d, o bson.M, reason string) error {
+func (s OperatorRegistry) queueIdentity(ctx context.Context, n operatorNetwork, d, o bson.M, reason string) error {
 	if reason != "" {
 		digest, err := identityDigest("myscoutee-global-identity-reason-v1", reason, mapper.Text(o, "createdAt"), registry.IdentityToken("reason_"))
 		if err != nil {
@@ -211,7 +211,7 @@ func (s OperatorRegistry) queueIdentity(ctx context.Context, n *registry.Network
 	return s.completeIdentity(ctx, n, d)
 }
 
-func (s OperatorRegistry) resumeIdentity(ctx context.Context, n *registry.Network, d bson.M) error {
+func (s OperatorRegistry) resumeIdentity(ctx context.Context, n operatorNetwork, d bson.M) error {
 	if err := s.validateLink(ctx, n, d, mapper.Text(d, "localUserId")); err != nil {
 		return err
 	}
@@ -233,12 +233,14 @@ func (s OperatorRegistry) resumeIdentity(ctx context.Context, n *registry.Networ
 
 // Preserve the unlink intent even when the external registry is unavailable.
 func PreparePurgeUnlink(ctx context.Context, db *mongo.Database, user string, demo bool) error {
-	c := db.Collection(linkCollection)
+	return (OperatorRegistry{DB: db, Config: config.Load(demo)}).preparePurgeUnlink(ctx, user)
+}
+func (s OperatorRegistry) preparePurgeUnlink(ctx context.Context, user string) error {
+	c := s.DB.Collection(linkCollection)
 	state, err := store.One[bson.M](c.FindOne(ctx, bson.M{"localUserId": user}, options.FindOne().SetSort(bson.D{{Key: "updatedAt", Value: -1}})))
 	if err != nil || state == nil {
 		return err
 	}
-	s := OperatorRegistry{DB: db, Config: config.Load(demo)}
 	d := *state
 	if d["purgeRequested"] != true {
 		stamp := util.ISO(time.Now())
@@ -257,7 +259,7 @@ func PreparePurgeUnlink(ctx context.Context, db *mongo.Database, user string, de
 	return nil
 }
 
-func (s OperatorRegistry) retryIdentityLinks(ctx context.Context, n *registry.Network) error {
+func (s OperatorRegistry) retryIdentityLinks(ctx context.Context, n operatorNetwork) error {
 	c := s.DB.Collection(linkCollection)
 	// Pending operations first. The second query excludes them so a failed submission
 	// is never retried twice in the same pass.
@@ -283,7 +285,7 @@ func (s OperatorRegistry) retryIdentityLinks(ctx context.Context, n *registry.Ne
 
 // Project only the account fields needed for blinding. Fetch the latest
 // acceptances and the local links once per batch, not once per user.
-func (s OperatorRegistry) prepareIdentityBatch(ctx context.Context, n *registry.Network, key *registry.IdentityKey, period string, ids []string) error {
+func (s OperatorRegistry) prepareIdentityBatch(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, period string, ids []string) error {
 	filter := bson.M{"userId": bson.M{"$in": ids}}
 	profiles, err := store.Find[bson.M](ctx, s.DB.Collection("users"), filter, options.Find().SetProjection(bson.M{"userId": 1, "email": 1, "_id": 0}))
 	if err != nil || len(profiles) == 0 {
@@ -335,7 +337,7 @@ func (s OperatorRegistry) prepareIdentityBatch(ctx context.Context, n *registry.
 	}
 	return nil
 }
-func (s OperatorRegistry) linkIdentity(ctx context.Context, n *registry.Network, key *registry.IdentityKey, period, user, email string, evidence, d bson.M) error {
+func (s OperatorRegistry) linkIdentity(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, period, user, email string, evidence, d bson.M) error {
 	if d != nil {
 		if err := s.validateLink(ctx, n, d, user); err != nil {
 			return err
@@ -383,7 +385,7 @@ func (s OperatorRegistry) linkIdentity(ctx context.Context, n *registry.Network,
 	return s.queueIdentity(ctx, n, d, o, "")
 }
 
-func (s OperatorRegistry) prepareIdentityLinks(ctx context.Context, n *registry.Network, key *registry.IdentityKey, period string, users []string) error {
+func (s OperatorRegistry) prepareIdentityLinks(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, period string, users []string) error {
 	seen := make(map[string]bool, len(users))
 	ids := make([]string, 0, 1024)
 	for _, user := range users {
@@ -407,6 +409,9 @@ func (s OperatorRegistry) prepareIdentityLinks(ctx context.Context, n *registry.
 
 func StartIdentityJobs(ctx context.Context, real, demo *mongo.Database) {
 	services := []OperatorRegistry{{DB: real, Config: config.Load(false)}, {DB: demo, Config: config.Load(true)}}
+	startIdentityJobs(ctx, services)
+}
+func startIdentityJobs(ctx context.Context, services []OperatorRegistry) {
 	scheduleReport(ctx, "GLOBAL_IDENTITY_REPORTER", 120000, 3600000, func() {
 		for _, s := range services {
 			if n, _ := s.reporting(ctx); n != nil {

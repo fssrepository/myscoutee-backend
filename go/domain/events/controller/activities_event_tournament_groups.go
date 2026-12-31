@@ -1,17 +1,17 @@
 package controller
 
 import (
+	"cmp"
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"net/http"
 	"strings"
 )
 
-func registerTournamentGroups(mux *http.ServeMux, a *auth.Auth) {
+func registerTournamentGroups(mux *http.ServeMux, a eventAuth) {
 	const base = "/activities/events/tournament-groups"
 	mux.HandleFunc("POST "+base+"/group", a.Require(changeGroup(false)))
 	mux.HandleFunc("POST "+base+"/group/delete", a.Require(changeGroup(true)))
@@ -30,7 +30,17 @@ func tournamentGroups(stage bool) func(http.ResponseWriter, *http.Request, accou
 		var result any
 		var err error
 		if stage {
-			result, err = service.TournamentStageGroups(r.Context(), a.DB, id, strings.TrimSpace(q.Get("slotId")), strings.TrimSpace(q.Get("stageId")), viewer)
+			slot, sub := strings.TrimSpace(q.Get("slotId")), strings.TrimSpace(q.Get("stageId"))
+			groups, groupErr := service.TournamentStageGroups(r.Context(), a.DB, id, slot, sub, viewer)
+			result, err = groups, groupErr
+			if err == nil && q.Get("view") == "snapshot" {
+				snapshot := dto.EventTournamentStageSnapshot{Groups: groups}
+				// Standings are optional. A failed board must not hide the groups.
+				if board, boardErr := service.Leaderboard(r.Context(), a.DB, p.User, cmp.Or(slot, id), sub); boardErr == nil {
+					snapshot.Leaderboard = &board
+				}
+				result = snapshot
+			}
 		} else {
 			result, err = service.TournamentGroups(r.Context(), a.DB, id, actor, viewer)
 		}

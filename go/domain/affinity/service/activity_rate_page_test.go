@@ -40,6 +40,15 @@ func TestRatePageSummaryReplacesSingleBeforeVisibility(t *testing.T) {
 	}
 }
 
+func TestRatePagePeerRemovedBeforePresentation(t *testing.T) {
+	row := bson.M{"ownerUserId": "me", "relatedUserId": "a", "mode": "single", "syncKey": "a", "scoreGiven": 6}
+	db := testdb.Offline(t, testdb.Rows("userRates", row), testdb.Rows("campaignRatingSummaries"), testdb.Rows("users", bson.M{"userId": "a", "name": "Ada"}), testdb.Rows("users"))
+	page, err := QueryRatePage(t.Context(), db.DB, bson.M{"userId": "me"}, dto.RateQuery{Mode: "single", Direction: "given"}, nil)
+	if err != nil || page.Total != 1 || len(page.Users) != 0 {
+		t.Fatal(page, err)
+	}
+}
+
 func TestRatePageContinuationOnlyLooksUpSelectedPeers(t *testing.T) {
 	row := func(id, peer, date string, given int) bson.M {
 		return bson.M{"ownerUserId": "me", "relatedUserId": peer, "mode": "single", "syncKey": id, "scoreGiven": given, "scoreReceived": 10 - given, "createdDate": date}
@@ -75,6 +84,44 @@ func TestRatePageOrderAndTies(t *testing.T) {
 		}
 		if got != tc.want || q.Cursor != nil {
 			t.Fatal(tc, got)
+		}
+	}
+}
+
+func TestRatePageCombinedOrderAndBridge(t *testing.T) {
+	for _, tc := range []struct{ mode, cardMode, social string }{
+		{"single", "individual", "friends-in-common"},
+		{"pair", "pair", "separated-friends"},
+	} {
+		items := []dto.RateMenuItem{
+			{ID: "older", Mode: tc.cardMode, Direction: "received", HappenedAt: "2026-03-01"},
+			{ID: "social", Mode: tc.cardMode, Direction: "received", HappenedAt: "2026-03-02", SocialContext: &tc.social, BridgeUserID: new("bridge")},
+			{ID: "newer", Mode: tc.cardMode, Direction: "received", HappenedAt: "2026-03-03"},
+			{ID: "other", Mode: tc.cardMode, Direction: "given", HappenedAt: "2026-03-04"},
+		}
+		q := dto.RateQuery{Mode: tc.mode, Direction: "received", Limit: new(int32(1))}
+		for i, want := range []string{"newer", "social", "older"} {
+			var page dto.ActivityRatePageResponse
+			ratePage(q, items, &page)
+			if page.Total != 3 || len(page.Items) != 1 || page.Items[0].ID != want || (page.Items[0].BridgeUserID != nil) != (want == "social") {
+				t.Fatal(tc, want, page)
+			}
+			key := tc.cardMode + "-received"
+			if i == 0 && (page.RateCounters.Regular[key] != 2 || page.RateCounters.Social[key] != 1) {
+				t.Fatal(page.RateCounters)
+			}
+			q.Cursor = page.NextCursor
+		}
+		if q.Cursor != nil {
+			t.Fatal("unexpected extra page")
+		}
+		for _, social := range []bool{false, true} {
+			q.SocialBadgeEnabled = &social
+			var page dto.ActivityRatePageResponse
+			ratePage(q, items, &page)
+			if len(page.Items) != 1 || (page.Items[0].ID == "social") != social {
+				t.Fatal(social, page)
+			}
 		}
 	}
 }

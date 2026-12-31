@@ -5,14 +5,15 @@ import (
 	"context"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
+	"math"
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -116,7 +117,7 @@ func checkoutDeadline(ctx context.Context, db *mongo.Database, user bson.M, req 
 	if len(ids) == 0 {
 		ids[""] = true
 	}
-	var earliest int64
+	earliest := int64(math.MaxInt64)
 	for id := range ids {
 		slot, status := checkoutSlot(ctx, db, parent, id)
 		if status != 200 {
@@ -129,9 +130,7 @@ func checkoutDeadline(ctx context.Context, db *mongo.Database, user bson.M, req 
 		if start <= 0 {
 			return time.Time{}, 422
 		}
-		if earliest == 0 || start < earliest {
-			earliest = start
-		}
+		earliest = min(earliest, start)
 	}
 	lead := 0
 	if pricing, ok := parent["pricing"].(bson.M); ok && pricing["enabled"] != false && parent["paymentDeadlineEnabled"] != false {

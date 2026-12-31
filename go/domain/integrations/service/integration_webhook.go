@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/repository"
 	"io"
@@ -58,6 +59,10 @@ func watchTypes(values []string) ([]string, bool) {
 
 // Use the validated addresses for the connection as well as the preflight.
 func watchURL(ctx context.Context, value string) (*url.URL, []netip.Addr, error) {
+	return resolveWatchURL(ctx, value, net.DefaultResolver.LookupNetIP)
+}
+
+func resolveWatchURL(ctx context.Context, value string, lookup func(context.Context, string, string) ([]netip.Addr, error)) (*url.URL, []netip.Addr, error) {
 	invalid := errors.New("invalid callback URL")
 	u, err := url.Parse(strings.TrimSpace(value))
 	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(strings.TrimSpace(value), "# \t\r\n\\") ||
@@ -67,7 +72,7 @@ func watchURL(ctx context.Context, value string) (*url.URL, []netip.Addr, error)
 	if strings.EqualFold(os.Getenv("INTEGRATION_WEBHOOK_ALLOW_PRIVATE_ADDRESSES"), "true") {
 		return u, nil, nil
 	}
-	addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
+	addresses, err := lookup(ctx, "ip", u.Hostname())
 	if err != nil || len(addresses) == 0 {
 		return nil, nil, invalid
 	}
@@ -85,7 +90,7 @@ func ConfigureWatch(ctx context.Context, db *mongo.Database, c *api.IntegrationC
 		Events      []string `json:"events"`
 		Enabled     *bool    `json:"enabled"`
 	}
-	if json.NewDecoder(body).Decode(&request) != nil {
+	if bootstrap.DecodeJSON(body, &request) != nil {
 		return nil, 400
 	}
 	filter := bson.M{"tokenId": c.TokenID, "clientId": c.ClientID, "ownerUserId": c.OwnerUserID}
@@ -117,6 +122,12 @@ func ConfigureWatch(ctx context.Context, db *mongo.Database, c *api.IntegrationC
 }
 
 func SendWatch(ctx context.Context, db *mongo.Database, d *document.IntegrationWebhookDelivery) (int, error) {
+	return sendWatch(ctx, db, d, (&net.Dialer{}).DialContext)
+}
+
+type watchDial func(context.Context, string, string) (net.Conn, error)
+
+func sendWatch(ctx context.Context, db *mongo.Database, d *document.IntegrationWebhookDelivery, dial watchDial) (int, error) {
 	var subscription struct {
 		Token string `bson:"tokenId"`
 		URL   string `bson:"callbackUrl"`
@@ -138,26 +149,33 @@ func SendWatch(ctx context.Context, db *mongo.Database, d *document.IntegrationW
 	if err != nil {
 		return 0, err
 	}
-	tr := &http.Transport{DisableKeepAlives: true, DisableCompression: true}
+	tr := &http.Transport{DisableKeepAlives: true, DisableCompression: true, DialContext: dial}
 	if len(ips) > 0 {
-		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			_, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			dialer := net.Dialer{}
-			for _, ip := range ips {
-				var conn net.Conn
-				conn, err = dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-				if err == nil {
-					return conn, nil
-				}
-			}
+		tr.DialContext = watchAddresses(ips, dial)
+	}
+	return postWatch(ctx, target.String(), d, tr)
+}
+
+func watchAddresses(ips []netip.Addr, dial watchDial) watchDial {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		_, port, err := net.SplitHostPort(addr)
+		if err != nil {
 			return nil, err
 		}
+		for _, ip := range ips {
+			var conn net.Conn
+			conn, err = dial(ctx, network, net.JoinHostPort(ip.String(), port))
+			if err == nil {
+				return conn, nil
+			}
+		}
+		return nil, err
 	}
+}
+
+func postWatch(ctx context.Context, target string, d *document.IntegrationWebhookDelivery, tr http.RoundTripper) (int, error) {
 	client := http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), strings.NewReader(d.PayloadJson))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(d.PayloadJson))
 	if err != nil {
 		return 0, err
 	}

@@ -12,12 +12,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 const (
@@ -226,6 +226,18 @@ func syncContributions(ctx context.Context, db *mongo.Database, collection strin
 	}
 	return syncContributionRecord(ctx, db, collection, row, cur.Current, members)
 }
+
+// Keep the raw document for matching the pending batch in stored BSON order.
+func communityRecord(result *mongo.SingleResult) (bson.M, bson.Raw, error) {
+	raw, err := result.Raw()
+	if err != nil {
+		return nil, nil, err
+	}
+	var row bson.M
+	err = result.Decode(&row)
+	return row, raw, err
+}
+
 func syncContributionRecord(ctx context.Context, db *mongo.Database, collection string, row bson.M, raw bson.Raw, members *audience) error {
 	c := db.Collection(collection)
 	field := "counterState"
@@ -274,21 +286,13 @@ func syncContributionRecord(ctx context.Context, db *mongo.Database, collection 
 			if saved.Err() == mongo.ErrNoDocuments {
 				return nil
 			}
-			row = nil
-			if err := saved.Decode(&row); err != nil {
-				return err
-			}
-			raw, err = saved.Raw()
+			row, raw, err = communityRecord(saved)
 			if err != nil {
 				return err
 			}
 			continue
 		}
-		row = nil
-		if err := changed.Decode(&row); err != nil {
-			return err
-		}
-		raw, err = changed.Raw()
+		row, raw, err = communityRecord(changed)
 		if err != nil {
 			return err
 		}
@@ -325,7 +329,9 @@ func GroupAdminsChanged(ctx context.Context, db *mongo.Database, id string) erro
 	return nil
 }
 
-func WatchCommunityCounters(stream *changes.Changes, db *mongo.Database) {
+type communityChangeStream interface{ Watch(changes.Subscription) }
+
+func WatchCommunityCounters(stream communityChangeStream, db *mongo.Database) {
 	for collection, name := range map[string]string{scheduled: "CommunityTaskCounterWork", cases: "CommunityCaseCounterWork", announcements: "CommunityVoteCounters"} {
 		fields := []string{"counterState"}
 		if collection == announcements {

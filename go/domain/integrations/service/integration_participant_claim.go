@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -136,7 +136,25 @@ func ended(ctx context.Context, db *mongo.Database, event bson.M) (bool, error) 
 	return err == nil, err
 }
 
+// Claiming a link may write membership in a separate domain.
+type membershipClaims struct {
+	community func(context.Context, *mongo.Database, bson.M, bson.M, bson.M, notifications.NotificationDelivery) int
+	workspace func(context.Context, *mongo.Database, string, bson.M, bson.M, notifications.NotificationDelivery) (bson.M, int)
+	invite    func(context.Context, *mongo.Database, bson.M, bson.M, string) (bool, int)
+	join      func(context.Context, *mongo.Database, bson.M, string, notifications.NotificationDelivery) (bool, int)
+}
+
 func ClaimParticipant(ctx context.Context, db *mongo.Database, user bson.M, token string, outbox notifications.NotificationDelivery) (ClaimResult, int) {
+	claims := membershipClaims{
+		community: groups.ClaimIntegrationInvite,
+		workspace: groups.ClaimEventInvite,
+		invite:    events.ClaimEventMember,
+		join:      events.RequestSharedJoin,
+	}
+	return claims.claim(ctx, db, user, token, outbox)
+}
+
+func (claims membershipClaims) claim(ctx context.Context, db *mongo.Database, user bson.M, token string, outbox notifications.NotificationDelivery) (ClaimResult, int) {
 	var result ClaimResult
 	if mapper.Text(user, "userId") == "" {
 		return result, 401
@@ -171,7 +189,7 @@ func ClaimParticipant(ctx context.Context, db *mongo.Database, user bson.M, toke
 		if code = bindParticipant(ctx, db, invite, mapper.Text(actor, "userId")); code != 200 {
 			return result, code
 		}
-		if code = groups.ClaimIntegrationInvite(ctx, db, invite, owner, actor, outbox); code != 200 {
+		if code = claims.community(ctx, db, invite, owner, actor, outbox); code != 200 {
 			return result, code
 		}
 		result.Response = bson.M{"eventId": nil, "invitationAvailable": true, "groupId": id, "workspaceGroupId": nil}
@@ -203,7 +221,7 @@ func ClaimParticipant(ctx context.Context, db *mongo.Database, user bson.M, toke
 		if owner == nil {
 			return result, 404
 		}
-		user, code = groups.ClaimEventInvite(ctx, db, workspace, owner, account, outbox)
+		user, code = claims.workspace(ctx, db, workspace, owner, account, outbox)
 		if code != 200 {
 			return result, code
 		}
@@ -225,12 +243,12 @@ func ClaimParticipant(ctx context.Context, db *mongo.Database, user bson.M, toke
 	if !expired {
 		var changed bool
 		if allowed {
-			changed, code = events.ClaimEventMember(ctx, db, invite, event, actor)
+			changed, code = claims.invite(ctx, db, invite, event, actor)
 			if changed {
 				result.InvitedBy = mapper.Text(owner, "userId")
 			}
 		} else {
-			changed, code = events.RequestSharedJoin(ctx, db, user, id, outbox)
+			changed, code = claims.join(ctx, db, user, id, outbox)
 		}
 		if code != 200 {
 			return result, code

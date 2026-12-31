@@ -135,7 +135,9 @@ func refreshEventSlots(ctx context.Context, db *mongo.Database, id string) error
 			full := total > 0 && accounts.Count(d["acceptedMembers"]) >= total
 			if slotParent(d) {
 				if slots == nil {
-					rows, err := store.Find[bson.M](ctx, events, bson.M{"parentEventId": source}, options.Find().SetProjection(bson.M{"sourceId": 1, "parentEventId": 1, "ownerUserId": 1, "creatorUserId": 1, "updatedDate": 1, "status": 1, "slotTemplateId": 1, "title": 1, "timeframe": 1, "startAtIso": 1, "endAtIso": 1, "subEventDefinitions": 1, "capacityTotal": 1, "acceptedMembers": 1, "pendingMembers": 1, "acceptedMemberUserIds": 1, "pendingMemberUserIds": 1}))
+					// Scheduled tournament chat rooms also reference this parent.
+					filter := bson.M{"parentEventId": source, "eventType": bson.M{"$ne": "tournament-room"}}
+					rows, err := store.Find[bson.M](ctx, events, filter, options.Find().SetProjection(bson.M{"sourceId": 1, "parentEventId": 1, "ownerUserId": 1, "creatorUserId": 1, "updatedDate": 1, "status": 1, "slotTemplateId": 1, "title": 1, "timeframe": 1, "startAtIso": 1, "endAtIso": 1, "subEventDefinitions": 1, "capacityTotal": 1, "acceptedMembers": 1, "pendingMembers": 1, "acceptedMemberUserIds": 1, "pendingMemberUserIds": 1}))
 					if err != nil {
 						return err
 					}

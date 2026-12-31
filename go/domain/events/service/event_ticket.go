@@ -2,15 +2,16 @@ package service
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -231,6 +232,9 @@ func synchronizeTickets(ctx context.Context, db *mongo.Database, event bson.M, e
 			if err != mongo.ErrNoDocuments {
 				return err
 			}
+		}
+		if err != nil {
+			return errors.New("ticket issuance failed after five duplicate key conflicts")
 		}
 	}
 	return nil

@@ -6,15 +6,15 @@ import (
 	"slices"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -39,9 +39,6 @@ func actionGroup(ctx context.Context, db *mongo.Database, id string) (bson.M, in
 	}
 	if err != nil {
 		return nil, 503
-	}
-	if !api.EnabledTypes(db).Allows(text(g, "groupType")) {
-		return nil, 404
 	}
 	return g, 200
 }

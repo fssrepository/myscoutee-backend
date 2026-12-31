@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -108,6 +108,10 @@ func saveRefundHistory(ctx context.Context, db *mongo.Database, payment bson.M) 
 	return history, projectPaymentDelta(ctx, db, recipient, text(history, "userId"), strings.ToUpper(currency), amount-previous)
 }
 
+func (result refundResult) matches(provider, authorization string, amount float64, currency string) bool {
+	return result.Provider == provider && result.AuthorizationID == authorization && result.Amount == amount && strings.EqualFold(result.Currency, currency)
+}
+
 func captureRefundReceipt(ctx context.Context, db *mongo.Database, demo bool, intent bson.M) int {
 	if text(intent, "gatewayRefundStatus") == "succeeded" {
 		return 200
@@ -130,7 +134,7 @@ func captureRefundReceipt(ctx context.Context, db *mongo.Database, demo bool, in
 	if status != 200 {
 		return status
 	}
-	if result.Provider != provider || result.AuthorizationID != authorization || result.Amount != amount || !strings.EqualFold(result.Currency, currency) {
+	if !result.matches(provider, authorization, amount, currency) {
 		return 409
 	}
 	for range 3 {

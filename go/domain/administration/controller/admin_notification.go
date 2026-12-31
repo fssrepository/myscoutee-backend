@@ -24,13 +24,12 @@ import (
 	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	notify "github.com/fssrepository/myscoutee-backend/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/notifications/document"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 )
 
-func RegisterNotifications(parent context.Context, mux *http.ServeMux, authn *auth.Auth, registries []*jobs.NotificationRuleRegistry, deletions []media.MediaDeletionWorker, chats chat.ChatState, labels map[*mongo.Database]*localization.Cache) {
+func RegisterNotifications(parent context.Context, mux *http.ServeMux, authn adminAuth, registries []*jobs.NotificationRuleRegistry, deletions []media.MediaDeletionWorker, chats chat.ChatState, labels map[*mongo.Database]*localization.Cache) {
 	handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		q := r.URL.Query()
 		var input struct {

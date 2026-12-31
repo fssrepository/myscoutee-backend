@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func (s EventScheduler) WatchMingle(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
+func (s EventScheduler) WatchMingle(stream eventChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
 	stream.Watch(changes.Subscription{Name: "mingle-phase", Collections: []string{mingleSessions}, Fields: []string{"status", "phaseEndsAtIso"}, Run: func(ctx context.Context) (time.Time, error) {
 		return s.RunMingle(ctx, registry, outbox)
 	}})

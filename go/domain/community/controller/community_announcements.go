@@ -2,17 +2,16 @@ package controller
 
 import (
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"net/http"
 	"strconv"
 )
 
-func registerAnnouncements(mux *http.ServeMux, a *auth.Auth) {
+func registerAnnouncements(mux *http.ServeMux, a communityAuth) {
 	mux.HandleFunc("POST /community-announcements", a.Require(writeAnnouncement))
 	mux.HandleFunc("POST /community-announcements/{id}/action", a.Require(writeAnnouncement))
 	mux.HandleFunc("GET /community-announcements", a.Require(readAnnouncements))

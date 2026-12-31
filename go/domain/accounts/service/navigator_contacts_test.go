@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/fssrepository/myscoutee-backend/go/internal/testdb"
@@ -94,5 +95,91 @@ func TestFollowOrganizerRespectsBothBlockDirections(t *testing.T) {
 	}
 	if len(db.Commands) != 1 || db.Commands[0].Lookup("filter", "blockedUserIds", "$ne").StringValue() != "viewer" {
 		t.Fatal(db.Commands)
+	}
+}
+
+func TestContactStorageErrors(t *testing.T) {
+	fail, empty := testdb.Failure(), accountRows()
+	book := accountRows(bson.M{"contacts": bson.A{bson.M{"id": "a"}}})
+	for _, tc := range []struct {
+		id    string
+		steps []bson.D
+		fail  bool
+	}{{"", nil, false}, {"u", []bson.D{empty}, false}, {"u", []bson.D{fail}, true}, {"u", []bson.D{book, fail}, true}} {
+		rows, err := NavigatorContacts(t.Context(), testdb.Offline(t, tc.steps...).DB, tc.id)
+		if len(rows) != 0 || (err != nil) != tc.fail {
+			t.Fatal(rows, err)
+		}
+	}
+	for _, tc := range []struct {
+		id, remove string
+		steps      []bson.D
+		fail       bool
+	}{{"", "", nil, false}, {"u", " ", nil, false}, {"u", "", []bson.D{fail}, true}, {"u", "", []bson.D{accountRows(bson.M{"userId": "a"}), fail}, true}, {"u", "", []bson.D{empty, fail}, true}} {
+		rows, err := SaveContacts(t.Context(), testdb.Offline(t, tc.steps...).DB, tc.id, nil, tc.remove)
+		if len(rows) != 0 || (err != nil) != tc.fail {
+			t.Fatal(rows, err)
+		}
+	}
+	rows := normalizeContacts([]dto.NavigatorContact{{ID: "a"}, {ID: "a", Methods: []dto.NavigatorContactMethod{{Value: "123"}}}}, "")
+	if len(rows) != 2 || rows[1].Methods[0].ID != "" {
+		t.Fatal(rows)
+	}
+}
+
+func TestRefreshContactCounts(t *testing.T) {
+	user := accountRows(bson.M{"userId": "a"})
+	book := accountRows(bson.M{"contacts": bson.A{bson.M{"userId": "b"}, bson.M{"id": "manual"}}})
+	hidden := accountRows(bson.M{"userId": "b"})
+	w := testdb.Written(1)
+	steps := []bson.D{user, user, w, book, hidden, w, accountRows()}
+	for i := range steps {
+		trial := append(slices.Clone(steps[:i]), testdb.Failure())
+		if err := RefreshContactCounts(t.Context(), testdb.Offline(t, trial...).DB, "a", "b"); err == nil {
+			t.Fatal(i)
+		}
+	}
+	db := testdb.Offline(t, steps...)
+	if err := RefreshContactCounts(t.Context(), db.DB, "a", "b"); err != nil {
+		t.Fatal(err)
+	}
+	if db.Commands[5].Lookup("updates", "0", "u", "0", "$set", "activities", "$mergeObjects", "1", "contacts").Int32() != 1 {
+		t.Fatal(db.Commands)
+	}
+}
+
+func TestContactProfilePrivacy(t *testing.T) {
+	const work = "profile.experience.workplace"
+	const school = "profile.experience.school"
+	details := bson.A{nil, bson.M{"rows": bson.A{nil, bson.M{"labelKey": "fixed"}, bson.M{"labelKey": "profile.details.name", "privacy": "Public"}, bson.M{"labelKey": "profile.profession", "privacy": "Public"}, bson.M{"labelKey": work, "privacy": "Friends"}, bson.M{"labelKey": school}, bson.M{"labelKey": school}}}}
+	record := accountRows(bson.M{"userId": "u", "profileDetails": details})
+	entries := accountRows(bson.M{"entries": bson.A{bson.M{"type": "Workspace"}, bson.M{"type": "School"}, bson.M{"type": "Online Session"}}})
+	empty, fail := accountRows(), testdb.Failure()
+	for _, tc := range []struct {
+		actor  string
+		steps  []bson.D
+		hidden []string
+		n      int
+	}{
+		{"u", []bson.D{record, empty, entries}, nil, 3},
+		{"", []bson.D{record, empty, entries}, []string{work, school}, 1},
+		{"peer", []bson.D{record, empty, empty, entries}, []string{work, school}, 1},
+		{"peer", []bson.D{record, accountRows(bson.M{"_id": "pair"}), empty, entries}, []string{school}, 2},
+	} {
+		db := testdb.Offline(t, tc.steps...)
+		out, err := ContactProfile(t.Context(), db.DB, bson.M{"userId": tc.actor}, "u")
+		if err != nil || out["user"] == nil || !slices.Equal(out["hiddenFields"].([]string), tc.hidden) || len(list(out["experiences"])) != tc.n {
+			t.Fatal(tc.actor, out, err)
+		}
+	}
+	for _, tc := range []struct {
+		target string
+		steps  []bson.D
+		fail   bool
+	}{{"", nil, false}, {"u", []bson.D{empty}, false}, {"u", []bson.D{fail}, true}, {"u", []bson.D{record, fail}, true}, {"u", []bson.D{record, empty, fail}, true}, {"u", []bson.D{record, empty, empty, fail}, true}} {
+		out, err := ContactProfile(t.Context(), testdb.Offline(t, tc.steps...).DB, bson.M{"userId": "peer"}, tc.target)
+		if out["user"] != nil || (err != nil) != tc.fail {
+			t.Fatal(out, err)
+		}
 	}
 }

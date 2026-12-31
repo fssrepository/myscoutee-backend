@@ -42,15 +42,10 @@ func manifest(path string) (archiveManifest, error) {
 }
 func (n *Network) reconnect(ctx context.Context) error {
 	root := filepath.Join(n.store.dir, "archives")
-	dir, err := directory(root)
+	files, err := directoryEntries(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if err != nil {
-		return ErrState
-	}
-	defer dir.Close()
-	files, err := dir.ReadDir(-1)
 	if err != nil {
 		return ErrState
 	}
@@ -79,13 +74,17 @@ func (n *Network) reconnect(ctx context.Context) error {
 	return nil
 }
 
-func bindingFiles(dir string) ([]string, error) {
-	fd, err := directory(filepath.Join(dir, "receipts"))
+func directoryEntries(path string) ([]os.DirEntry, error) {
+	fd, err := directory(path)
 	if err != nil {
-		return nil, ErrState
+		return nil, err
 	}
 	defer fd.Close()
-	files, err := fd.ReadDir(-1)
+	return fd.ReadDir(-1)
+}
+
+func bindingFiles(dir string) ([]string, error) {
+	files, err := directoryEntries(filepath.Join(dir, "receipts"))
 	if err != nil {
 		return nil, ErrState
 	}
@@ -134,7 +133,17 @@ func (a *BindingArchive) Restore() error {
 	return syncBinding(a.active)
 }
 
+type archivePublication struct {
+	mkdir                      func(string, os.FileMode) error
+	rename                     func(string, string) error
+	syncBinding, syncDirectory func(string) error
+}
+
 func (a *BindingArchive) publish(m archiveManifest, files []string) error {
+	return a.publishWith(m, files, archivePublication{os.Mkdir, os.Rename, syncBinding, syncDirectory})
+}
+
+func (a *BindingArchive) publishWith(m archiveManifest, files []string, ops archivePublication) error {
 	if _, err := os.Lstat(a.archive); err == nil {
 		old, err := manifest(a.archive)
 		if err != nil {
@@ -154,7 +163,7 @@ func (a *BindingArchive) publish(m archiveManifest, files []string) error {
 		return ErrState
 	}
 	defer os.RemoveAll(stage)
-	if os.Mkdir(filepath.Join(stage, "receipts"), 0700) != nil {
+	if ops.mkdir(filepath.Join(stage, "receipts"), 0700) != nil {
 		return ErrState
 	}
 	for _, name := range files {
@@ -163,7 +172,7 @@ func (a *BindingArchive) publish(m archiveManifest, files []string) error {
 			return ErrState
 		}
 	}
-	if writeStored(filepath.Join(stage, "archive-manifest.json"), m, false) != nil || syncBinding(stage) != nil || os.Rename(stage, a.archive) != nil || syncDirectory(root) != nil {
+	if writeStored(filepath.Join(stage, "archive-manifest.json"), m, false) != nil || ops.syncBinding(stage) != nil || ops.rename(stage, a.archive) != nil || ops.syncDirectory(root) != nil {
 		return ErrState
 	}
 	return nil
@@ -181,17 +190,8 @@ func (n *Network) Archive(r p.OperatorActionReceipt, at, actor string) (*Binding
 	}
 	m := archiveManifest{1, r.ActionID, n.Config.BaseURL, n.Scope(), n.keyID(), n.state.TrustedFingerprint, n.DeploymentID(), r.AuditIndex, r.AuditHash, r.AcceptedAt, at, actor}
 	root := filepath.Join(dir, "archives")
-	if prepareParent(root) != nil {
-		return nil, ErrState
-	}
-	fd, err := directory(root)
-	if err != nil {
-		return nil, ErrState
-	}
-	err = fd.Chmod(0700)
-	fd.Close()
-	if err != nil {
-		return nil, ErrState
+	if err := privateDirectory(root); err != nil {
+		return nil, err
 	}
 	a := &BindingArchive{dir, filepath.Join(root, "binding-"+m.ID)}
 	files, err := bindingFiles(dir)
@@ -201,15 +201,26 @@ func (n *Network) Archive(r p.OperatorActionReceipt, at, actor string) (*Binding
 	if _, err = bindingFiles(a.archive); err != nil {
 		return nil, ErrState
 	}
+	if err = a.retire(files, os.Remove); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// Verify every copy before removing any active file. Restore a partially
+// retired binding if a removal or the final directory sync fails.
+func (a *BindingArchive) retire(files []string, remove func(string) error) error {
+	dir := a.active
+	var err error
 	for _, file := range files {
 		active, x := readRegular(filepath.Join(dir, file), stateLimit)
 		archived, y := readRegular(filepath.Join(a.archive, file), stateLimit)
 		if x != nil || y != nil || !bytes.Equal(active, archived) {
-			return nil, ErrState
+			return ErrState
 		}
 	}
 	for _, file := range files {
-		if err = os.Remove(filepath.Join(dir, file)); err != nil {
+		if err = remove(filepath.Join(dir, file)); err != nil {
 			break
 		}
 	}
@@ -217,7 +228,7 @@ func (n *Network) Archive(r p.OperatorActionReceipt, at, actor string) (*Binding
 		err = syncBinding(dir)
 	}
 	if err != nil {
-		return nil, errors.Join(ErrState, a.Restore())
+		return errors.Join(ErrState, a.Restore())
 	}
-	return a, nil
+	return nil
 }

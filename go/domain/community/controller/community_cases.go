@@ -6,18 +6,23 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	scheduled "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 )
 
-func Register(mux *http.ServeMux, a *auth.Auth, state chat.ChatState) {
+type communityAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+	RequireOperator(auth.AuthHandler) http.HandlerFunc
+}
+
+func Register(mux *http.ServeMux, a communityAuth, state chat.ChatState) {
 	registerOfferings(mux, a)
 	registerAnnouncements(mux, a)
 	mux.HandleFunc("GET /operator/community/providers", a.RequireOperator(providers))

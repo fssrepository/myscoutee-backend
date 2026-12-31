@@ -147,7 +147,10 @@ func euroAmount(amount float64, rate string) bson.M {
 	if amount == math.Trunc(amount*10)/10 {
 		digits = 1
 	}
-	gross, _ := new(big.Rat).SetString(strconv.FormatFloat(max(0, amount), 'f', digits, 64))
+	gross, ok := new(big.Rat).SetString(strconv.FormatFloat(max(0, amount), 'f', digits, 64))
+	if !ok {
+		return nil
+	}
 	gross.Mul(gross, unit)
 	if rate != "1" {
 		digits += 16

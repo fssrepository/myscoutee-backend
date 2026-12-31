@@ -59,7 +59,7 @@ func (n *Network) keyID() string        { return n.state.Registration.Receipt.Re
 func (n *Network) DeploymentID() string { return n.state.DeploymentID }
 func (n *Network) signed(msg []byte, signature string) bool {
 	ok, err := crypto.VerifyBase64(n.key, msg, signature)
-	return ok && err == nil
+	return err == nil && ok
 }
 
 func rational(num, den string) bool {

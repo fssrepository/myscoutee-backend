@@ -9,6 +9,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func SharedEvent(ctx context.Context, db *mongo.Database, id string) (bson.M, error) {
@@ -70,4 +71,16 @@ func StoredStatus(event bson.M) string {
 		return value
 	}
 	return "A"
+}
+
+// Prefer active copies, using roster size only among copies with the same activity status.
+func preferEventCopy(candidate, current bson.M) bool {
+	if current == nil {
+		return true
+	}
+	active, wasActive := StoredStatus(candidate) == "A", StoredStatus(current) == "A"
+	if active != wasActive {
+		return active
+	}
+	return accounts.Count(candidate["acceptedMembers"]) >= accounts.Count(current["acceptedMembers"])
 }

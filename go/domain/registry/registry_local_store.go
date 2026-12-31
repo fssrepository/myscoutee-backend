@@ -5,15 +5,16 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
 	"time"
 	"unicode/utf8"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 )
 
 const stateLimit = 1048576
@@ -113,21 +114,30 @@ func openStore(dir string) (localStore, error) {
 		return store, ErrState
 	}
 	for _, path := range []string{dir, filepath.Join(dir, "receipts")} {
-		if prepareParent(path) != nil {
-			return store, ErrState
-		}
-		fd, err := directory(path)
-		if err != nil {
-			return store, ErrState
-		}
-		err = fd.Chmod(0700)
-		fd.Close()
-		if err != nil {
-			return store, ErrState
+		if err := privateDirectory(path); err != nil {
+			return store, err
 		}
 	}
 	return store, nil
 }
+func privateDirectory(path string) error {
+	if prepareParent(path) != nil {
+		return ErrState
+	}
+	return restrictDirectory(directory(path))
+}
+
+func restrictDirectory(fd *os.File, err error) error {
+	if err != nil {
+		return ErrState
+	}
+	defer fd.Close()
+	if fd.Chmod(0700) != nil {
+		return ErrState
+	}
+	return nil
+}
+
 func readStored(file string, out any) (bool, error) {
 	ok, err := regular(file)
 	if err != nil {

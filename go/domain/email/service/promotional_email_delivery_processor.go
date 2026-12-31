@@ -37,9 +37,13 @@ func WatchDeliveries(stream *changes.Changes, registry *jobs.NotificationRuleReg
 	if !strings.EqualFold(os.Getenv("EMAIL_ENABLED"), "true") {
 		return
 	}
-	stream.Watch(changes.Subscription{Name: deliveryRule, Collections: []string{"emailOutbox", "notificationRuleConfigs"}, Fields: []string{"status", "scheduledAt", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(deliverySubscription(registry, labels))
+}
+
+func deliverySubscription(registry *jobs.NotificationRuleRegistry, labels *localization.Cache) changes.Subscription {
+	return changes.Subscription{Name: deliveryRule, Collections: []string{"emailOutbox", "notificationRuleConfigs"}, Fields: []string{"status", "scheduledAt", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		return RunDeliveries(ctx, registry, labels)
-	}})
+	}}
 }
 
 func nextDelivery(ctx context.Context, db *mongo.Database) (time.Time, error) {
@@ -118,7 +122,7 @@ func RunDeliveries(ctx context.Context, registry *jobs.NotificationRuleRegistry,
 		if run == nil {
 			continue
 		}
-		if err := sendPending(ctx, job, delivery, batch, catalog.detail("failed")); err != nil {
+		if err := sendPending(ctx, job, delivery.SendDefault, batch, catalog.detail("failed")); err != nil {
 			_, finishErr := run.Finish(ctx, 0, "failed", catalog.detail("failed"))
 			return time.Time{}, errors.Join(err, finishErr)
 		}
@@ -133,8 +137,8 @@ func RunDeliveries(ctx context.Context, registry *jobs.NotificationRuleRegistry,
 	return wake(next), err
 }
 
-func sendPending(ctx context.Context, job jobs.JobRule, delivery mail.Delivery, batch int, failure string) error {
-	queue := delivery.DB.Collection("emailOutbox")
+func sendPending(ctx context.Context, job jobs.JobRule, send func(context.Context, api.EmailSendRequest) (api.EmailSendResult, error), batch int, failure string) error {
+	queue := job.Registry.DB.Collection("emailOutbox")
 	due := bson.M{"baseGroupId": job.Group, "status": "PENDING", "scheduledAt": bson.M{"$lte": util.ISO(time.Now())}}
 	order := bson.D{{Key: "scheduledAt", Value: 1}, {Key: "createdDate", Value: 1}}
 	cursor, err := queue.Find(ctx, due, options.Find().SetSort(order).SetLimit(int64(batch)).SetProjection(bson.M{"_id": 1}))
@@ -158,7 +162,7 @@ func sendPending(ctx context.Context, job jobs.JobRule, delivery mail.Delivery, 
 		vars, _ := row["templateVariables"].(bson.M)
 		html, _ := row["htmlBody"].(string)
 		text, _ := row["textBody"].(string)
-		result, err := delivery.SendDefault(ctx, api.EmailSendRequest{
+		result, err := send(ctx, api.EmailSendRequest{
 			ToEmail: stageText(row, "recipientEmail"), ToName: stageText(row, "recipientName"), Subject: stageText(row, "subject"), HTMLBody: html, TextBody: text,
 			FromEmail: util.FirstNonBlank(os.Getenv("EMAIL_FROM_EMAIL"), "no-reply@myscoutee.local"), FromName: util.FirstNonBlank(stageText(vars, "product_name"), os.Getenv("EMAIL_FROM_NAME"), "MyScoutee"),
 			ReplyTo: util.FirstNonBlank(os.Getenv("EMAIL_REPLY_TO"), "support@myscoutee.local"), Category: stageText(row, "category"), Metadata: map[string]string{"ruleKey": stageText(row, "ruleKey"), "templateKey": stageText(row, "templateKey"), "userId": stageText(row, "userId")}})

@@ -169,7 +169,7 @@ func persistEventInvites(ctx context.Context, db *mongo.Database, actor, id stri
 			result.Rejections = append(result.Rejections, bson.M{"userId": uid, "reason": reason})
 			continue
 		}
-		if managers == nil {
+		if len(writes) == 0 {
 			managers, err = loadEventManagers(ctx, db, id)
 			if err != nil {
 				return result, 503

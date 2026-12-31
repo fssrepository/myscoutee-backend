@@ -3,9 +3,9 @@ package service
 import (
 	"cmp"
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -263,7 +263,7 @@ func QueryGraph(ctx context.Context, db *mongo.Database, group *string, view str
 	q.LayoutVersion = strings.TrimSpace(q.LayoutVersion)
 	q.ComponentID = strings.TrimSpace(q.ComponentID)
 	lo, hi := q.weightRange()
-	if view == "tiles" || (view == "meta" || view == "forests") && lo == 0 && hi == 1 {
+	if view == "tiles" || (view == "meta" || view == "forests" || view == "initial") && lo == 0 && hi == 1 {
 		version := ""
 		if view == "tiles" {
 			version = q.LayoutVersion
@@ -276,8 +276,13 @@ func QueryGraph(ctx context.Context, db *mongo.Database, group *string, view str
 			switch view {
 			case "meta":
 				return meta, nil
-			case "forests":
-				return storedForests(ctx, db, *meta, q)
+			case "forests", "initial":
+				page, err := storedForests(ctx, db, *meta, q)
+				if err != nil || view == "forests" {
+					return page, err
+				}
+				tile, err := storedTile(ctx, db, *meta, q)
+				return initialGraph(*meta, page, tile), err
 			case "tiles":
 				return storedTile(ctx, db, *meta, q)
 			}

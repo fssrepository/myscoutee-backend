@@ -101,7 +101,7 @@ func RegisterCommunityMember(ctx context.Context, db *mongo.Database, next, prev
 	return 200
 }
 
-func WatchMembershipCounters(stream *changes.Changes, db *mongo.Database) {
+func WatchMembershipCounters(stream eventChangeStream, db *mongo.Database) {
 	stream.Watch(changes.Subscription{Name: "CommunityMembershipCounters", Collections: []string{"activityMembers"}, Fields: []string{"groupCounterState"}, Run: func(ctx context.Context) (time.Time, error) { return RecoverMembershipCounters(ctx, db) }})
 }
 

@@ -8,19 +8,18 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/administration/dto"
 	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	chat "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 )
 
-func RegisterModeration(mux *http.ServeMux, authn *auth.Auth, state devices.ChatState, observer *account.StatusObserver, client redis.Client) {
+func RegisterModeration(mux *http.ServeMux, authn adminAuth, state devices.ChatState, observer *account.StatusObserver, client redis.Client) {
 	register := func(pattern, action string) {
 		mux.HandleFunc(pattern, authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 			var input dto.AdminActionRequest

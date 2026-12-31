@@ -7,12 +7,12 @@ import (
 	"slices"
 	"time"
 
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -23,7 +23,7 @@ const lead = 45 * 24 * time.Hour
 
 type CaseSync func(context.Context, *CaseConversation) error
 
-func WatchScheduledCases(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat CaseSync) {
+func WatchScheduledCases(stream communityChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat CaseSync) {
 	outbox.Group = groups.BaseIDs[1]
 	stream.Watch(changes.Subscription{Name: scheduledCasesRule, Collections: []string{scheduled}, Fields: []string{"baseGroupId", "enabled", "deleted", "nextDueAtIso"}, Run: func(ctx context.Context) (time.Time, error) {
 		return RunScheduledCases(ctx, registry, func(change *CaseChange) error {
@@ -213,14 +213,11 @@ func ensureOccurrence(ctx context.Context, db *mongo.Database, candidate bson.M,
 		}
 		found = load()
 	}
-	existing := &CaseChange{Action: "reminder"}
-	if err := found.Decode(&existing.Record); err != nil {
-		return nil, false, err
-	}
-	raw, err := found.Raw()
+	record, raw, err := communityRecord(found)
 	if err != nil {
 		return nil, false, err
 	}
+	existing := &CaseChange{Action: "reminder", Record: record}
 	if err = found.Decode(&existing.Conversation); err != nil {
 		return nil, false, err
 	}

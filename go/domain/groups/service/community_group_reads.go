@@ -100,6 +100,18 @@ func counters(actor bson.M, full bool) bson.M {
 	return result
 }
 
+// Unscoped callers keep their existing view. Older Dating groups have no type.
+func byProduct(kind string, filter bson.M) bson.M {
+	switch kind {
+	case "dating":
+		filter["groupType"] = bson.M{"$in": bson.A{"dating", nil, ""}}
+	case "":
+	default:
+		filter["groupType"] = kind
+	}
+	return filter
+}
+
 func groupFilter(own map[string]bson.M, q dto.Query, id string) bson.M {
 	if id != "" {
 		return bson.M{"_id": id}
@@ -119,7 +131,46 @@ func groupFilter(own map[string]bson.M, q dto.Query, id string) bson.M {
 	if strings.TrimSpace(q.Category) != "" {
 		filter["category"] = q.Category
 	}
-	return filter
+	return byProduct(q.GroupType, filter)
+}
+
+func workspaceGroups(ctx context.Context, db *mongo.Database, own map[string]bson.M, kind string, admin bool) ([]bson.M, error) {
+	ids := make([]string, 0, len(own))
+	for id := range own {
+		ids = append(ids, id)
+	}
+	if admin {
+		ids = append(ids, api.BaseIDs...)
+	}
+	return store.Find[bson.M](ctx, db.Collection("communityGroups"), byProduct(kind, bson.M{"_id": bson.M{"$in": ids}}), options.Find().SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
+}
+
+// A list refresh shares the account's memberships and profiles with the selector.
+func workspaceSnapshot(ctx context.Context, db *mongo.Database, uid string, groups []bson.M, own map[string]bson.M) (bson.M, map[string]bson.M, int) {
+	ids := make([]string, 0, len(groups))
+	for _, g := range groups {
+		ids = append(ids, text(g, "_id"))
+	}
+	spaces, err := profiles(ctx, db, uid, ids)
+	if err != nil {
+		return nil, nil, 503
+	}
+	result := counters(nil, false)
+	rows := []bson.M{}
+	for _, g := range groups {
+		id := text(g, "_id")
+		m := own[id]
+		bucket := mapper.Bucket(m)
+		if bucket == "" || (bucket != "trash" && g["lifecycleStatus"] == "deleted") {
+			continue
+		}
+		result[bucket] = result[bucket].(int) + 1
+		if bucket != "trash" {
+			rows = append(rows, mapper.Workspace(g, m, spaces[id]))
+		}
+	}
+	result["workspaces"] = rows
+	return result, spaces, 200
 }
 
 type entry struct {
@@ -130,10 +181,14 @@ type entry struct {
 }
 
 func ordered(ctx context.Context, db *mongo.Database, actor bson.M, own map[string]bson.M, q dto.Query, id string) ([]entry, int) {
-	records, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), api.EnabledTypes(db).Filter(groupFilter(own, q, id)))
+	records, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), groupFilter(own, q, id))
 	if err != nil {
 		return nil, 503
 	}
+	return orderGroups(ctx, db, actor, own, q, id, records)
+}
+
+func orderGroups(ctx context.Context, db *mongo.Database, actor bson.M, own map[string]bson.M, q dto.Query, id string, records []bson.M) ([]entry, int) {
 	if id != "" && (len(records) == 0 || !mapper.Visible(records[0], own[id])) {
 		return nil, 404
 	}
@@ -223,7 +278,28 @@ func Read(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Query, 
 	if err != nil {
 		return nil, 503
 	}
-	rows, status := ordered(ctx, db, actor, own, q, id)
+	var snapshot bson.M
+	var spaces map[string]bson.M
+	var rows []entry
+	if id == "" && q.GroupType != "" && (sync || offset == 0) {
+		groups, err := workspaceGroups(ctx, db, own, q.GroupType, false)
+		if err != nil {
+			return nil, 503
+		}
+		snapshot, spaces, status = workspaceSnapshot(ctx, db, uid, groups, own)
+		if status != 200 {
+			return nil, status
+		}
+		if q.Bucket != "explore" {
+			matches := slices.DeleteFunc(groups, func(g bson.M) bool {
+				return mapper.Bucket(own[text(g, "_id")]) != q.Bucket || (q.Bucket != "trash" && g["lifecycleStatus"] == "deleted") || (strings.TrimSpace(q.Category) != "" && g["category"] != q.Category)
+			})
+			rows, status = orderGroups(ctx, db, actor, own, q, id, matches)
+		}
+	}
+	if snapshot == nil || q.Bucket == "explore" {
+		rows, status = ordered(ctx, db, actor, own, q, id)
+	}
 	if status != 200 {
 		return nil, status
 	}
@@ -263,9 +339,11 @@ func Read(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Query, 
 	}
 	items := []bson.M{}
 	if len(ids) > 0 {
-		spaces, err := profiles(ctx, db, uid, ids)
-		if err != nil {
-			return nil, 503
+		if spaces == nil {
+			spaces, err = profiles(ctx, db, uid, ids)
+			if err != nil {
+				return nil, 503
+			}
 		}
 		counts, err := memberCounts(ctx, db, ids)
 		if err != nil {
@@ -285,14 +363,22 @@ func Read(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Query, 
 			}
 		}
 	}
+	result := bson.M{"total": total}
+	if snapshot != nil {
+		result["context"] = snapshot
+	}
 	if sync {
-		return bson.M{"upserts": items, "removedIds": removed, "total": total}, 200
+		result["upserts"], result["removedIds"] = items, removed
+	} else {
+		result["items"], result["nextCursor"] = items, nil
+		if end < total {
+			result["nextCursor"] = strconv.Itoa(end)
+		}
+		if q.GroupType == "" {
+			result["context"] = counters(actor, false)
+		}
 	}
-	var next any
-	if end < total {
-		next = strconv.Itoa(end)
-	}
-	return bson.M{"items": items, "total": total, "nextCursor": next, "context": counters(actor, false)}, 200
+	return result, 200
 }
 
 func ModerationDetail(ctx context.Context, db *mongo.Database, id string) (bson.M, int) {

@@ -12,23 +12,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	accountservice "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/config"
-	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	chatrepo "github.com/fssrepository/myscoutee-base/server/go/domain/chat/repository"
-	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
-	email "github.com/fssrepository/myscoutee-base/server/go/domain/email/controller"
-	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
-	integrations "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/controller"
-	storage "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	indexes "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/config"
-	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/controller"
-	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	platform "github.com/fssrepository/myscoutee-base/server/go/domain/platform/controller"
 	"github.com/fssrepository/myscoutee-backend/go/common/config"
 	projections "github.com/fssrepository/myscoutee-backend/go/common/config/mongo"
 	"github.com/fssrepository/myscoutee-backend/go/common/delivery"
@@ -69,14 +52,29 @@ import (
 	paymentapi "github.com/fssrepository/myscoutee-backend/go/domain/payments/controller"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	platformjobs "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
-	groupTypes "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
+	accountservice "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/config"
+	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	chatrepo "github.com/fssrepository/myscoutee-base/server/go/domain/chat/repository"
+	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
+	email "github.com/fssrepository/myscoutee-base/server/go/domain/email/controller"
+	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
+	integrations "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/controller"
+	messages "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/controller"
+	storage "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
+	indexes "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/config"
+	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/controller"
+	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
+	platform "github.com/fssrepository/myscoutee-base/server/go/domain/platform/controller"
 )
 
 func initializeDatabase(ctx context.Context, _ *http.ServeMux, db bootstrap.Databases) error {
 	return db.Across(func(database *mongo.Database) error {
-		if err := groupTypes.WatchWorkspaceTypes(ctx, database, db.Changes[database]); err != nil {
-			return err
-		}
 		if err := chatrepo.EnsureContactAccessIndexes(ctx, database); err != nil {
 			return err
 		}
@@ -150,7 +148,44 @@ func initializeDatabase(ctx context.Context, _ *http.ServeMux, db bootstrap.Data
 	})
 }
 
+// These workers can issue database commands as soon as they start.
+type accountWorkers struct {
+	graph     func(context.Context, *jobs.NotificationRuleRegistry, *messages.Cache)
+	deletions func(context.Context, []*jobs.NotificationRuleRegistry, storage.ObjectStore, bool) ([]storage.MediaDeletionWorker, error)
+	purge     func(accountservice.DeletedAccountPurge, context.Context, []*jobs.NotificationRuleRegistry)
+	warning   func(accountservice.DeletedAccountWarning, context.Context, []*jobs.NotificationRuleRegistry)
+}
+
+type chatHooks struct {
+	state    devices.ChatState
+	firebase func() bool
+}
+
+func (h chatHooks) support(ctx context.Context, store *mongo.Database, demo bool, user, message bson.M) error {
+	_, status := chataccess.SendAdminSupportMessage(ctx, h.state.Chats(store, demo, h.firebase(), user), user, message, "blocked")
+	if status != 200 {
+		return errors.New("profile support delivery pending")
+	}
+	return nil
+}
+func (h chatHooks) removal(client redis.Client) payments.ApplyRemoval {
+	return func(ctx context.Context, box jobs.Outbox, profile bson.M, id, uid string) int {
+		_, code := eventsapi.ApplyEventRemoval(ctx, box, client, h.state, profile, id, uid, payments.LocalPayments{})
+		return code
+	}
+}
+func (h chatHooks) caseSync(registry *jobs.NotificationRuleRegistry) communityCounters.CaseSync {
+	return func(ctx context.Context, item *communityCounters.CaseConversation) error {
+		return chataccess.SyncCaseChat(ctx, h.state.Chats(registry.DB, registry.Demo, h.firebase(), nil), item.ID, item)
+	}
+}
+
 func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
+	workers := accountWorkers{graph: affinity.StartGraphLayout, deletions: storage.StartDeletionWorkers, purge: accountservice.DeletedAccountPurge.Start, warning: accountservice.DeletedAccountWarning.Start}
+	return workers.register(ctx, mux, db)
+}
+
+func (workers accountWorkers) register(ctx context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
 	labels, err := localization.RegisterWithCaches(ctx, mux, db)
 	if err != nil {
 		return err
@@ -177,16 +212,11 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 	chatcontroller.RegisterChats(mux, auth, chatState)
 	chatcontroller.RegisterResourceConversations(mux, auth, chatState)
 	chatcontroller.RegisterSupport(mux, auth, chatState)
-	observer := &accountservice.StatusObserver{Changed: affinity.AdminStatusChanged, Support: func(ctx context.Context, store *mongo.Database, demo bool, user, message bson.M) error {
-		_, status := chataccess.SendAdminSupportMessage(ctx, chatState.Chats(store, demo, auth.FirebaseEnabled(), user), user, message, "blocked")
-		if status != 200 {
-			return errors.New("profile support delivery pending")
-		}
-		return nil
-	}}
+	hooks := chatHooks{chatState, auth.FirebaseEnabled}
+	observer := &accountservice.StatusObserver{Changed: affinity.AdminStatusChanged, Support: hooks.support}
 	registries := jobs.ScheduledJobs(db, true)
 	for _, registry := range registries {
-		affinity.StartGraphLayout(ctx, registry, labels[registry.DB])
+		workers.graph(ctx, registry, labels[registry.DB])
 		adminservice.WatchTelemetry(ctx, db.Changes[registry.DB], registry, labels[registry.DB])
 		events.WatchMembershipCounters(db.Changes[registry.DB], registry.DB)
 		communityCounters.WatchCommunityCounters(db.Changes[registry.DB], registry.DB)
@@ -200,10 +230,7 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 		assets.LifecycleWork(outbox).Recovery().Watch(db.Changes[registry.DB], registry.DB)
 		communityCounters.WatchVoting(db.Changes[registry.DB], registry, outbox)
 		affinity.RecomputeWorker{ModelStatus: platformjobs.ModelStatus{Outbox: outbox}}.Start(ctx, db.Changes[registry.DB], registry, labels[registry.DB])
-		payments.WatchCancellations(db.Changes[registry.DB], registry, outbox, db.Real == db.Demo, func(ctx context.Context, box jobs.Outbox, profile bson.M, id, uid string) int {
-			_, code := eventsapi.ApplyEventRemoval(ctx, box, db.Redis, chatState, profile, id, uid, payments.LocalPayments{})
-			return code
-		})
+		payments.WatchCancellations(db.Changes[registry.DB], registry, outbox, db.Real == db.Demo, hooks.removal(db.Redis))
 		payments.WatchExchangeRates(db.Changes[registry.DB], registry, outbox)
 		payments.WatchCardExpiry(db.Changes[registry.DB], registry, outbox)
 		payments.WatchBasketExpiry(db.Changes[registry.DB], registry, auth.Notifications, payments.MembershipExpiry(profile.RefreshEventCounters, payments.LoadBasket))
@@ -220,9 +247,7 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 		messages := scheduled.MessageWorker{Labels: labels[registry.DB], Inactivate: profile.AccountInactivity(observer), Audience: events.NotificationAudience}
 		messages.Watch(db.Changes[registry.DB], registry, outbox)
 		messages.WatchCampaigns(ctx, db.Changes[registry.DB], registry, outbox)
-		communityCounters.WatchScheduledCases(db.Changes[registry.DB], registry, outbox, func(ctx context.Context, item *communityCounters.CaseConversation) error {
-			return chataccess.SyncCaseChat(ctx, chatState.Chats(registry.DB, registry.Demo, auth.FirebaseEnabled(), nil), item.ID, item)
-		})
+		communityCounters.WatchScheduledCases(db.Changes[registry.DB], registry, outbox, hooks.caseSync(registry))
 	}
 	adminsocket.Register(ctx, mux, auth, registries)
 	notifications.StartDelivery(db, registries, auth, chatState.Connected)
@@ -238,7 +263,7 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 	if err := projections.StartProjectionSignals(ctx, db, registries, retries); err != nil {
 		return err
 	}
-	deletions, err := storage.StartDeletionWorkers(ctx, registries, store, true)
+	deletions, err := workers.deletions(ctx, registries, store, true)
 	if err != nil {
 		return err
 	}
@@ -250,8 +275,8 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 		}
 	}
 	purge := accountservice.DeletedAccountPurge{Store: store, Product: profile.ProductPurge{}, Chat: chats.PurgeUserChatActivity}
-	purge.Start(ctx, registries)
-	accountservice.DeletedAccountWarning{Purge: purge, Labels: labels}.Start(ctx, registries)
+	workers.purge(purge, ctx, registries)
+	workers.warning(accountservice.DeletedAccountWarning{Purge: purge, Labels: labels}, ctx, registries)
 	help.RegisterConsents(mux, auth)
 	if err := platform.RegisterUpdates(ctx, mux, auth, "myscoutee"); err != nil {
 		return err
@@ -290,9 +315,12 @@ func accountRoutes(ctx context.Context, mux *http.ServeMux, db bootstrap.Databas
 
 var documents = helpconfig.Documents()
 
+var runServer = bootstrap.Run
+var startupFailure = log.Fatal
+
 func main() {
 	profiles := accounts.Config{Memberships: community.Memberships}
-	if err := bootstrap.Run("1", initializeDatabase, accountRoutes, documents.Register, platform.Config{DemoProvider: payments.DemoProvider}.Register, profiles.Register); err != nil {
-		log.Fatal(err)
+	if err := runServer("1", initializeDatabase, accountRoutes, documents.Register, platform.Config{DemoProvider: payments.DemoProvider}.Register, profiles.Register); err != nil {
+		startupFailure(err)
 	}
 }

@@ -1,17 +1,17 @@
 package controller
 
 import (
-	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
 	operator "github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
 	registryconfig "github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
 	"net/http"
 	"strconv"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/integrations/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
 	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
-	"github.com/fssrepository/myscoutee-backend/go/domain/integrations/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
@@ -70,7 +70,7 @@ func participantInvites(kind, key string) base.ClientHandler {
 		var request struct {
 			IDs []string `json:"participantIds"`
 		}
-		if json.NewDecoder(r.Body).Decode(&request) != nil {
+		if bootstrap.DecodeJSON(r.Body, &request) != nil {
 			return nil, 400
 		}
 		return service.CreateParticipantInvites(r.Context(), c.Accounts.DB, c.Profile, c.OwnerUserID, kind, r.PathValue(key), request.IDs)

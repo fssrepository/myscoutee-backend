@@ -206,8 +206,7 @@ func refreshExpired(ctx context.Context, db *mongo.Database, sources []string, s
 	for _, e := range linked {
 		id := memberText(e, "sourceId")
 		old := preferred[id]
-		active, was := StoredStatus(e) == "A", StoredStatus(old) == "A"
-		if old == nil || active && !was || active == was && max(0, accounts.Count(e["acceptedMembers"])) >= max(0, accounts.Count(old["acceptedMembers"])) {
+		if preferEventCopy(e, old) {
 			preferred[id] = e
 		}
 	}

@@ -4,14 +4,15 @@ import (
 	"cmp"
 	"container/heap"
 	"fmt"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -446,7 +447,9 @@ func (s SlotQuery) plans(parent *dto.EventDetail) []occurrencePlan {
 		if !s.until.IsZero() && s.until.Before(upper) {
 			upper = s.until
 		}
-		bound := moveMinutes(s.now, -duration)
+		// matches compares end times at millisecond precision. Include the
+		// entire current millisecond in the past, even for finer template times.
+		bound := moveMinutes(s.now.Add(time.Millisecond-time.Nanosecond), -duration)
 		if s.Past {
 			if bound.Before(upper) {
 				upper = bound
@@ -641,13 +644,14 @@ func SlotOwner(slot *dto.EventSubEventsSlot) string {
 }
 
 func slotMetric(record bson.M, kind string, accepted, pending, minimum, maximum **int32) {
-	count := func(v *int32) int32 { return max(0, value(v)) }
+	count := func(v *int32) int64 { return int64(max(0, value(v))) }
+	number := func(v any) int64 { return int64(min(math.MaxInt32, accounts.Count(v))) }
 	a, p, lo, hi := count(*accepted), count(*pending), count(*minimum), count(*maximum)
 	if record != nil {
 		section := func(key string) bson.M { m, _ := record[key].(bson.M); return m }
 		if metric, ok := section("resourceMetricsByType")[kind].(bson.M); ok {
-			a, p = int32(accounts.Count(metric["accepted"])), int32(accounts.Count(metric["pending"]))
-			lo, hi = int32(accounts.Count(metric["capacityMin"])), int32(accounts.Count(metric["capacityMax"]))
+			a, p = number(metric["accepted"]), number(metric["pending"])
+			lo, hi = number(metric["capacityMin"]), number(metric["capacityMax"])
 		} else {
 			settings, _ := section("assetSettingsByType")[kind].(bson.M)
 			ids := accounts.ProfileStrings(section("assetAssignmentIds")[kind])
@@ -657,8 +661,8 @@ func slotMetric(record bson.M, kind string, accepted, pending, minimum, maximum 
 			a, p, lo, hi = 0, 0, 0, 0
 			for _, id := range util.DistinctIDs(ids) {
 				cfg, _ := settings[id].(bson.M)
-				lo += int32(accounts.Count(cfg["capacityMin"]))
-				hi += int32(accounts.Count(cfg["capacityMax"]))
+				lo += number(cfg["capacityMin"])
+				hi += number(cfg["capacityMax"])
 				if kind != "Supplies" {
 					a++
 					continue
@@ -666,12 +670,14 @@ func slotMetric(record bson.M, kind string, accepted, pending, minimum, maximum 
 				entries, _ := section("supplyContributionEntriesByAssetId")[id].(bson.A)
 				for _, raw := range entries {
 					entry, _ := raw.(bson.M)
-					a += int32(accounts.Count(entry["quantity"]))
+					a += number(entry["quantity"])
 				}
 			}
 		}
 	}
-	*accepted, *pending, *minimum, *maximum = &a, &p, &lo, &hi
+	// A slot can aggregate multiple individually valid 32-bit quantities.
+	metricValue := func(n int64) *int32 { return new(int32(min(n, math.MaxInt32))) }
+	*accepted, *pending, *minimum, *maximum = metricValue(a), metricValue(p), metricValue(lo), metricValue(hi)
 }
 
 func ApplySlotStates(slots []dto.EventSubEventsSlot, resources, states map[[2]string]bson.M) {
@@ -731,14 +737,13 @@ func RuntimeStages(row bson.M) (bson.A, error) {
 	return StageRecords(stageItems(entries, slotDate(parent.StartAtISO)))
 }
 func StageRecords(items []shared.SubEventItem) (bson.A, error) {
+	return stageRecords(items, shared.Document)
+}
+func stageRecords(items []shared.SubEventItem, encode func(any) (bson.M, error)) (bson.A, error) {
 	out := make(bson.A, 0, len(items))
 	for _, item := range items {
-		raw, err := bson.Marshal(item)
+		stage, err := encode(item)
 		if err != nil {
-			return nil, err
-		}
-		var stage bson.M
-		if err = bson.Unmarshal(raw, &stage); err != nil {
 			return nil, err
 		}
 		delete(stage, "runtimeKind")

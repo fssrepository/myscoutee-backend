@@ -8,8 +8,8 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
-	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"io"
 	"os"
 	"path/filepath"
@@ -31,6 +31,13 @@ func readRegular(path string, max int64) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return readLimited(f, max)
+}
+
+func readLimited(f interface {
+	io.Reader
+	Stat() (os.FileInfo, error)
+}, max int64) ([]byte, error) {
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -46,6 +53,10 @@ func readRegular(path string, max int64) ([]byte, error) {
 }
 
 func LoadSigner(c config.Registry) (*Signer, error) {
+	return nodeOperations().loadSigner(c)
+}
+
+func (ops nodeSetup) loadSigner(c config.Registry) (*Signer, error) {
 	data, err := readRegular(c.PrivateKey, 16384)
 	if err != nil {
 		return nil, err
@@ -69,7 +80,7 @@ func LoadSigner(c config.Registry) (*Signer, error) {
 	if err != nil || !pub.Equal(key.Public()) {
 		return nil, errors.New("deployment keys do not match")
 	}
-	encoded, err := x509.MarshalPKIXPublicKey(pub)
+	encoded, err := ops.encodePublic(pub)
 	if err != nil || !bytes.Equal(der, encoded) {
 		return nil, errors.New("expected DER deployment key")
 	}
@@ -125,14 +136,17 @@ func syncDirectory(path string) error {
 	return fd.Sync()
 }
 func prepareParent(path string) error {
+	return ensureParents(path, os.Mkdir)
+}
+func ensureParents(path string, mkdir func(string, os.FileMode) error) error {
 	if parent := filepath.Dir(path); parent != path {
-		if err := prepareParent(parent); err != nil {
+		if err := ensureParents(parent, mkdir); err != nil {
 			return err
 		}
 	}
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		if err = os.Mkdir(path, 0700); err == nil {
+		if err = mkdir(path, 0700); err == nil {
 			return syncDirectory(filepath.Dir(path))
 		}
 		if !errors.Is(err, os.ErrExist) {
@@ -156,20 +170,16 @@ func writeAtomic(target string, data []byte, mode os.FileMode, replace bool) err
 	if err != nil {
 		return err
 	}
+	return publishFile(file, target, data, mode, replace)
+}
+
+func publishFile(file *os.File, target string, data []byte, mode os.FileMode, replace bool) error {
+	var err error
+	parent := filepath.Dir(target)
 	path := file.Name()
 	defer os.Remove(path)
-	if err = file.Chmod(mode); err == nil {
-		_, err = file.Write(data)
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	closeErr := file.Close()
-	if err != nil {
+	if err = persistFile(file, data, mode); err != nil {
 		return err
-	}
-	if closeErr != nil {
-		return closeErr
 	}
 	if replace {
 		err = os.Rename(path, target)
@@ -183,6 +193,25 @@ func writeAtomic(target string, data []byte, mode os.FileMode, replace bool) err
 		return err
 	}
 	return syncDirectory(parent)
+}
+
+func persistFile(file interface {
+	io.WriteCloser
+	Chmod(os.FileMode) error
+	Sync() error
+}, data []byte, mode os.FileMode) error {
+	var err error
+	if err = file.Chmod(mode); err == nil {
+		_, err = file.Write(data)
+	}
+	if err == nil {
+		err = file.Sync()
+	}
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
 }
 
 func preserved(dir string) (bool, error) {
@@ -201,12 +230,38 @@ func preserved(dir string) (bool, error) {
 	return len(names) > 0, err
 }
 
+// Keep filesystem and key operations local to each initialization. The lock
+// must span inspection, recovery and publication of both files.
+type nodeSetup struct {
+	abs                         func(string) (string, error)
+	stat                        func(string) (os.FileInfo, error)
+	openDir                     func(string) (*os.File, error)
+	lock                        func(int, int) error
+	openFile                    func(string, int, os.FileMode) (*os.File, error)
+	remove, syncDir             func(string) error
+	generate                    func(io.Reader) (ed25519.PublicKey, ed25519.PrivateKey, error)
+	encodePublic, encodePrivate func(any) ([]byte, error)
+	write                       func(string, []byte, os.FileMode, bool) error
+}
+
+func nodeOperations() nodeSetup {
+	return nodeSetup{
+		abs: filepath.Abs, stat: os.Lstat, openDir: directory, lock: syscall.Flock, openFile: os.OpenFile,
+		remove: os.Remove, syncDir: syncDirectory, generate: ed25519.GenerateKey,
+		encodePublic: x509.MarshalPKIXPublicKey, encodePrivate: x509.MarshalPKCS8PrivateKey, write: writeAtomic,
+	}
+}
+
 func InitializeNode(c config.Registry) (*Signer, error) {
-	private, err := filepath.Abs(c.PrivateKey)
+	return nodeOperations().initialize(c)
+}
+
+func (ops nodeSetup) initialize(c config.Registry) (*Signer, error) {
+	private, err := ops.abs(c.PrivateKey)
 	if err != nil {
 		return nil, err
 	}
-	public, err := filepath.Abs(c.PublicKey)
+	public, err := ops.abs(c.PublicKey)
 	if err != nil || private == public {
 		return nil, errors.New("invalid registry key paths")
 	}
@@ -215,17 +270,17 @@ func InitializeNode(c config.Registry) (*Signer, error) {
 		if err := prepareParent(parent); err != nil {
 			return nil, err
 		}
-		info, err := os.Lstat(parent)
+		info, err := ops.stat(parent)
 		if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 			return nil, errors.New("deployment key directory must be owner-only")
 		}
 	}
-	lock, err := directory(filepath.Dir(private))
+	lock, err := ops.openDir(filepath.Dir(private))
 	if err != nil {
 		return nil, err
 	}
 	defer lock.Close()
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+	if err = ops.lock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return nil, err
 	}
 	priv, err := regular(private)
@@ -242,7 +297,7 @@ func InitializeNode(c config.Registry) (*Signer, error) {
 	}
 	if priv && pub {
 		for path, mode := range map[string]os.FileMode{private: 0600, public: 0644} {
-			fd, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+			fd, err := ops.openFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 			if err != nil {
 				return nil, err
 			}
@@ -252,45 +307,45 @@ func InitializeNode(c config.Registry) (*Signer, error) {
 				return nil, err
 			}
 		}
-		return LoadSigner(c)
+		return ops.loadSigner(c)
 	}
 	if state || priv {
 		return nil, errors.New("cannot replace preserved registry identity")
 	}
 	// Interrupted first registration may leave only the public key.
 	if pub {
-		if err = os.Remove(public); err != nil {
+		if err = ops.remove(public); err != nil {
 			return nil, err
 		}
-		if err = syncDirectory(filepath.Dir(public)); err != nil {
+		if err = ops.syncDir(filepath.Dir(public)); err != nil {
 			return nil, err
 		}
 	}
-	pk, sk, err := ed25519.GenerateKey(rand.Reader)
+	pk, sk, err := ops.generate(rand.Reader)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(sk)
-	der, err := x509.MarshalPKIXPublicKey(pk)
+	der, err := ops.encodePublic(pk)
 	if err != nil {
 		return nil, err
 	}
-	key, err := x509.MarshalPKCS8PrivateKey(sk)
+	key, err := ops.encodePrivate(sk)
 	if err != nil {
 		return nil, err
 	}
 	defer clear(key)
 	data := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})
 	defer clear(data)
-	if err = writeAtomic(public, der, 0644, false); err != nil {
+	if err = ops.write(public, der, 0644, false); err != nil {
 		return nil, err
 	}
-	if err = writeAtomic(private, data, 0600, false); err != nil {
+	if err = ops.write(private, data, 0600, false); err != nil {
 		if ok, e := regular(private); e == nil && !ok {
-			_ = os.Remove(public)
-			_ = syncDirectory(filepath.Dir(public))
+			_ = ops.remove(public)
+			_ = ops.syncDir(filepath.Dir(public))
 		}
 		return nil, err
 	}
-	return LoadSigner(c)
+	return ops.loadSigner(c)
 }

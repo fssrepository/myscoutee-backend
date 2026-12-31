@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"time"
 
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	repo "github.com/fssrepository/myscoutee-backend/go/domain/payments/repository"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
-	repo "github.com/fssrepository/myscoutee-backend/go/domain/payments/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -23,7 +23,7 @@ import (
 type ExpireMembership func(context.Context, *mongo.Database, *string, string, string, string) error
 type refreshCounters func(context.Context, *mongo.Database, []string) error
 
-func WatchBasketExpiry(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, routing jobs.Routing, expire ExpireMembership) {
+func WatchBasketExpiry(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, routing jobs.Routing, expire ExpireMembership) {
 	stream.Watch(changes.Subscription{Name: basketPurge, Collections: []string{repo.BasketItems, "notificationRuleConfigs"}, Fields: []string{"expiresAtIso", "status", "resultState", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		return RunBasketExpiry(ctx, registry, routing, expire)
 	}})

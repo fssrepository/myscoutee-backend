@@ -28,37 +28,39 @@ const mcpSubscriptions = document.MCPEventSubscriptionCollection
 // precedes a save is visible even if both arrive in the same Mongo batch.
 func WatchResourceChanges(ctx context.Context, stream *changes.Changes, db *mongo.Database) {
 	queue := stream.Documents([]string{"events", "assets", "activityMembers", webhookSubscriptions, mcpSubscriptions}, []string{"ownerUserId", "creatorUserId", "admins", "sourceId", "assetId", "title", "status", "startAtIso", "endAtIso", "sourceLink", "mode", "mingleConfiguration", "acceptedMembers", "pendingMembers", "type", "capacityTotal", "quantity", "ownerId", "ownerType", "userId", "role", "actionAtIso", "enabled", "eventTypes", "name", "expiresAt", "resourceId"})
-	go func() {
-		var targets changeTargets
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case entry := <-queue:
-				switch entry.Collection {
-				case "", webhookSubscriptions, mcpSubscriptions:
-					targets = nil
+	go runResourceChanges(ctx, db, queue)
+}
+
+func runResourceChanges(ctx context.Context, db *mongo.Database, queue <-chan changes.DocumentChange) {
+	var targets changeTargets
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case entry := <-queue:
+			switch entry.Collection {
+			case "", webhookSubscriptions, mcpSubscriptions:
+				targets = nil
+				continue
+			}
+			if entry.Operation != "insert" && entry.Operation != "replace" && entry.Operation != "update" {
+				continue
+			}
+			if targets == nil {
+				var err error
+				targets, err = loadTargets(ctx, db)
+				if err != nil {
+					log.Print("Integration subscription lookup failed")
 					continue
 				}
-				if entry.Operation != "insert" && entry.Operation != "replace" && entry.Operation != "update" {
-					continue
-				}
-				if targets == nil {
-					var err error
-					targets, err = loadTargets(ctx, db)
-					if err != nil {
-						log.Print("Integration subscription lookup failed")
-						continue
-					}
-				}
-				if len(targets) > 0 {
-					if err := targets.publish(ctx, db, entry); err != nil && ctx.Err() == nil {
-						log.Print("Integration resource change could not be queued")
-					}
+			}
+			if len(targets) > 0 {
+				if err := targets.publish(ctx, db, entry); err != nil && ctx.Err() == nil {
+					log.Print("Integration resource change could not be queued")
 				}
 			}
 		}
-	}()
+	}
 }
 
 type changeTargets map[string]map[string]bool

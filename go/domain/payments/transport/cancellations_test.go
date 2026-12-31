@@ -2,8 +2,9 @@ package transport
 
 import (
 	"encoding/json"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testhttp"
 	"net/http"
-	"net/http/httptest"
+
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ import (
 
 func TestRemovalQueuesRefundWithActorAndRequiresConfirmation(t *testing.T) {
 	users := []string{"first", "second"}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := testhttp.Handler(func(w http.ResponseWriter, r *http.Request) {
 		var q paymentCommand
 		if r.Method != "POST" || r.URL.Path != paymentRoot+"event-payment-cancellations/queue" || r.Header.Get(support.ModeHeader) != "DEMO" ||
 			json.NewDecoder(r.Body).Decode(&q) != nil || !q.valid("queue") || *q.Scope.Active || q.Scope.GroupID != nil ||
@@ -26,12 +27,12 @@ func TestRemovalQueuesRefundWithActorAndRequiresConfirmation(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(support.Receipt{Completed: q.Actor == "manager"})
-	}))
-	defer server.Close()
-	client, err := support.NewClient(server.URL, strings.Repeat("x", 43), true, time.Second, time.Second)
+	})
+	client, err := support.NewClient("https://service.test", strings.Repeat("x", 43), true, time.Second, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
+	client = client.WithTransport(handler)
 	defer client.Close()
 	checkout := Checkout{requests: client}
 	box := jobs.Outbox{Demo: true}

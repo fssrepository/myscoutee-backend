@@ -12,11 +12,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -54,7 +54,7 @@ func revenueHash(period string, revision int64, prev string, rows []p.RevenueCur
 	return p.Digest(p.RevenuePayload(p.RevenueKind, period, revision, prev, p.RevenueRulesetVersion, p.RevenueCommissionBasisPoints, rows))
 }
 
-func revenueRequest(n *registry.Network, item bson.M) (p.RevenueBatchRequest, error) {
+func revenueRequest(n operatorNetwork, item bson.M) (p.RevenueBatchRequest, error) {
 	q := p.RevenueBatchRequest{ProtocolVersion: p.Version, RegistryScope: n.Scope(), DeploymentID: n.DeploymentID(), IdempotencyKey: mapper.Text(item, "idempotencyKey"), Kind: p.RevenueKind, Period: mapper.Text(item, "period"), Revision: reportLong(item, "revision"), SupersedesBatchID: mapper.Text(item, "supersedesBatchId"), RulesetVersion: p.RevenueRulesetVersion, CommissionRateBasisPoints: p.RevenueCommissionBasisPoints, PayloadHash: mapper.Text(item, "payloadHash")}
 	_, err := time.Parse(time.DateOnly, q.Period)
 	rows, ok := item["currencies"].(bson.A)
@@ -82,7 +82,7 @@ func revenueRequest(n *registry.Network, item bson.M) (p.RevenueBatchRequest, er
 	return q, nil
 }
 
-func (s OperatorRegistry) materializeRevenue(ctx context.Context, n *registry.Network, now time.Time) (int, error) {
+func (s OperatorRegistry) materializeRevenue(ctx context.Context, n operatorNetwork, now time.Time) (int, error) {
 	c := s.DB.Collection(revenueCollection)
 	cur, err := c.Find(ctx, bson.M{"deploymentId": n.DeploymentID()}, options.Find().SetSort(bson.D{{Key: "period", Value: 1}, {Key: "revision", Value: 1}}).SetProjection(bson.M{"period": 1, "revision": 1, "aggregateHash": 1, "status": 1, "acceptedResponse.batchId": 1}))
 	if err != nil {
@@ -180,14 +180,14 @@ func (s OperatorRegistry) materializeRevenue(ctx context.Context, n *registry.Ne
 	return inserted, nil
 }
 
-func (s OperatorRegistry) deliverRevenue(ctx context.Context, n *registry.Network, item bson.M, t *syncTotals) error {
+func (s OperatorRegistry) deliverRevenue(ctx context.Context, n operatorNetwork, item bson.M, t *syncTotals) error {
 	failed := func(code string, retry bool) error {
 		if retry {
 			delete(item, "acceptedResponse")
 			delete(item, "acceptedAt")
 			item["status"] = "PENDING"
 		}
-		return s.recordReportFailure(ctx, n, revenueCollection, item, code, retry)
+		return s.recordReportFailure(ctx, revenueCollection, item, code, retry)
 	}
 	q, err := revenueRequest(n, item)
 	if err != nil || reportLong(item, "attemptCount") >= math.MaxInt32 {

@@ -9,18 +9,19 @@ import (
 	"maps"
 	"slices"
 
-	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 	"github.com/fssrepository/myscoutee-backend/go/common/delivery/lifecycle"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
+	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
 )
 
 // The chat and profile services use asset data, so the controller supplies them here.
 type AssetLifecycleWork struct {
-	Outbox   jobs.Outbox
-	Project  func(context.Context, *mongo.Database, string, string, int64, bool, string) error
-	Refresh  RefreshOwner
-	Moderate func(context.Context, *mongo.Database, bson.M) int
+	encodeDocument func(any) (bson.M, error)
+	Outbox         jobs.Outbox
+	Project        func(context.Context, *mongo.Database, string, string, int64, bool, string) error
+	Refresh        RefreshOwner
+	Moderate       func(context.Context, *mongo.Database, bson.M) int
 }
 
 type assetEffect struct {

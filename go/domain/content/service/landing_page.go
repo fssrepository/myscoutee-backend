@@ -52,7 +52,7 @@ func PagePath(lang, mode, key string) string {
 }
 
 func (s IdeaPosts) Page(ctx context.Context, labels *localization.Cache, lang, mode, key string) (*LandingPage, int) {
-	if !slices.Contains(LandingLanguages, lang) || s.Languages.SupportedLanguage(lang) == "" || !slices.Contains(groups.EnabledTypes(s.DB), mode) || strings.ContainsAny(key, "/\\") || key == "." || key == ".." {
+	if !slices.Contains(LandingLanguages, lang) || s.Languages.SupportedLanguage(lang) == "" || !slices.Contains(groups.AllTypes, mode) || strings.ContainsAny(key, "/\\") || key == "." || key == ".." {
 		return nil, 404
 	}
 	prefix := "landing"

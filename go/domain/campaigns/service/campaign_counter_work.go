@@ -7,14 +7,14 @@ import (
 	"maps"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	campaign "github.com/fssrepository/myscoutee-backend/go/domain/campaigns/mapper"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
-	ratings "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
-	campaign "github.com/fssrepository/myscoutee-backend/go/domain/campaigns/mapper"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -112,7 +112,11 @@ func saveResult(ctx context.Context, db *mongo.Database, viewer, row, old bson.M
 	return result, 200
 }
 func WatchCounters(stream *changes.Changes, db *mongo.Database) {
-	stream.Watch(changes.Subscription{Name: "CampaignCounterWork", Collections: []string{campaigns}, Fields: []string{"counterRevision", "counterChange"}, Run: func(ctx context.Context) (time.Time, error) { return RecoverCounters(ctx, db) }})
+	stream.Watch(counterSubscription(db))
+}
+
+func counterSubscription(db *mongo.Database) changes.Subscription {
+	return changes.Subscription{Name: "CampaignCounterWork", Collections: []string{campaigns}, Fields: []string{"counterRevision", "counterChange"}, Run: func(ctx context.Context) (time.Time, error) { return RecoverCounters(ctx, db) }}
 }
 func RecoverCounters(ctx context.Context, db *mongo.Database) (time.Time, error) {
 	pending := bson.M{"$or": bson.A{bson.M{"counterChange": bson.M{"$ne": nil}}, bson.M{"counterRevision": bson.M{"$exists": false}}, bson.M{"counterRevision": 0}}}

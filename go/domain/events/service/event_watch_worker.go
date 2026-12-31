@@ -19,9 +19,11 @@ import (
 
 const watchRule = "event-watchlist"
 
+type eventChangeStream interface{ Watch(changes.Subscription) }
+
 type refreshWatchers func(context.Context, *mongo.Database, []string) error
 
-func WatchAvailability(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, refresh refreshWatchers) {
+func WatchAvailability(stream eventChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, refresh refreshWatchers) {
 	stream.Watch(changes.Subscription{Name: watchRule, Collections: []string{subscriptions, "notificationRuleConfigs"}, Fields: []string{"eventId", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		return RunAvailability(ctx, registry, outbox, refresh)
 	}})

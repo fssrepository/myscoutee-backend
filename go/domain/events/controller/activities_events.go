@@ -43,7 +43,11 @@ func LifecycleWork() service.EventLifecycleWork {
 	return service.EventLifecycleWork{Reminders: messages.SyncEventStageReminders, Project: conversations.ProjectAttachment, Schedule: messages.ScheduleEventLifecycleChange, Enqueue: affinity.EventChanged, Refresh: profiles.RefreshEventSourceCounters}
 }
 
-func RegisterEvents(mux *http.ServeMux, a *auth.Auth, client redis.Client, state chat.ChatState, owner payment.CancellationPayments) {
+type eventAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+}
+
+func RegisterEvents(mux *http.ServeMux, a eventAuth, client redis.Client, state chat.ChatState, owner payment.CancellationPayments) {
 	registerLeaderboard(mux, a)
 	registerResources(mux, a)
 	mux.HandleFunc("GET /activities/events/mingle/state", a.Require(mingleState))
@@ -61,7 +65,7 @@ func RegisterEvents(mux *http.ServeMux, a *auth.Auth, client redis.Client, state
 			return
 		}
 		result, code := SyncEvent(r.Context(), accounts, p.User, client, q)
-		if result == nil || code != 200 {
+		if code != 200 || result == nil {
 			w.WriteHeader(code)
 			return
 		}
@@ -115,6 +119,12 @@ func exploreEvents(w http.ResponseWriter, r *http.Request, a account.Accounts, p
 	if status != 200 {
 		w.WriteHeader(status)
 		return
+	}
+	if result, ok := page.(bson.M); ok {
+		uid, _ := p.User["userId"].(string)
+		cards, _ := result["records"].([]dto.Event)
+		// A temporary checkout outage must not make the Explore page unavailable.
+		_ = payment.AttachExploreBaskets(r.Context(), a.DB, uid, cards)
 	}
 	bootstrap.JSON(w, 200, page)
 }
@@ -333,7 +343,7 @@ func restoreEvent(w http.ResponseWriter, r *http.Request, a account.Accounts, p 
 		if affinity.EventMembersChanged(ctx, a.DB, plan.ID, plan.Actor) != nil ||
 			conversations.SyncMainEventChat(ctx, chats, joined.Event, joined.Accepted) != nil ||
 			conversations.JoinActivityRooms(ctx, chats, joined.ChildRooms, plan.Actor) != nil ||
-			joined.MemberName != "" && conversations.PostMemberMessage(ctx, chats, plan.ID, plan.Actor, "joined the event.", "member-joined") != 200 {
+			conversations.PostMemberMessage(ctx, chats, plan.ID, plan.Actor, "joined the event.", "member-joined") != 200 {
 			w.WriteHeader(503)
 			return
 		}
@@ -490,6 +500,15 @@ func eventRead(invitation bool) func(http.ResponseWriter, *http.Request, account
 			return
 		}
 		ctx := r.Context()
+		if !invitation && q.Get("view") == "card" {
+			card, err := ListReads().Record(ctx, a.DB, p.User, q.Get("eventId"))
+			if err != nil {
+				w.WriteHeader(503)
+				return
+			}
+			bootstrap.JSON(w, 200, card)
+			return
+		}
 		record, err := service.LoadEventDetail(ctx, a.DB, p.User, q.Get("eventId"))
 		if err != nil {
 			w.WriteHeader(503)

@@ -18,9 +18,7 @@ import (
 )
 
 func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {
-	mux.HandleFunc("POST /feedback/submit", a.Require(func(w http.ResponseWriter, r *http.Request, accounts account.Accounts, p *account.Principal) {
-		submit(w, r, accounts, p, client)
-	}))
+	mux.HandleFunc("POST /feedback/submit", a.Require(submit(client)))
 	mux.HandleFunc("GET /feedback", a.Require(states))
 	mux.HandleFunc("POST /feedback/page", a.Require(page))
 	mux.HandleFunc("GET /feedback/evaluations/stats/{provider}", a.Require(evaluation))
@@ -98,21 +96,24 @@ func detail(w http.ResponseWriter, r *http.Request, a account.Accounts, p *accou
 	}
 	bootstrap.JSON(w, 200, result)
 }
-func submit(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal, client redis.Client) {
-	var req service.FeedbackSubmission
-	if json.NewDecoder(r.Body).Decode(&req) != nil {
-		w.WriteHeader(400)
-		return
+func submit(client redis.Client) auth.AuthHandler {
+	return func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
+		var req service.FeedbackSubmission
+		if json.NewDecoder(r.Body).Decode(&req) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		result, status := service.Submit(r.Context(), a.DB, p.User, req, a.Roles().Outbox)
+		if status != 200 {
+			w.WriteHeader(status)
+			return
+		}
+		actor, _ := p.User["userId"].(string)
+		telemetry.Record(r.Context(), client, a.Demo, nil, admin.AdminTelemetryEvent{EventKey: "feedback.submitted", Domain: "events", EntityID: strings.TrimSpace(req.Feedback.EventID), ActorUserID: actor})
+		bootstrap.JSON(w, 200, result)
 	}
-	result, status := service.Submit(r.Context(), a.DB, p.User, req, a.Roles().Outbox)
-	if status != 200 {
-		w.WriteHeader(status)
-		return
-	}
-	actor, _ := p.User["userId"].(string)
-	telemetry.Record(r.Context(), client, a.Demo, nil, admin.AdminTelemetryEvent{EventKey: "feedback.submitted", Domain: "events", EntityID: strings.TrimSpace(req.Feedback.EventID), ActorUserID: actor})
-	bootstrap.JSON(w, 200, result)
 }
+
 func evaluation(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 	var cmd service.EvaluationCommand
 	if r.Method == "POST" {

@@ -27,9 +27,6 @@ func IdeaPost(row bson.M, config help.Config) bson.M {
 	}
 	lang := config.Language(text("lang"), "")
 	urls := util.DistinctIDs(accounts.ProfileStrings(row["imageUrls"]))
-	if urls == nil {
-		urls = []string{}
-	}
 	return bson.M{"id": id, "contentKey": cmp.Or(text("contentKey"), ContentKey(id)), "lang": lang, "languageLabel": config.Languages[lang],
 		"title": cmp.Or(text("title"), "Untitled idea"), "excerpt": text("excerpt"), "contentHtml": text("contentHtml"), "imageUrl": text("imageUrl"), "imageUrls": urls,
 		"featured": row["featured"] == true, "published": row["published"] != false, "trashed": row["trashed"] == true,

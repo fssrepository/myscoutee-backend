@@ -16,11 +16,16 @@ import (
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
 )
 
+type identityClient interface {
+	Blind([][]byte) (*oprf.FinalizeData, *oprf.EvaluationRequest, error)
+	Finalize(*oprf.FinalizeData, *oprf.Evaluation) ([][]byte, error)
+}
+
 // Use the same RFC 9497 suite and proof verifier as the registry.
 type IdentityKey struct {
 	Version int64
 	encoded string
-	client  oprf.VerifiableClient
+	client  identityClient
 }
 
 func (n *Network) CurrentIdentityKey(ctx context.Context) (*IdentityKey, error) {
@@ -83,12 +88,19 @@ func (n *Network) EvaluateIdentity(ctx context.Context, key *IdentityKey, normal
 	group := oprf.SuiteP256.Group()
 	raw, err := crypto.StandardBase64(r.EvaluatedElement)
 	evaluated := group.NewElement()
-	if err != nil || len(raw) != 33 || evaluated.UnmarshalBinary(raw) != nil || evaluated.IsIdentity() {
+	if err != nil || len(raw) != 33 || evaluated.UnmarshalBinary(raw) != nil {
 		return "", ErrProtocol
 	}
 	proof, err := crypto.StandardBase64(r.Proof)
+	if err != nil || len(proof) != 64 {
+		return "", ErrProtocol
+	}
+	return key.commitment(finish, evaluated, proof)
+}
+
+func (key *IdentityKey) commitment(finish *oprf.FinalizeData, evaluated oprf.Evaluated, proof []byte) (string, error) {
 	var verified dleq.Proof
-	if err != nil || len(proof) != 64 || verified.UnmarshalBinary(group, proof) != nil {
+	if evaluated.IsIdentity() || verified.UnmarshalBinary(oprf.SuiteP256.Group(), proof) != nil {
 		return "", ErrProtocol
 	}
 	output, err := key.client.Finalize(finish, &oprf.Evaluation{Elements: []oprf.Evaluated{evaluated}, Proof: &verified})
@@ -96,7 +108,7 @@ func (n *Network) EvaluateIdentity(ctx context.Context, key *IdentityKey, normal
 		return "", ErrProtocol
 	}
 	defer clear(output[0])
-	message := p.NetworkIdentityCommitmentMessage(key.Version, q.Suite, base64.StdEncoding.EncodeToString(output[0]))
+	message := p.NetworkIdentityCommitmentMessage(key.Version, p.GlobalIdentityVOPRFSuite, base64.StdEncoding.EncodeToString(output[0]))
 	defer clear(message)
 	return p.Digest(message), nil
 }

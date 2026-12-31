@@ -125,7 +125,7 @@ func rateItem(row, viewer bson.M, now time.Time) (dto.RateMenuItem, bool) {
 			return item, false
 		}
 		if item.Direction != "met" {
-			if (id == first || id == second) && given <= 0 && received > 0 {
+			if (id == first || id == second) && given <= 0 {
 				return item, false
 			}
 			item.Direction = "given"

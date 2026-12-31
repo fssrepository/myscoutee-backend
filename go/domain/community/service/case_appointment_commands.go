@@ -8,10 +8,10 @@ import (
 	"time"
 	"unicode/utf16"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/document"
 	pricing "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -164,11 +164,10 @@ func (c *appointmentContext) selectSlots(ids []string, now time.Time) int {
 			}
 			cal.Appointments = append(cal.Appointments, a)
 		}
-		start, end := util.ParseExactInstant(a.StartAtISO), util.ParseExactInstant(a.EndAtISO)
-		if start == nil || end == nil {
+		o, ok := appointmentPeriod(a)
+		if !ok {
 			return 503
 		}
-		o := serviceOccurrence{start: *start, end: *end}
 		if slices.ContainsFunc(selected, o.overlaps) {
 			return 409
 		}

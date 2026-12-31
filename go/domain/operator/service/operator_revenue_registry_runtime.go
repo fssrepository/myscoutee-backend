@@ -3,10 +3,9 @@ package service
 import (
 	"context"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 )
 
-func (s OperatorRegistry) reporting(ctx context.Context) (*registry.Network, string) {
+func (s OperatorRegistry) reporting(ctx context.Context) (operatorNetwork, string) {
 	row, status := s.load(ctx)
 	if status != 200 {
 		return nil, "REGISTRY_READ_FAILED"

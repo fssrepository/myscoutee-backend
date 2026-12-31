@@ -14,15 +14,15 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/fssrepository/myscoutee-backend/go/common/delivery"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	telemetry "github.com/fssrepository/myscoutee-backend/go/domain/administration/transport"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-backend/go/common/delivery"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
-	telemetry "github.com/fssrepository/myscoutee-backend/go/domain/administration/transport"
 )
 
 type projectionState struct {
@@ -80,13 +80,13 @@ func startSignals(ctx context.Context, db bootstrap.Databases, registries []*job
 			box.retry = queue
 			switch p.name {
 			case "affinity":
-				box.watch(stream, "derived", []string{"userAffinityEdges", "userRates"}, nil, "derivedRevision")
-				box.watch(stream, "queues", []string{"affinityRecomputeTasks"}, nil, "queuesRevision")
+				stream.Watch(box.subscription("derived", []string{"userAffinityEdges", "userRates"}, nil, "derivedRevision"))
+				stream.Watch(box.subscription("queues", []string{"affinityRecomputeTasks"}, nil, "queuesRevision"))
 			case "events":
-				box.watch(stream, "derived", []string{"activityMembers"}, nil, "derivedRevision")
+				stream.Watch(box.subscription("derived", []string{"activityMembers"}, nil, "derivedRevision"))
 			case "notifications":
-				box.watch(stream, "queues", []string{"notificationOutbox"}, nil, "queuesRevision")
-				box.watch(stream, "jobs", []string{"notificationRuleConfigs"}, []string{"baseGroupId", "ruleKey", "runState.lastRunStatus"}, "queuesRevision")
+				stream.Watch(box.subscription("queues", []string{"notificationOutbox"}, nil, "queuesRevision"))
+				stream.Watch(box.subscription("jobs", []string{"notificationRuleConfigs"}, []string{"baseGroupId", "ruleKey", "runState.lastRunStatus"}, "queuesRevision"))
 			}
 			boxes = append(boxes, box)
 		}
@@ -115,11 +115,11 @@ func startSignals(ctx context.Context, db bootstrap.Databases, registries []*job
 	return nil
 }
 
-func (b *projectionOutbox) watch(stream *changes.Changes, name string, collections, fields []string, revision string) {
-	stream.Watch(changes.Subscription{Name: b.producer + "-admin-" + name, Collections: collections, Fields: fields, Run: func(ctx context.Context) (time.Time, error) {
+func (b *projectionOutbox) subscription(name string, collections, fields []string, revision string) changes.Subscription {
+	return changes.Subscription{Name: b.producer + "-admin-" + name, Collections: collections, Fields: fields, Run: func(ctx context.Context) (time.Time, error) {
 		_, err := b.collection.UpdateOne(ctx, bson.M{"_id": "inputs"}, bson.M{"$inc": bson.M{revision: int64(1)}}, options.UpdateOne().SetUpsert(true))
 		return time.Time{}, err
-	}})
+	}}
 }
 
 // Match the Java TreeMap string used to identify a persisted delivery receipt.
@@ -190,7 +190,7 @@ func (b *projectionOutbox) deliver(ctx context.Context, payload bson.M) error {
 
 func (b *projectionOutbox) flush(ctx context.Context) (err error) {
 	state, err := store.One[projectionState](b.collection.FindOne(ctx, bson.M{"_id": "inputs"}))
-	if state == nil || err != nil {
+	if err != nil || state == nil {
 		return err
 	}
 	id, payload := state.pending(b.producer)

@@ -2,14 +2,15 @@ package service
 
 import (
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/service"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	assetdto "github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	eventdto "github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/service"
+	mediaapi "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -169,7 +170,11 @@ func previousImports(ctx context.Context, db *mongo.Database, owner, kind string
 
 type CreateResource func(*SyncItem, string, *string) (string, int)
 
-func Import(ctx context.Context, db *mongo.Database, owner, kind string, items []*SyncItem, images map[string]media.Upload, storage media.Storage, save CreateResource) (bson.M, int) {
+type imageStorage interface {
+	StoreImageSet(context.Context, string, string, media.Upload, bool) (*mediaapi.StoredImageSet, error)
+}
+
+func Import(ctx context.Context, db *mongo.Database, owner, kind string, items []*SyncItem, images map[string]media.Upload, storage imageStorage, save CreateResource) (bson.M, int) {
 	if len(items) == 0 || len(items) > base.MaxBatch || len(images) > base.MaxBatch {
 		return nil, 400
 	}

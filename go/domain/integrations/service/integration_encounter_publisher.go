@@ -3,18 +3,22 @@ package service
 import (
 	"context"
 	"errors"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"log"
 	"time"
 )
 
 func WatchEncounters(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, routing jobs.Routing) {
-	stream.Watch(changes.Subscription{Name: "mingle-publication", Collections: []string{"activityMingleSessions"}, Fields: []string{"status", "encountersPublished"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(encounterSubscription(registry, routing))
+}
+
+func encounterSubscription(registry *jobs.NotificationRuleRegistry, routing jobs.Routing) changes.Subscription {
+	return changes.Subscription{Name: "mingle-publication", Collections: []string{"activityMingleSessions"}, Fields: []string{"status", "encountersPublished"}, Run: func(ctx context.Context) (time.Time, error) {
 		return PublishPendingEncounters(ctx, registry, routing)
-	}})
+	}}
 }
 
 func PublishPendingEncounters(ctx context.Context, registry *jobs.NotificationRuleRegistry, routing jobs.Routing) (time.Time, error) {

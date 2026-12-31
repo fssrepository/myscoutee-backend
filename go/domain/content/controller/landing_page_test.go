@@ -12,7 +12,6 @@ import (
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 func TestLandingArticlePage(t *testing.T) {
@@ -92,21 +91,11 @@ func TestSitemapPublishedChanges(t *testing.T) {
 }
 
 func TestWorkspaceAvailabilityOnPublicPages(t *testing.T) {
-	db := testdb.Offline(t, testdb.Rows("deploymentConfigurations", bson.M{"enabledWorkspaceTypes": bson.A{"work"}}),
-		testdb.Rows("ideaPosts", bson.M{"lang": "en", "contentKey": "hidden"}, bson.M{"lang": "en", "workspaceGroupId": "myscoutee-work", "contentKey": "open"}))
-	if err := groups.WatchWorkspaceTypes(t.Context(), db.DB, nil); err != nil {
-		t.Fatal(err)
-	}
+	db := testdb.Offline(t, testdb.Rows("ideaPosts", bson.M{"lang": "en", "contentKey": "unknown", "workspaceGroupId": "unknown"}, bson.M{"lang": "en", "contentKey": "shared"}, bson.M{"lang": "en", "workspaceGroupId": "myscoutee-work", "contentKey": "open"}))
 	l := Landing{Documents: help.Config{Languages: map[string]string{"en": "English"}, Groups: []string{"myscoutee-work"}}}
-	ideas := service.IdeaPosts{DB: db.DB, Languages: l.Documents}
-	for _, key := range []string{"", "hidden"} {
-		if _, status := ideas.Page(t.Context(), nil, "en", "dating", key); status != 404 {
-			t.Fatal(status)
-		}
-	}
 	w := httptest.NewRecorder()
 	l.sitemap(db.DB)(w, httptest.NewRequest("GET", "/landing/sitemap.xml", nil))
-	if strings.Contains(w.Body.String(), "/dating") || !strings.Contains(w.Body.String(), "/work/articles/open") {
+	if strings.Contains(w.Body.String(), "/articles/unknown") || !strings.Contains(w.Body.String(), "/dating/articles/shared") || !strings.Contains(w.Body.String(), "/work/articles/open") {
 		t.Fatal(w.Body.String())
 	}
 }

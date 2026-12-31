@@ -2,9 +2,9 @@ package service
 
 import (
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -36,7 +36,7 @@ type submission struct {
 	SubmittedBy  string `bson:"submittedBy"`
 }
 
-func (s OperatorRegistry) loadSubmission(ctx context.Context, n *registry.Network, v *registry.ClaimStatus) (*ClaimRequest, int) {
+func (s OperatorRegistry) loadSubmission(ctx context.Context, n operatorNetwork, v *registry.ClaimStatus) (*ClaimRequest, int) {
 	if !v.Claimed || v.Group == "" || v.SubmittedAt == "" || v.Capability != "AVAILABLE" {
 		return nil, 200
 	}

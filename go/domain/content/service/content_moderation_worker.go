@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -20,9 +20,13 @@ const approvalRule = "content-auto-approve"
 var withheld = bson.A{"under-review", "rejected", "blocked"}
 
 func (r ContentReview) Watch(stream *changes.Changes, registry *jobs.NotificationRuleRegistry) {
-	stream.Watch(changes.Subscription{Name: approvalRule, Collections: []string{moderationItems, moderationStates, "notificationRuleConfigs"}, Fields: []string{"status", "deleted", "settings", "pending", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(r.approvalSubscription(registry))
+}
+
+func (r ContentReview) approvalSubscription(registry *jobs.NotificationRuleRegistry) changes.Subscription {
+	return changes.Subscription{Name: approvalRule, Collections: []string{moderationItems, moderationStates, "notificationRuleConfigs"}, Fields: []string{"status", "deleted", "settings", "pending", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		return r.run(ctx, registry)
-	}})
+	}}
 }
 
 func (r ContentReview) run(ctx context.Context, registry *jobs.NotificationRuleRegistry) (time.Time, error) {

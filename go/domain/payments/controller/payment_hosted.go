@@ -2,10 +2,10 @@ package controller
 
 import (
 	"crypto/rand"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"html/template"
 	"net/http"
 
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 )
 
@@ -34,7 +34,7 @@ func navigateHosted(w http.ResponseWriter, target string) {
 	_ = hostedNavigation.Execute(w, struct{ Nonce, Target string }{nonce, target})
 }
 
-func hostedPayment(a *auth.Auth) http.HandlerFunc {
+func hostedPayment(a paymentAuth) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		accounts := a.Select(r)
 		w.Header().Set("Cache-Control", "no-store")
@@ -61,22 +61,26 @@ func hostedPayment(a *auth.Auth) http.HandlerFunc {
 			w.WriteHeader(code)
 			return
 		}
-		if confirm {
-			navigateHosted(w, action.Redirect)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if action.Challenge != "" {
-			renderChallenge(w, action)
-			return
-		}
-		consent := a.RequestMessage(accounts.DB, r, "payment.registration.consent")
-		proceed := a.RequestMessage(accounts.DB, r, "payment.registration.continue")
-		if consent == nil || proceed == nil {
-			w.WriteHeader(503)
-			return
-		}
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'")
-		_ = registrationPage.Execute(w, struct{ Consent, Continue string }{*consent, *proceed})
+		renderHostedPayment(w, r, a, accounts.DB, action)
 	}
+}
+
+func renderHostedPayment(w http.ResponseWriter, r *http.Request, a paymentAuth, db *mongo.Database, action service.HostedAction) {
+	if r.Method == http.MethodPost {
+		navigateHosted(w, action.Redirect)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if action.Challenge != "" {
+		renderChallenge(w, action)
+		return
+	}
+	consent := a.RequestMessage(db, r, "payment.registration.consent")
+	proceed := a.RequestMessage(db, r, "payment.registration.continue")
+	if consent == nil || proceed == nil {
+		w.WriteHeader(503)
+		return
+	}
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'")
+	_ = registrationPage.Execute(w, struct{ Consent, Continue string }{*consent, *proceed})
 }

@@ -33,7 +33,11 @@ type Recovery struct {
 }
 
 func (w Recovery) Watch(stream *changes.Changes, db *mongo.Database) {
-	stream.Watch(changes.Subscription{Name: w.Name, Collections: []string{w.Collection}, Fields: []string{"lifecycleWork"}, Run: func(ctx context.Context) (time.Time, error) { return w.Recover(ctx, db) }})
+	stream.Watch(w.subscription(db))
+}
+
+func (w Recovery) subscription(db *mongo.Database) changes.Subscription {
+	return changes.Subscription{Name: w.Name, Collections: []string{w.Collection}, Fields: []string{"lifecycleWork"}, Run: func(ctx context.Context) (time.Time, error) { return w.Recover(ctx, db) }}
 }
 
 func (w Recovery) Recover(ctx context.Context, db *mongo.Database) (time.Time, error) {

@@ -3,36 +3,35 @@ package controller
 import (
 	"context"
 	"encoding/json"
-	"time"
+	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
+	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	chats "github.com/fssrepository/myscoutee-base/server/go/domain/chat/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
-	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
-	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
-	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
+	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 )
 
 const path = "/activities/events/members"
 
-func RegisterMembers(mux *http.ServeMux, a *auth.Auth, client redis.Client, state chat.ChatState, owner payments.CancellationPayments) {
+func RegisterMembers(mux *http.ServeMux, a eventAuth, client redis.Client, state chat.ChatState, owner payments.CancellationPayments) {
 	mux.HandleFunc("POST /activities/events/invite-candidates", a.Require(inviteCandidates))
 	mux.HandleFunc("POST "+path+"/replace", a.Require(func(w http.ResponseWriter, r *http.Request, accounts account.Accounts, p *account.Principal) {
 		replaceMembers(w, r, accounts, p, state, owner)

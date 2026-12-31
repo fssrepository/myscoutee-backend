@@ -11,14 +11,14 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	notifications "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 )
 
 func newMember(group bson.M, user, role, status, request, inviter string) bson.M {
@@ -47,7 +47,7 @@ func findMember(ctx context.Context, db *mongo.Database, id, user string) (bson.
 	return member, err
 }
 
-func Workspaces(ctx context.Context, db *mongo.Database, profile bson.M) ([]bson.M, int) {
+func Workspaces(ctx context.Context, db *mongo.Database, profile bson.M, kind string) (bson.M, int) {
 	account, status := Actor(ctx, db, profile)
 	if status != 200 {
 		return nil, status
@@ -57,22 +57,13 @@ func Workspaces(ctx context.Context, db *mongo.Database, profile bson.M) ([]bson
 	if err != nil {
 		return nil, 503
 	}
-	ids := []string{}
-	for gid, m := range own {
-		if m["status"] == "accepted" || m["status"] == "pending" {
-			ids = append(ids, gid)
-		}
-	}
-	if strings.EqualFold(text(account, "hostTier"), "Admin") {
-		ids = append(ids, api.BaseIDs...)
-	}
-	groups, err := store.Find[bson.M](ctx, db.Collection("communityGroups"), api.EnabledTypes(db).Filter(bson.M{"_id": bson.M{"$in": ids}, "lifecycleStatus": bson.M{"$ne": "deleted"}}), options.Find().SetSort(bson.D{{Key: "name", Value: 1}, {Key: "_id", Value: 1}}))
+	groups, err := workspaceGroups(ctx, db, own, kind, strings.EqualFold(text(account, "hostTier"), "Admin"))
 	if err != nil {
 		return nil, 503
 	}
 	for _, g := range groups {
 		id := text(g, "_id")
-		if own[id] != nil || !slices.Contains(api.BaseIDs, id) {
+		if g["lifecycleStatus"] == "deleted" || own[id] != nil || !slices.Contains(api.BaseIDs, id) {
 			continue
 		}
 		// Only an absent base membership can be created automatically.
@@ -97,19 +88,8 @@ func Workspaces(ctx context.Context, db *mongo.Database, profile bson.M) ([]bson
 		}
 		own[id] = m
 	}
-	spaces, err := profiles(ctx, db, uid, ids)
-	if err != nil {
-		return nil, 503
-	}
-	result := []bson.M{}
-	for _, g := range groups {
-		id := text(g, "_id")
-		m := own[id]
-		if m["status"] == "accepted" || m["status"] == "pending" {
-			result = append(result, mapper.Workspace(g, m, spaces[id]))
-		}
-	}
-	return result, 200
+	snapshot, _, status := workspaceSnapshot(ctx, db, uid, groups, own)
+	return snapshot, status
 }
 
 func changePending(ctx context.Context, db *mongo.Database, id string, delta int) error {
@@ -142,9 +122,6 @@ func VisibleGroup(ctx context.Context, db *mongo.Database, id, uid string) (bson
 		return nil, nil, 404
 	}
 	g := *group
-	if !api.EnabledTypes(db).Allows(text(g, "groupType")) {
-		return nil, nil, 404
-	}
 	m, err := findMember(ctx, db, id, uid)
 	if err != nil {
 		return nil, nil, 503
@@ -186,9 +163,7 @@ func Join(ctx context.Context, db *mongo.Database, profile bson.M, id string, ou
 		}
 	} else {
 		if m["status"] != "accepted" && m["status"] != "pending" {
-			if g["visibility"] == "invitation" {
-				return nil, 403
-			}
+			// VisibleGroup already hides invitation-only groups from non-members.
 			next := newMember(g, uid, "Member", "pending", "join", "")
 			if code := events.RegisterCommunityMember(ctx, db, next, m); code != 200 {
 				return nil, code

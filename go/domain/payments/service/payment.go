@@ -4,19 +4,19 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	repo "github.com/fssrepository/myscoutee-backend/go/domain/payments/repository"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"math"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	price "github.com/fssrepository/myscoutee-backend/go/domain/payments/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -449,6 +449,17 @@ func compatiblePayment(payment bson.M, req *dto.CheckoutRequest) bool {
 	return paymentAmount(payment, "amount") == price.RoundMoney(req.TotalAmount)
 }
 
+func checkoutSessionStatus(state string) string {
+	switch state {
+	case "customer_action_required":
+		return "requires_action"
+	case "authorized", "captured", "released", "expired", "failed":
+		return state
+	default:
+		return "pending"
+	}
+}
+
 func Pay(ctx context.Context, db *mongo.Database, user bson.M, demo bool, input dto.CheckoutRequest, id, requested string) (*dto.CheckoutSession, *PaymentError) {
 	id = strings.TrimSpace(id)
 	provider, enabled, failure := configuredProvider(ctx, db, demo, requested)
@@ -498,15 +509,7 @@ func Pay(ctx context.Context, db *mongo.Database, user bson.M, demo bool, input 
 		if status != 200 {
 			return nil, paymentFailure(status)
 		}
-		state := result.Status
-		switch state {
-		case "customer_action_required":
-			state = "requires_action"
-		case "authorized", "captured", "released", "expired", "failed":
-		default:
-			state = "pending"
-		}
-		session = &dto.CheckoutSession{ID: result.CheckoutID, Provider: result.Provider, Mode: "gateway", Status: state, Amount: result.Amount, Currency: result.Currency, PaymentURL: optional(result.ActionURL)}
+		session = &dto.CheckoutSession{ID: result.CheckoutID, Provider: result.Provider, Mode: "gateway", Status: checkoutSessionStatus(result.Status), Amount: result.Amount, Currency: result.Currency, PaymentURL: optional(result.ActionURL)}
 	} else if session.ID == "" {
 		session.ID = "dummy_" + util.UUID()
 	}

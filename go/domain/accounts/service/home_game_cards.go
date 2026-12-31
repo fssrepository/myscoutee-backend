@@ -3,15 +3,16 @@ package service
 import (
 	"cmp"
 	"context"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	distance "github.com/fssrepository/myscoutee-backend/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/dto"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -95,13 +96,32 @@ func QueryCards(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.Us
 			cards = cards[:end]
 		}
 	}
-	ids := []string{}
-	for id, u := range s.users {
-		if id == s.viewer {
-			continue
+	inside := mode == "separated-friends"
+	candidates := maps.Keys(s.users)
+	if inside {
+		candidates = maps.Keys(s.neighbors[s.viewer])
+	}
+	var pinned string
+	if selected := util.DistinctIDs(q.FriendUserIDs); len(selected) > 0 && (inside || mode == "friends-in-common") {
+		if len(selected) > 2 || !inside && len(selected) > 1 {
+			return result, nil
 		}
-		friend := s.neighbors[s.viewer][id]
-		if mode == "separated-friends" && !friend || mode != "separated-friends" && (friend || text(u, "profileStatus") != "public") {
+		for _, id := range selected {
+			if !s.neighbors[s.viewer][id] || inside && !matchesGameFilters(s.users[id], filters) {
+				return result, nil
+			}
+		}
+		pinned = selected[0]
+		if !inside {
+			candidates = maps.Keys(s.neighbors[pinned])
+		} else if len(selected) == 2 {
+			candidates = slices.Values(selected)
+		}
+	}
+	var ids []string
+	for id := range candidates {
+		u := s.users[id]
+		if !inside && (id == s.viewer || s.neighbors[s.viewer][id] || text(u, "profileStatus") != "public") {
 			continue
 		}
 		if matchesGameFilters(u, filters) {
@@ -110,9 +130,9 @@ func QueryCards(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.Us
 	}
 	left, right := filterKey(q.LeftQuery), filterKey(q.RightQuery)
 	if mode == "single" || mode == "friends-in-common" {
-		s.suggestions(mode, ids, left, right, add)
+		s.suggestions(mode, ids, left, right, pinned, add)
 	} else {
-		s.suggestPairs(mode, ids, left, right, add)
+		s.suggestPairs(mode, ids, left, right, pinned, add)
 	}
 	slices.SortFunc(cards, compareGameCards)
 	if unseen > end {
@@ -121,7 +141,7 @@ func QueryCards(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.Us
 	}
 	seen := map[string]bool{}
 	include := func(id string) {
-		if id != "" && !seen[id] {
+		if !seen[id] {
 			seen[id] = true
 			result.Users = append(result.Users, GameCard(s.users[id]))
 		}
@@ -144,13 +164,22 @@ func QueryCards(ctx context.Context, db *mongo.Database, viewer bson.M, q dto.Us
 	return result, nil
 }
 
-func (s *gameStack) suggestions(mode string, ids []string, left, right string, add func(dto.UserGameSocialCard, float64)) {
+// Prefer the highest affinity, with a stable tie break independent of map order.
+func (s *gameStack) selectBridge(friend, bridge string) string {
+	a, b := gameAffinity(s.users[friend]), gameAffinity(s.users[bridge])
+	if bridge == "" || a > b || a == b && friend > bridge {
+		return friend
+	}
+	return bridge
+}
+
+func (s *gameStack) suggestions(mode string, ids []string, left, right, pinned string, add func(dto.UserGameSocialCard, float64)) {
 	now := time.Now().UnixMilli()
 	for _, id := range ids {
 		if s.rated[id] {
 			continue
 		}
-		var bridge string
+		bridge := pinned
 		var count int32
 		for friend := range s.neighbors[id] {
 			if !s.neighbors[s.viewer][friend] {
@@ -160,9 +189,8 @@ func (s *gameStack) suggestions(mode string, ids []string, left, right string, a
 			if mode == "single" {
 				break
 			}
-			a, b := gameAffinity(s.users[friend]), gameAffinity(s.users[bridge])
-			if bridge == "" || a > b || a == b && friend > bridge {
-				bridge = friend
+			if pinned == "" {
+				bridge = s.selectBridge(friend, bridge)
 			}
 		}
 		user := s.users[id]
@@ -190,16 +218,26 @@ func (s *gameStack) suggestions(mode string, ids []string, left, right string, a
 	}
 }
 
-func (s *gameStack) suggestPairs(mode string, ids []string, left, right string, add func(dto.UserGameSocialCard, float64)) {
+func (s *gameStack) suggestPairs(mode string, ids []string, left, right, pinned string, add func(dto.UserGameSocialCard, float64)) {
 	dist := map[string]float64{}
 	for _, id := range ids {
 		dist[id] = gameDistance(s.users[s.viewer], s.users[id])
 	}
-	slices.SortFunc(ids, func(a, b string) int {
+	compare := func(a, b string) int {
 		return cmp.Or(cmp.Compare(gameAffinity(s.users[b]), gameAffinity(s.users[a])), cmp.Compare(a, b))
-	})
+	}
+	if pinned == "" {
+		slices.SortFunc(ids, compare)
+	}
 	for i, first := range ids {
-		for _, second := range ids[i+1:] {
+		partners := ids[i+1:]
+		if pinned != "" {
+			if first == pinned {
+				continue
+			}
+			partners = []string{pinned}
+		}
+		for _, second := range partners {
 			if s.neighbors[first][second] {
 				continue
 			}
@@ -208,6 +246,9 @@ func (s *gameStack) suggestPairs(mode string, ids []string, left, right string, 
 				continue
 			}
 			a, b := first, second
+			if pinned != "" && compare(a, b) > 0 {
+				a, b = b, a
+			}
 			card := dto.UserGameSocialCard{}
 			event := ""
 			if mode == "separated-friends" {

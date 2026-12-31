@@ -5,19 +5,18 @@ import (
 	"io"
 	"net/http"
 
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/help/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/help/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/help/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/help/service"
 )
 
-func RegisterHelp(mux *http.ServeMux, authn *auth.Auth, languages help.Config, client redis.Client) {
+func RegisterHelp(mux *http.ServeMux, authn adminAuth, languages help.Config, client redis.Client) {
 	for _, kind := range []string{"help", "privacy", "terms", "explanation"} {
 		handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 			var q dto.RevisionSave
@@ -65,6 +64,17 @@ func RegisterHelp(mux *http.ServeMux, authn *auth.Auth, languages help.Config, c
 			if status != 200 {
 				w.WriteHeader(status)
 				return
+			}
+			if r.Method == http.MethodGet && kind != "explanation" && r.URL.Query().Get("view") == "editor" {
+				// Privacy is global, but explanation revisions belong to the admin's group.
+				center.Kind, center.Group = "explanation", actor.Group
+				q.ContextKey = ""
+				explanation, code := center.Execute(ctx, "", "", q)
+				if code != 200 {
+					w.WriteHeader(code)
+					return
+				}
+				result["explanation"] = explanation
 			}
 			bootstrap.JSON(w, 200, result)
 		})

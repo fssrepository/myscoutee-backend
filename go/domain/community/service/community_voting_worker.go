@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -17,7 +17,7 @@ import (
 
 const closeRule = "community-voting-close"
 
-func WatchVoting(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
+func WatchVoting(stream communityChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
 	outbox.Group = groups.BaseIDs[1]
 	stream.Watch(changes.Subscription{Name: "community-voting", Collections: []string{announcements}, Fields: []string{"status", "voting", "deadlineIso", "closedAtIso", "closureNotifiedAtIso"}, Run: func(ctx context.Context) (time.Time, error) {
 		wake, err := nextClosure(ctx, registry.DB)

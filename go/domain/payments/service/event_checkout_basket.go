@@ -130,6 +130,42 @@ func LoadBasket(ctx context.Context, db *mongo.Database, uid, source string) (*d
 	if err != nil {
 		return nil, err
 	}
+	return basketFromRows(uid, source, rows), nil
+}
+
+// AttachExploreBaskets reads only the visible page's restorable drafts for this viewer.
+func AttachExploreBaskets(ctx context.Context, db *mongo.Database, uid string, cards []dto.Event) error {
+	ids := make([]string, 0, len(cards))
+	for i := range cards {
+		card := &cards[i]
+		if card.ID != nil && card.CheckoutResultState != nil && (*card.CheckoutResultState == "pending" || *card.CheckoutResultState == "failed") {
+			ids = append(ids, *card.ID)
+		}
+	}
+	if len(ids) == 0 || uid == "" {
+		return nil
+	}
+	filter := repo.BasketFilter(bson.M{"$in": ids}, repo.DisplayStates)
+	filter["userId"] = uid
+	rows, err := store.Find[bson.M](ctx, db.Collection(repo.BasketItems), filter, options.Find().SetSort(repo.BasketOrder))
+	if err != nil {
+		return err
+	}
+	bySource := make(map[string][]bson.M, len(ids))
+	for _, row := range rows {
+		id := text(row, "sourceId")
+		bySource[id] = append(bySource[id], row)
+	}
+	for i := range cards {
+		id := cards[i].ID
+		if id != nil && len(bySource[*id]) != 0 {
+			cards[i].CheckoutBasket = basketFromRows(uid, *id, bySource[*id])
+		}
+	}
+	return nil
+}
+
+func basketFromRows(uid, source string, rows []bson.M) *dto.CheckoutBasket {
 	basket := &dto.CheckoutBasket{UserID: uid, SourceID: source, Status: "draft", AppliedPromoCodes: []string{}}
 	for _, row := range rows {
 		for _, code := range accounts.ProfileStrings(row["appliedPromoCodes"]) {
@@ -163,12 +199,12 @@ func LoadBasket(ctx context.Context, db *mongo.Database, uid, source string) (*d
 		basket.Items = append(basket.Items, *item)
 	}
 	if len(basket.Items) == 0 {
-		return nil, nil
+		return nil
 	}
 	basket.PricingSummaryRows = aggregatePricingRows(basket.Items)
 	basket.TotalAmount = price.RoundMoney(basket.TotalAmount)
 	basket.AppliedPromoCodes = util.DistinctIDs(basket.AppliedPromoCodes)
-	return basket, nil
+	return basket
 }
 
 const basketPurge = "event-checkout-basket-purge"

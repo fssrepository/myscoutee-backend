@@ -1,19 +1,18 @@
 package controller
 
 import (
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 	"strings"
 )
 
-func registerReports(mux *http.ServeMux, a *auth.Auth, labels map[*mongo.Database]*localization.Cache, configs map[bool]config.Registry) {
+func registerReports(mux *http.ServeMux, a operatorAuth, labels map[*mongo.Database]*localization.Cache, configs map[bool]config.Registry) {
 	handle := a.RequireOperator(func(w http.ResponseWriter, r *http.Request, accounts account.Accounts, p *account.Principal) {
 		w.Header().Set("Cache-Control", "no-store")
 		s := service.OperatorRegistry{DB: accounts.DB, Labels: labels[accounts.DB].Messages(r.Context(), r.Header.Get("Accept-Language")), Accept: r.Header.Get("Accept-Language"), Config: configs[accounts.Demo]}

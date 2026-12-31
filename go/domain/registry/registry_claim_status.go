@@ -110,7 +110,7 @@ func newerClaim(a, b *p.OperatorClaimStatusReceipt) bool {
 func (n *Network) previousStatus(file string, entries []journalEntry) (*p.OperatorClaimStatusReceipt, error) {
 	var saved claimEvidence
 	found, err := readStored(file, &saved)
-	if !found || err != nil {
+	if err != nil || !found {
 		return nil, err
 	}
 	if saved.Schema != 1 && saved.Schema != 2 {
@@ -184,7 +184,7 @@ func (n *Network) ClaimStatus(ctx context.Context) (*ClaimStatus, error) {
 		if err != nil {
 			return nil, err
 		}
-		if prior != nil {
+		if prior != nil && prior.ClaimActionID == claim.Receipt.ActionID {
 			s.applyStatus(prior, withdrawn)
 		}
 	}

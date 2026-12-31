@@ -2,17 +2,16 @@ package controller
 
 import (
 	"encoding/json"
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	storage "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"io"
 	"net/http"
@@ -30,7 +29,7 @@ func contentAuthor(a account.Accounts, p *account.Principal, requested string) s
 	return "admin"
 }
 
-func RegisterIdeas(mux *http.ServeMux, authn *auth.Auth, languages help.Config, store storage.ObjectStore, client redis.Client) {
+func RegisterIdeas(mux *http.ServeMux, authn adminAuth, languages help.Config, store storage.ObjectStore, client redis.Client) {
 	handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		params := r.URL.Query()
 		requested := params.Get("adminUserId")

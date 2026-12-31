@@ -78,11 +78,16 @@ func packageVerifier(path string) (releaseVerifier, error) {
 	if err != nil {
 		return releaseVerifier{}, ErrState
 	}
+	id, err := packageSigningKeyID(key)
+	return releaseVerifier{key, id}, err
+}
+
+func packageSigningKeyID(key any) (string, error) {
 	der, err := x509.MarshalPKIXPublicKey(key)
 	if err != nil {
-		return releaseVerifier{}, ErrState
+		return "", ErrState
 	}
-	return releaseVerifier{key, api.SigningKeyID(der)}, nil
+	return api.SigningKeyID(der), nil
 }
 func (v releaseVerifier) manifest(m *api.UpdateManifest, published string) (*dto.OperatorUpdateManifestDTO, string, error) {
 	if m == nil {
@@ -93,8 +98,10 @@ func (v releaseVerifier) manifest(m *api.UpdateManifest, published string) (*dto
 	high, c := api.ParseVersion(m.MaximumCompatibleVersion)
 	u, d := url.Parse(m.ArtifactURL)
 	sig, e := crypto.StandardBase64(m.PackageSignature)
+	// ReleasePackage checks the required size before it is dereferenced.
+	payload, packageErr := m.ReleasePackage()
 	if m.ManifestVersion != api.ManifestVersion || a != nil || b != nil || c != nil || low.Compare(high) > 0 || !releaseChannel.MatchString(m.Channel) || m.PublishedAt != published || d != nil || !secureURL(m.ArtifactURL) || !strings.HasSuffix(strings.ToLower(u.Path), ".deb") ||
-		m.ArtifactSizeBytes == nil || *m.ArtifactSizeBytes < 1 || *m.ArtifactSizeBytes > 17179869184 || !crypto.ValidHash(m.ArtifactSha256) || !api.ValidSigningKeyID(m.PackageSigningKeyID) || e != nil || len(sig) != 64 ||
+		packageErr != nil || *m.ArtifactSizeBytes < 1 || *m.ArtifactSizeBytes > 17179869184 || !crypto.ValidHash(m.ArtifactSha256) || !api.ValidSigningKeyID(m.PackageSigningKeyID) || e != nil || len(sig) != 64 ||
 		!secureURL(m.ReleaseNotesURL) || m.BackupRequired == nil || m.ExpectedDowntimeSeconds == nil || *m.ExpectedDowntimeSeconds < 0 || *m.ExpectedDowntimeSeconds > 86400 {
 		return nil, "", ErrProtocol
 	}
@@ -123,11 +130,7 @@ func (v releaseVerifier) manifest(m *api.UpdateManifest, published string) (*dto
 		return nil, "", ErrProtocol
 	}
 	matches := v.key != nil && v.id == m.PackageSigningKeyID
-	var verified bool
-	if matches {
-		payload, err := m.ReleasePackage()
-		verified = err == nil && ed25519.Verify(v.key, payload, sig)
-	}
+	verified := matches && ed25519.Verify(v.key, payload, sig)
 	return &dto.OperatorUpdateManifestDTO{ManifestVersion: m.ManifestVersion,
 		ReleaseVersion:           m.ReleaseVersion,
 		Channel:                  m.Channel,

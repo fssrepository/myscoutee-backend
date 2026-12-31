@@ -1,16 +1,18 @@
 package controller
 
 import (
-	"encoding/json"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
+	"context"
 	campaigns "github.com/fssrepository/myscoutee-backend/go/domain/campaigns/service"
 	cases "github.com/fssrepository/myscoutee-backend/go/domain/community/controller"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 	"slices"
 )
@@ -48,14 +50,14 @@ func writeCampaign(c *config.Client, r *http.Request) (bson.M, int) {
 	}
 	if r.Method == http.MethodPut {
 		var req campaigns.SaveRequest
-		if json.NewDecoder(r.Body).Decode(&req) != nil {
+		if bootstrap.DecodeJSON(r.Body, &req) != nil {
 			return nil, 400
 		}
 		req.ID = &id
 		return receipt(campaigns.Save(ctx, db, viewer, req))
 	}
 	var cmd struct{ Action string }
-	if json.NewDecoder(r.Body).Decode(&cmd) != nil || !slices.Contains(publicationActions, cmd.Action) {
+	if bootstrap.DecodeJSON(r.Body, &cmd) != nil || !slices.Contains(publicationActions, cmd.Action) {
 		return nil, 400
 	}
 	return receipt(campaigns.Action(ctx, db, viewer, id, cmd.Action))
@@ -63,19 +65,21 @@ func writeCampaign(c *config.Client, r *http.Request) (bson.M, int) {
 
 var caseActions = []string{"invite-members", "remove-member", "invite-chat", "save-board-task", "delete-board-task", "start", "complete", "cancel", "trash", "reopen", "invite-provider"}
 
-func writeCase(c *config.Client, r *http.Request, actor string, state chat.ChatState) (bson.M, int) {
+type saveCaseFunc func(context.Context, *mongo.Database, string, community.SaveCaseRequest) (*community.CaseChange, int)
+
+func writeCase(c *config.Client, r *http.Request, actor string, state chat.ChatState, save saveCaseFunc) (bson.M, int) {
 	ctx, db, id := r.Context(), c.Accounts.DB, r.PathValue("id")
 	var change *community.CaseChange
 	var status int
 	if id == "" {
 		var req community.SaveCaseRequest
-		if json.NewDecoder(r.Body).Decode(&req) != nil {
+		if bootstrap.DecodeJSON(r.Body, &req) != nil {
 			return nil, 400
 		}
-		change, status = community.SaveCase(ctx, db, actor, req)
+		change, status = save(ctx, db, actor, req)
 	} else {
 		var cmd dto.CaseCommand
-		if json.NewDecoder(r.Body).Decode(&cmd) != nil || !slices.Contains(caseActions, cmd.Action) {
+		if bootstrap.DecodeJSON(r.Body, &cmd) != nil || !slices.Contains(caseActions, cmd.Action) {
 			return nil, 400
 		}
 		allowed := dto.CaseCommand{Action: cmd.Action, Version: cmd.Version, MemberAccountIDs: cmd.MemberAccountIDs, ProviderAccountID: cmd.ProviderAccountID, ServiceID: cmd.ServiceID, TaskID: cmd.TaskID, Task: cmd.Task}
@@ -84,7 +88,12 @@ func writeCase(c *config.Client, r *http.Request, actor string, state chat.ChatS
 	if status != 200 {
 		return nil, status
 	}
-	if !cases.PublishCase(r, c.Accounts, c.Profile, state, actor, change) {
+	published := cases.PublishCase(r, c.Accounts, c.Profile, state, actor, change)
+	return caseReceipt(id, change, published)
+}
+
+func caseReceipt(id string, change *community.CaseChange, published bool) (bson.M, int) {
+	if !published {
 		return nil, 503
 	}
 	if id == "" {
@@ -99,7 +108,7 @@ func writeCommunity(state chat.ChatState, resource string) base.ClientHandler {
 			return nil, status
 		}
 		if resource == "cases" {
-			return writeCase(c, r, actor, state)
+			return writeCase(c, r, actor, state, community.SaveCase)
 		}
 		outbox := c.Accounts.Roles().Outbox
 		outbox.Group = groups.BaseIDs[1]
@@ -108,20 +117,20 @@ func writeCommunity(state chat.ChatState, resource string) base.ClientHandler {
 			switch resource {
 			case "scheduled-tasks":
 				var req community.SaveTaskRequest
-				if json.NewDecoder(r.Body).Decode(&req) != nil {
+				if bootstrap.DecodeJSON(r.Body, &req) != nil {
 					return nil, 400
 				}
 				return receipt(community.SaveTask(ctx, db, actor, req))
 			case "announcements":
 				var req community.SaveAnnouncementRequest
-				if json.NewDecoder(r.Body).Decode(&req) != nil {
+				if bootstrap.DecodeJSON(r.Body, &req) != nil {
 					return nil, 400
 				}
 				return receipt(community.SaveAnnouncement(ctx, db, actor, c.OwnerUserID, req, outbox))
 			}
 		}
 		var cmd struct{ Action string }
-		if json.NewDecoder(r.Body).Decode(&cmd) != nil {
+		if bootstrap.DecodeJSON(r.Body, &cmd) != nil {
 			return nil, 400
 		}
 		switch resource {
@@ -139,16 +148,19 @@ func writeCommunity(state chat.ChatState, resource string) base.ClientHandler {
 			if !slices.Contains(publicationActions, cmd.Action) {
 				return nil, 400
 			}
-			item, status := community.OfferingAction(ctx, db, actor, id, cmd.Action)
-			if status != 200 {
-				return nil, status
-			}
-			s, ok := item["service"].(dto.ServiceOffering)
-			if !ok {
-				return nil, 503
-			}
-			return bson.M{"id": s.ID, "status": s.Status, "version": s.Version}, 200
+			return offeringReceipt(community.OfferingAction(ctx, db, actor, id, cmd.Action))
 		}
 		return nil, 400
 	}
+}
+
+func offeringReceipt(item bson.M, status int) (bson.M, int) {
+	if status != 200 {
+		return nil, status
+	}
+	s, ok := item["service"].(dto.ServiceOffering)
+	if !ok {
+		return nil, 503
+	}
+	return bson.M{"id": s.ID, "status": s.Status, "version": s.Version}, 200
 }

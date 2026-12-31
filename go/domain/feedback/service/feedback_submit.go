@@ -128,10 +128,21 @@ func Submit(ctx context.Context, db *mongo.Database, profile bson.M, req Feedbac
 			return nil, 503
 		}
 	}
+	if err := refreshFeedbackTargets(ctx, db, changed); err != nil {
+		return nil, 503
+	}
+	result, err := Detail(ctx, db, profile, id)
+	if err != nil {
+		return nil, 503
+	}
+	return result, 200
+}
+
+func refreshFeedbackTargets(ctx context.Context, db *mongo.Database, changed []string) error {
 	if len(changed) > 0 {
 		rows, err := store.Find[bson.M](ctx, db.Collection("users"), bson.M{"userId": bson.M{"$in": changed}}, options.Find().SetProjection(bson.M{"userId": 1, "workspaceGroupId": 1, "profileStatus": 1}))
 		if err != nil {
-			return nil, 503
+			return err
 		}
 		byUser := map[string]bson.M{}
 		for _, row := range rows {
@@ -142,14 +153,10 @@ func Submit(ctx context.Context, db *mongo.Database, profile bson.M, req Feedbac
 			if u == nil {
 				u = bson.M{"userId": uid}
 			}
-			if affinity.UserChanged(ctx, db, u) != nil {
-				return nil, 503
+			if err := affinity.UserChanged(ctx, db, u); err != nil {
+				return err
 			}
 		}
 	}
-	result, err := Detail(ctx, db, profile, id)
-	if err != nil {
-		return nil, 503
-	}
-	return result, 200
+	return nil
 }

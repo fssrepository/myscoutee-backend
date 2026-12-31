@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	game "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
 	"slices"
 	"time"
@@ -208,5 +209,5 @@ func enqueueAfter(ctx context.Context, db *mongo.Database, target recomputeTarge
 		}
 		return nil
 	}
-	return nil
+	return errors.New("concurrent affinity recompute task changes")
 }

@@ -94,15 +94,23 @@ func (n *Network) journal() ([]journalEntry, error) {
 		if !strings.HasPrefix(name, "operator-action-") || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		var e journalEntry
-		if ok, err := readStored(filepath.Join(dir, name), &e); err != nil || !ok || !n.verifyEntry(&e) || name != "operator-action-"+e.Receipt.ActionID+".json" {
-			return nil, ErrState
+		e, err := n.readEntry(dir, name)
+		if err != nil {
+			return nil, err
 		}
 		entries = append(entries, e)
 	}
 	slices.SortFunc(entries, func(a, b journalEntry) int { return cmp.Compare(a.Receipt.AuditIndex, b.Receipt.AuditIndex) })
 	return entries, nil
 }
+func (n *Network) readEntry(dir, name string) (journalEntry, error) {
+	var e journalEntry
+	if ok, err := readStored(filepath.Join(dir, name), &e); err != nil || !ok || !n.verifyEntry(&e) || name != "operator-action-"+e.Receipt.ActionID+".json" {
+		return journalEntry{}, ErrState
+	}
+	return e, nil
+}
+
 func idempotency(prefix string, parts ...string) string {
 	data, _ := crypto.Canonical(false, parts...)
 	return prefix + crypto.SHA256(data)[7:]

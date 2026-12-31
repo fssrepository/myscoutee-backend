@@ -25,7 +25,11 @@ func ideaBlock(tag string) bool {
 	return false
 }
 
-func ideaAttribute(tag, key string) bool {
+func ideaAttribute(tag string, attr html.Attribute) bool {
+	if attr.Namespace != "" {
+		return false
+	}
+	key := attr.Key
 	if key == "class" {
 		return true
 	}
@@ -131,7 +135,7 @@ func cleanContentHTML(value string, removed map[string]string, help bool) (strin
 			output.WriteString(tag)
 			for _, a := range n.Attr {
 				key := a.Key
-				if a.Namespace != "" || !ideaAttribute(tag, key) {
+				if !ideaAttribute(tag, a) {
 					continue
 				}
 				if (key == "src" || key == "href" || key == "cite") && !ideaURL(tag, a.Val, help) {

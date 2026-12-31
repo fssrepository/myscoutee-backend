@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -101,7 +101,7 @@ func (w AssetLifecycleWork) MemberAction(ctx context.Context, user bson.M, q dto
 	leavingManager, remaining := false, false
 	switch action {
 	case "join":
-		requests, err := normalizedRequests([]*shared.AssetMemberRequest{q.Request})
+		requests, err := w.normalizedRequests([]*shared.AssetMemberRequest{q.Request})
 		if err != nil || len(requests) == 0 {
 			return nil, "", 200
 		}

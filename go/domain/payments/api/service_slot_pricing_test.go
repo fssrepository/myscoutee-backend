@@ -2,6 +2,7 @@ package api
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,6 +79,11 @@ func TestPriceAdjustmentKindsAndPrecision(t *testing.T) {
 			t.Errorf("%s %v -> %v %q", tc.kind, tc.value, amount, detail)
 		}
 	}
+	for preview, want := range map[bool]float64{true: 3.333, false: 3.33} {
+		if amount, detail := PricingAdjustment(3.333, nil, preview); amount != want || detail != "+0.0%" {
+			t.Fatal(amount, detail)
+		}
+	}
 	for mode, want := range map[string]float64{"whole": 11, "half": 10.5, "": 10.67} {
 		p := QuoteServiceSlot(&dto.PricingConfig{Rounding: &mode, BasePrice: new(10.666)}, "", "", 0, time.Time{})
 		if p.Amount != want || len(p.Rows) != 2 || p.Rows[1].Key != "rounding" {
@@ -127,9 +133,70 @@ func TestCurrencyPrecisionAndPriceLabels(t *testing.T) {
 	if _, ok := CurrencyDigits("ZZZ"); ok {
 		t.Fatal("invalid currency")
 	}
-	for value, label := range map[float64]string{1e7: "1.0E7", 0.0005: "5.0E-4", 0: "0.0", 1.01: "1.01"} {
+	for value, label := range map[float64]string{1e7: "1.0E7", 1.25e7: "1.25E7", 0.0005: "5.0E-4", 0: "0.0", 1.01: "1.01"} {
 		if text := PriceNumber(value); text != label {
 			t.Errorf("%v label %q", value, text)
 		}
+	}
+}
+
+func TestUnconfiguredSlotAndMalformedPricing(t *testing.T) {
+	if p := QuoteServiceSlot(nil, "", "", 0, time.Time{}); p.Currency != "USD" || p.Amount != 0 || len(p.Rows) != 0 {
+		t.Fatal(p)
+	}
+	if _, err := ReadPricing(bson.M{"pricing": make(chan int)}); err == nil {
+		t.Fatal("accepted non-serializable pricing")
+	}
+	p := PreviewSlotPricing(&dto.PricingConfig{}, SlotPricing{Template: "am"}, time.Time{})
+	if p.Amount != 0 || p.Currency != "USD" || len(p.Rows) != 1 || p.Rows[0].Key != "base:am" {
+		t.Fatal(p)
+	}
+}
+
+func TestPreviewUnnamedRuleAndMissingSlotPrice(t *testing.T) {
+	cfg := &dto.PricingConfig{
+		Enabled: new(true), Mode: new("demand-based"), BasePrice: new(7.5),
+		SlotPricingEnabled: new(true), SlotOverrides: []dto.PricingSlotOverride{{SlotID: new("pm")}},
+		DemandRulesEnabled: new(true), DemandRules: []dto.PricingDemandRule{
+			{Action: &dto.PricingAction{Kind: new("set_exact_price"), Value: new(9.0)}},
+		},
+	}
+	p := PreviewSlotPricing(cfg, SlotPricing{RequestedTemplate: "pm"}, time.Time{})
+	if len(p.Rows) != 2 || p.Rows[0].Key != "base" || *p.Rows[0].Amount != 7.5 || p.Amount != 9 {
+		t.Fatal(p)
+	}
+	key := strings.TrimPrefix(p.Rows[1].Key, "demand:")
+	if key == "" || key == "rule" || key == p.Rows[1].Key || *p.Rows[1].Detail != "Set to 9.0" {
+		t.Fatal(p)
+	}
+	cfg.DemandRulesEnabled = new(false)
+	if p := CalculateSlotPricing(cfg, SlotPricing{}, time.Time{}); p.Amount != 7.5 || len(p.Rows) != 1 {
+		t.Fatal(p)
+	}
+}
+
+func TestTimePriceWithoutOffsetOrVIPOverride(t *testing.T) {
+	cfg := &dto.PricingConfig{
+		Mode: new("time-based"), BasePrice: new(5.0),
+		TimeRulesEnabled: new(true), TimeRules: []dto.PricingTimeRule{{Action: &dto.PricingAction{Kind: new("increase_amount"), Value: new(2.0)}}},
+		Audience: &dto.PricingAudienceSettings{Enabled: new(true)},
+	}
+	slot := SlotPricing{VIPEligible: true}
+	for _, discount := range []*int32{nil, new(int32(0))} {
+		cfg.Audience.InviteOnlyDiscountPercent = discount
+		if p := CalculateSlotPricing(cfg, slot, time.Time{}); p.Amount != 5 || len(p.Rows) != 1 {
+			t.Fatal(p)
+		}
+	}
+	slot.VIPEligible = false
+	for _, start := range []string{"", "1970-01-01T00:00:00Z"} {
+		slot.StartsAt = start
+		if p := CalculateSlotPricing(cfg, slot, time.Time{}); p.Amount != 7 || len(p.Rows) != 2 || p.Rows[1].Key != "time:rule" {
+			t.Fatal(p)
+		}
+	}
+	cfg.TimeRulesEnabled = new(false)
+	if p := CalculateSlotPricing(cfg, slot, time.Time{}); p.Amount != 5 || len(p.Rows) != 1 {
+		t.Fatal(p)
 	}
 }

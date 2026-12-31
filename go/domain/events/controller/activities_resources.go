@@ -7,18 +7,17 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	assets "github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 const resourcePath = "/activities/events/subevent-resources"
 
-func registerResources(mux *http.ServeMux, a *auth.Auth) {
+func registerResources(mux *http.ServeMux, a eventAuth) {
 	mux.HandleFunc("GET "+resourcePath, a.Require(resourceState))
 	mux.HandleFunc("GET "+resourcePath+"/scope", a.Require(resourceScope))
 	mux.HandleFunc("POST "+resourcePath+"/replace", a.Require(replaceResources))

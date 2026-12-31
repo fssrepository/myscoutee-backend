@@ -3,9 +3,9 @@ package service
 import (
 	"cmp"
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -339,7 +339,7 @@ func (g *graphSnapshot) components() graphLayout {
 	})
 	g.meta.ComponentCount = len(l.parts)
 	for _, p := range l.parts {
-		if len(p.nodes) == 1 && p.links == 0 {
+		if p.links == 0 {
 			g.meta.IsolatedCount++
 		}
 	}
@@ -406,6 +406,11 @@ func (g *graphSnapshot) tile(q GraphQuery, l graphLayout) dto.GraphTile {
 	out.EdgeCount = len(out.Edges)
 	return out
 }
+func initialGraph(meta dto.GraphMeta, page dto.GraphForests, tile dto.GraphTile) dto.InitialGraph {
+	return dto.InitialGraph{GraphMeta: meta, ForestCount: page.ForestCount, MaxForestLevel: page.MaxForestLevel,
+		Forests: page.Forests, Nodes: tile.Nodes, Edges: tile.Edges}
+}
+
 func LiveGraph(ctx context.Context, db *mongo.Database, group *string, view string, q GraphQuery) (any, error) {
 	q.LayoutVersion = strings.TrimSpace(q.LayoutVersion)
 	q.ComponentID = strings.TrimSpace(q.ComponentID)
@@ -424,10 +429,13 @@ func LiveGraph(ctx context.Context, db *mongo.Database, group *string, view stri
 	switch view {
 	case "tiles":
 		return g.tile(q, layout), nil
-	case "forests":
+	case "forests", "initial":
 		p := q.page(len(layout.parts), g.meta)
 		for i := p.Offset; i < min(len(layout.parts), p.Offset+p.Limit); i++ {
 			p.Forests = append(p.Forests, g.forest(i, layout.parts[i]))
+		}
+		if view == "initial" {
+			return initialGraph(g.meta, p, g.tile(q, layout)), nil
 		}
 		return p, nil
 	}

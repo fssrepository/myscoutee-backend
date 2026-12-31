@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
+	moderation "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
-	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
-	moderation "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"
@@ -18,11 +18,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/assets/service"
 )
 
 func LifecycleWork(outbox jobs.Outbox) service.AssetLifecycleWork {
@@ -31,7 +31,11 @@ func LifecycleWork(outbox jobs.Outbox) service.AssetLifecycleWork {
 	}}
 }
 
-func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {
+type assetAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+}
+
+func Register(mux *http.ServeMux, a assetAuth, client redis.Client) {
 	mux.HandleFunc("POST /assets/members/action", a.Require(assetMemberAction(client)))
 	mux.HandleFunc("POST /assets/upsert", a.Require(saveAsset(client, false)))
 	mux.HandleFunc("POST /assets/requests", a.Require(saveAsset(client, true)))
@@ -273,6 +277,26 @@ func replaceAssets(client redis.Client) func(http.ResponseWriter, *http.Request,
 func saveAsset(client redis.Client, requestsOnly bool) func(http.ResponseWriter, *http.Request, account.Accounts, *account.Principal) {
 	return func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		work := LifecycleWork(a.Roles().Outbox)
+		recordSave := func(card *dto.Asset) {
+			if card != nil && card.OwnerUserID != nil {
+				telemetry.Record(r.Context(), client, a.Demo, nil, admin.AdminTelemetryEvent{EventKey: "asset.saved", Domain: "assets", EntityID: card.ID, ActorUserID: *card.OwnerUserID})
+			}
+		}
+		if requestsOnly && r.URL.Query().Get("batch") == "true" {
+			var changes []dto.AssetRequestsSaveRequest
+			if json.NewDecoder(r.Body).Decode(&changes) != nil || len(changes) == 0 {
+				w.WriteHeader(400)
+				return
+			}
+			// Each result belongs to its input position. A nil card can be retried independently.
+			cards := make([]*dto.Asset, len(changes))
+			for i, change := range changes {
+				cards[i], _ = work.SaveRequests(r.Context(), p.User, change)
+				recordSave(cards[i])
+			}
+			bootstrap.JSON(w, 200, cards)
+			return
+		}
 		var card *dto.Asset
 		var status int
 		if requestsOnly {
@@ -294,9 +318,7 @@ func saveAsset(client redis.Client, requestsOnly bool) func(http.ResponseWriter,
 			w.WriteHeader(status)
 			return
 		}
-		if card.OwnerUserID != nil {
-			telemetry.Record(r.Context(), client, a.Demo, nil, admin.AdminTelemetryEvent{EventKey: "asset.saved", Domain: "assets", EntityID: card.ID, ActorUserID: *card.OwnerUserID})
-		}
+		recordSave(card)
 		bootstrap.JSON(w, status, card)
 	}
 }

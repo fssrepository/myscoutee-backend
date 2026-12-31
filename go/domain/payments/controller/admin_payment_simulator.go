@@ -1,16 +1,17 @@
 package controller
 
 import (
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	"context"
 	moderation "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 	"strings"
 )
 
-func registerSimulator(mux *http.ServeMux, authn *auth.Auth) {
+func registerSimulator(mux *http.ServeMux, authn paymentAuth, access func(context.Context, *mongo.Database, *string, bool) (service.GatewayConfigurationAccess, int)) {
 	handle := func(path string, authorization bool) {
 		mux.HandleFunc("POST /admin/payment-simulator/"+path, authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 			id := p.UserID
@@ -26,7 +27,7 @@ func registerSimulator(mux *http.ServeMux, authn *auth.Auth) {
 				w.WriteHeader(status)
 				return
 			}
-			result, status := service.SimulatorAccess(r.Context(), a.DB, admin.Group, authorization)
+			result, status := access(r.Context(), a.DB, admin.Group, authorization)
 			if status != 200 {
 				w.WriteHeader(status)
 				return

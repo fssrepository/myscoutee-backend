@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -43,16 +43,23 @@ func assetPolicies(rows []*shared.PolicyItem) bson.A {
 	return policies
 }
 
-func bookingDocument(b *shared.AssetRequestBooking) (bson.M, error) {
+func (w AssetLifecycleWork) document(value any) (bson.M, error) {
+	if w.encodeDocument != nil {
+		return w.encodeDocument(value)
+	}
+	return shared.Document(value)
+}
+
+func (w AssetLifecycleWork) bookingDocument(b *shared.AssetRequestBooking) (bson.M, error) {
 	if b == nil {
 		return nil, nil
 	}
-	raw, err := shared.Document(b)
+	raw, err := w.document(b)
 	if err != nil {
 		return nil, err
 	}
 	booking := requestBooking(raw)
-	normalized, err := shared.Document(booking)
+	normalized, err := w.document(booking)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +74,7 @@ func bookingDocument(b *shared.AssetRequestBooking) (bson.M, error) {
 	return normalized, nil
 }
 
-func normalizedRequests(rows []*shared.AssetMemberRequest) (bson.A, error) {
+func (w AssetLifecycleWork) normalizedRequests(rows []*shared.AssetMemberRequest) (bson.A, error) {
 	requests := make([]bson.M, 0, len(rows))
 	for _, r := range rows {
 		if r == nil || inputText(r.ID) == "" {
@@ -84,7 +91,7 @@ func normalizedRequests(rows []*shared.AssetMemberRequest) (bson.A, error) {
 		} else if row["status"] != "accepted" {
 			row["status"] = "pending"
 		}
-		booking, err := bookingDocument(r.Booking)
+		booking, err := w.bookingDocument(r.Booking)
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +104,7 @@ func normalizedRequests(rows []*shared.AssetMemberRequest) (bson.A, error) {
 }
 
 // Card writes preserve the editor-only fields of existing assets.
-func assetDocument(ctx context.Context, db *mongo.Database, owner string, profile, current bson.M, q *dto.AssetWrite, full bool) (bson.M, error) {
+func (w AssetLifecycleWork) assetDocument(ctx context.Context, db *mongo.Database, owner string, profile, current bson.M, q *dto.AssetWrite, full bool) (bson.M, error) {
 	if q == nil || owner == "" {
 		return nil, nil
 	}
@@ -121,7 +128,7 @@ func assetDocument(ctx context.Context, db *mongo.Database, owner string, profil
 	if syncKey == "" {
 		syncKey = "asset:" + id
 	}
-	requests, err := normalizedRequests(q.Requests)
+	requests, err := w.normalizedRequests(q.Requests)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +148,7 @@ func assetDocument(ctx context.Context, db *mongo.Database, owner string, profil
 		patch["policies"] = assetPolicies(q.Policies)
 		patch["pricing"] = nil
 		if q.Pricing != nil {
-			patch["pricing"], err = shared.Document(q.Pricing)
+			patch["pricing"], err = w.document(q.Pricing)
 			if err != nil {
 				return nil, err
 			}

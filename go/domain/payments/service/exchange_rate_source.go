@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -25,7 +26,11 @@ func ValidExchangeSource(raw string, demo bool) bool {
 		return true
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "# \\") {
+	return err == nil && validExchangeURL(u, raw, demo)
+}
+
+func validExchangeURL(u *url.URL, raw string, demo bool) bool {
+	if u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "# \\") {
 		return false
 	}
 	restricted, dev := exchangeHosts(u, demo)
@@ -54,22 +59,29 @@ var invalidExchange = errors.New("invalid exchange-rate source")
 
 const exchangeLimit = 1 << 20
 
+type exchangeDial func(context.Context, string, string) (net.Conn, error)
+
 func fetchExchangeRates(ctx context.Context, raw string, demo bool) ([]bson.M, error) {
+	dialer := net.Dialer{Timeout: 3 * time.Second}
+	return fetchRates(ctx, raw, demo, net.DefaultResolver.LookupNetIP, dialer.DialContext, exchangeHTTP)
+}
+
+func exchangeHTTP(dial exchangeDial) http.RoundTripper {
+	return &http.Transport{DisableKeepAlives: true, DialContext: dial}
+}
+
+func fetchRates(ctx context.Context, raw string, demo bool, lookup func(context.Context, string, string) ([]netip.Addr, error), dial exchangeDial, transport func(exchangeDial) http.RoundTripper) ([]bson.M, error) {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || !ValidExchangeSource(raw, demo) {
-		return nil, invalidExchange
-	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if err != nil {
-		return nil, err
+	if err != nil || !validExchangeURL(req.URL, raw, demo) {
+		return nil, invalidExchange
 	}
-	dialer := net.Dialer{Timeout: 3 * time.Second}
-	transport := &http.Transport{DisableKeepAlives: true, DialContext: dialer.DialContext}
+	connect := dial
 	if _, dev := exchangeHosts(req.URL, demo); !dev {
 		// Resolve once. Dial only addresses that passed the public address check.
-		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", req.URL.Hostname())
+		ips, err := lookup(ctx, "ip", req.URL.Hostname())
 		if err != nil || len(ips) == 0 {
 			return nil, invalidExchange
 		}
@@ -78,14 +90,14 @@ func fetchExchangeRates(ctx context.Context, raw string, demo bool) ([]bson.M, e
 				return nil, invalidExchange
 			}
 		}
-		transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		connect = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			_, port, err := net.SplitHostPort(addr)
 			if err != nil {
 				return nil, err
 			}
 			for _, ip := range ips {
 				var conn net.Conn
-				conn, err = dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+				conn, err = dial(ctx, network, net.JoinHostPort(ip.String(), port))
 				if err == nil {
 					return conn, nil
 				}
@@ -93,7 +105,7 @@ func fetchExchangeRates(ctx context.Context, raw string, demo bool) ([]bson.M, e
 			return nil, err
 		}
 	}
-	client := http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{Transport: transport(connect), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -206,7 +218,7 @@ func parseExchangeRates(data []byte, host string, now time.Time) ([]bson.M, erro
 			depth--
 		}
 	}
-	if depth != 0 || len(rows) == 0 {
+	if len(rows) == 0 {
 		return nil, invalidExchange
 	}
 	return rows, nil

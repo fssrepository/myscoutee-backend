@@ -2,8 +2,9 @@ package transport
 
 import (
 	"encoding/json"
+	"github.com/fssrepository/myscoutee-backend/go/internal/testhttp"
 	"net/http"
-	"net/http/httptest"
+
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 
 func TestPaymentWakeupSendsOnlyActiveScopeAndRequiresReceipt(t *testing.T) {
 	group := "fixture"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := testhttp.Handler(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if r.Method != "POST" || r.Header.Get(support.ModeHeader) != "DEMO" || json.NewDecoder(r.Body).Decode(&body) != nil {
 			w.WriteHeader(400)
@@ -41,12 +42,12 @@ func TestPaymentWakeupSendsOnlyActiveScopeAndRequiresReceipt(t *testing.T) {
 		default:
 			w.WriteHeader(404)
 		}
-	}))
-	defer server.Close()
-	client, err := support.NewClient(server.URL, strings.Repeat("x", 43), true, time.Second, time.Second)
+	})
+	client, err := support.NewClient("https://service.test", strings.Repeat("x", 43), true, time.Second, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
+	client = client.WithTransport(handler)
 	defer client.Close()
 	for _, tc := range []struct {
 		id, uid, now string

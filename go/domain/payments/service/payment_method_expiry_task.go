@@ -17,7 +17,7 @@ import (
 const expiryRule = "payment-method-expiry"
 const expiryActor = "payment-method-expiry-task"
 
-func WatchCardExpiry(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
+func WatchCardExpiry(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
 	stream.Watch(changes.Subscription{Name: expiryRule, Collections: []string{cards, "notificationRuleConfigs"}, Fields: []string{"expiryKey", "status", "expiredNotifiedAtIso", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) { return RunCardExpiry(ctx, registry, outbox) }})
 }
 

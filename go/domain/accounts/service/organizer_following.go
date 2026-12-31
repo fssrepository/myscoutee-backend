@@ -159,14 +159,17 @@ func RefreshForOrganizers(ctx context.Context, db *mongo.Database, ids []string)
 	return nil
 }
 
-func FollowedMembers(ctx context.Context, db *mongo.Database, user bson.M) ([]bson.M, error) {
+func FollowedMembers(ctx context.Context, db *mongo.Database, user bson.M, selected ...string) ([]bson.M, error) {
 	ids := accounts.ProfileStrings(doc(user["following"])["organizerIds"])
 	out := []bson.M{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	filter := bson.M{"$and": bson.A{accounts.VisiblePeerFilter(user), bson.M{"userId": bson.M{"$in": ids}}}}
-	rows, err := store.Find[bson.M](ctx, db.Collection("users"), filter, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": 1}))
+	if len(selected) > 0 {
+		filter["userId"] = bson.M{"$in": selected}
+	}
+	rows, err := store.Find[bson.M](ctx, db.Collection("users"), filter, options.Find().SetProjection(bson.M{"userId": 1, "name": 1, "initials": 1, "gender": 1, "city": 1, "images": bson.M{"$slice": 1}}))
 	if err != nil {
 		return nil, err
 	}

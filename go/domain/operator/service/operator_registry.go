@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	tokens "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/service"
 	"github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -24,12 +24,37 @@ import (
 
 const settingsID = "deployment-registry"
 
+type enrollmentClient interface {
+	Inspect(context.Context) (*registry.Inspection, error)
+	Enroll(context.Context, *registry.Signer, bool) (*registry.Enrollment, error)
+	Close()
+}
+
+type registrationOps struct {
+	client     func(config.Registry) (enrollmentClient, error)
+	observe    func(config.Registry) (string, *registry.Signer)
+	initialize func(config.Registry) (*registry.Signer, error)
+	inspect    func(config.Registry) (string, string)
+}
+
+func (s OperatorRegistry) registration() registrationOps {
+	if s.enrollment != nil {
+		return *s.enrollment
+	}
+	return registrationOps{
+		client:  func(c config.Registry) (enrollmentClient, error) { return registry.NewClient(c) },
+		observe: registry.ObserveNode, initialize: registry.InitializeNode, inspect: registry.InspectNode,
+	}
+}
+
 type OperatorRegistry struct {
-	DB     *mongo.Database
-	Actor  string
-	Config config.Registry
-	Labels *localization.Cache
-	Accept string
+	enrollment  *registrationOps
+	openNetwork func(config.Registry, string) (operatorNetwork, error)
+	DB          *mongo.Database
+	Actor       string
+	Config      config.Registry
+	Labels      *localization.Cache
+	Accept      string
 }
 type RegistryRequest struct {
 	BaseURL               string `json:"baseUrl"`
@@ -156,7 +181,7 @@ func (s OperatorRegistry) runtime(base, scope, fingerprint string, confirmed boo
 }
 
 func (s OperatorRegistry) inspectLive(ctx context.Context, base, scope, fingerprint string) (bson.M, int) {
-	client, err := registry.NewClient(s.runtime(base, scope, fingerprint, false))
+	client, err := s.registration().client(s.runtime(base, scope, fingerprint, false))
 	if err != nil {
 		return nil, 502
 	}
@@ -277,7 +302,7 @@ func (s OperatorRegistry) status(ctx context.Context, r bson.M) (bson.M, int) {
 	if s.Config.Demo {
 		mode = "DEMO"
 	}
-	state, _ := registry.InspectNode(s.Config)
+	state, _ := s.registration().inspect(s.Config)
 	response := bson.M{"mode": mode, "lifecycle": cmp.Or(mapper.Text(r, "lifecycle"), "UNCONFIGURED"), "enabled": r["enabled"] == true, "simulation": false, "registryOptions": list, "candidateDefaults": defaults, "nodeIdentity": bson.M{"state": state, "initializedAt": nested(r, "nodeIdentity")["initializedAt"]}, "audit": fields(nested(r, "audit"), "createdAt", "updatedAt", "lastAttemptAt", "lastSuccessAt", "disabledAt", "updatedBy"), "draftInspection": nil, "selection": nil, "enrollment": nil, "lastError": nil}
 	if draft := nested(r, "draftInspection"); draft != nil {
 		response["draftInspection"] = fields(draft, "baseUrl", "registryScope", "inspectedAt", "expiresAt")
@@ -325,7 +350,8 @@ func (s OperatorRegistry) synchronize(ctx context.Context, row bson.M) (*registr
 	if code := s.save(ctx, row, now); code != 200 {
 		return nil, code
 	}
-	state, node := registry.ObserveNode(c)
+	ops := s.registration()
+	state, node := ops.observe(c)
 	switch state {
 	case "INCOMPLETE":
 		return s.fail(ctx, row, "NODE_IDENTITY_INCOMPLETE")
@@ -334,7 +360,7 @@ func (s OperatorRegistry) synchronize(ctx context.Context, row bson.M) (*registr
 			return s.fail(ctx, row, "NODE_IDENTITY_MISSING")
 		}
 		var err error
-		node, err = registry.InitializeNode(c)
+		node, err = ops.initialize(c)
 		if err != nil {
 			return s.fail(ctx, row, "NODE_IDENTITY_INVALID")
 		}
@@ -349,7 +375,7 @@ func (s OperatorRegistry) synchronize(ctx context.Context, row bson.M) (*registr
 			return nil, code
 		}
 	}
-	client, err := registry.NewClient(c)
+	client, err := ops.client(c)
 	if err != nil {
 		return s.fail(ctx, row, "REGISTRY_UNAVAILABLE")
 	}
@@ -448,7 +474,7 @@ func (s OperatorRegistry) Disconnect(ctx context.Context) (bson.M, int) {
 		return nil, code
 	}
 	now := time.Now()
-	var archive *registry.BindingArchive
+	var restore func() error
 	var entry bson.M
 	upserts := []bson.M{}
 	removed := []string{}
@@ -485,10 +511,11 @@ func (s OperatorRegistry) Disconnect(ctx context.Context) (bson.M, int) {
 			}
 		}
 		removed = append(removed, id)
-		archive, err = n.Archive(receipt, util.ISO(now), s.Actor)
+		archive, err := n.Archive(receipt, util.ISO(now), s.Actor)
 		if err != nil {
 			return nil, 500
 		}
+		restore = archive.Restore
 		// A closed HTTP request must not interrupt the MongoDB update after archival.
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), s.Config.RequestTimeout)
@@ -496,26 +523,8 @@ func (s OperatorRegistry) Disconnect(ctx context.Context) (bson.M, int) {
 	} else if row["enrollment"] != nil || row["registrationRequest"] != nil || row["lifecycle"] == "REGISTERED" || row["lifecycle"] == "REGISTERING" || row["lifecycle"] == "ERROR" {
 		return nil, 409
 	}
-	row["enabled"], row["lifecycle"] = false, "UNCONFIGURED"
-	for _, key := range []string{"draftInspection", "selection", "registrationRequest", "enrollment", "lastError"} {
-		delete(row, key)
-	}
-	audit := nested(row, "audit")
-	if audit == nil {
-		audit = bson.M{}
-		row["audit"] = audit
-	}
-	audit["disabledAt"], audit["disabledBy"] = util.ISO(now), s.Actor
-	if code = s.save(ctx, row, now); code != 200 {
-		if archive != nil && archive.Restore() != nil {
-			return nil, 500
-		}
+	if code := s.saveDisconnect(ctx, row, now, restore); code != 200 {
 		return nil, code
-	}
-	if archive != nil {
-		if _, err := s.DB.Collection(claimCollection).DeleteOne(ctx, bson.M{"_id": claimID}); err != nil {
-			return nil, 503
-		}
 	}
 	delta := 0
 	if entry == nil && len(removed) > 0 {
@@ -526,4 +535,29 @@ func (s OperatorRegistry) Disconnect(ctx context.Context) (bson.M, int) {
 		return nil, code
 	}
 	return bson.M{"status": status, "leaderboardEntry": entry, "leaderboardUpserts": upserts, "removedLeaderboardEntryIds": removed, "leaderboardTotalDelta": delta, "created": false}, 200
+}
+
+func (s OperatorRegistry) saveDisconnect(ctx context.Context, row bson.M, now time.Time, restore func() error) int {
+	row["enabled"], row["lifecycle"] = false, "UNCONFIGURED"
+	for _, key := range []string{"draftInspection", "selection", "registrationRequest", "enrollment", "lastError"} {
+		delete(row, key)
+	}
+	audit := nested(row, "audit")
+	if audit == nil {
+		audit = bson.M{}
+		row["audit"] = audit
+	}
+	audit["disabledAt"], audit["disabledBy"] = util.ISO(now), s.Actor
+	if code := s.save(ctx, row, now); code != 200 {
+		if restore != nil && restore() != nil {
+			return 500
+		}
+		return code
+	}
+	if restore != nil {
+		if _, err := s.DB.Collection(claimCollection).DeleteOne(ctx, bson.M{"_id": claimID}); err != nil {
+			return 503
+		}
+	}
+	return 200
 }

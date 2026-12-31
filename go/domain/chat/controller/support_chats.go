@@ -4,15 +4,19 @@ import (
 	"encoding/json"
 	"net/http"
 
+	support "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
-	support "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 )
 
 func RegisterSupport(mux *http.ServeMux, auth *auth.Auth, state chat.ChatState) {
-	mux.HandleFunc("POST /activities/chats/{chatId}/support-case", auth.Require(func(w http.ResponseWriter, r *http.Request, a service.Accounts, p *service.Principal) {
+	mux.HandleFunc("POST /activities/chats/{chatId}/support-case", auth.Require(supportCase(state)))
+}
+
+func supportCase(state chat.ChatState) auth.AuthHandler {
+	return func(w http.ResponseWriter, r *http.Request, a service.Accounts, p *service.Principal) {
 		var req struct {
 			UserID *string `json:"userId"`
 			Action string  `json:"action"`
@@ -31,5 +35,5 @@ func RegisterSupport(mux *http.ServeMux, auth *auth.Auth, state chat.ChatState) 
 			return
 		}
 		bootstrap.JSON(w, 200, result)
-	}))
+	}
 }

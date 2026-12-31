@@ -16,13 +16,13 @@ import (
 
 // Read the deployed index, including its hashed scripts, from the private
 // nginx listener. Never forward a browser's host, cookies or credentials.
-func landingShell(ctx context.Context) (string, error) {
+func (l Landing) landingShell(ctx context.Context) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, os.Getenv("MYSCOUTEE_LANDING_SHELL_URL"), nil)
 	if err != nil {
 		return "", err
 	}
 	req.Host = "landing-shell"
-	client := http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := http.Client{Transport: l.shellTransport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -73,7 +73,7 @@ func (l Landing) page(db *mongo.Database) http.HandlerFunc {
 			http.Error(w, http.StatusText(code), code)
 			return
 		}
-		shell, err := landingShell(r.Context())
+		shell, err := l.landingShell(r.Context())
 		if err != nil {
 			w.WriteHeader(503)
 			return

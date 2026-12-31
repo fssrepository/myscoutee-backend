@@ -1,11 +1,12 @@
 package document
 
 type EventExploreFilters struct {
-	FriendsOnly   bool   `json:"friendsOnly" bson:"friendsOnly"`
-	OpenSpotsOnly bool   `json:"openSpotsOnly" bson:"openSpotsOnly"`
-	Topic         string `json:"topic" bson:"topic"`
-	Mode          string `json:"mode" bson:"mode"`
-	FollowedOnly  bool   `json:"followedOnly" bson:"followedOnly"`
+	FollowedOrganizerIDs []string `json:"followedOrganizerIds,omitempty" bson:"followedOrganizerIds,omitempty"`
+	FriendsOnly          bool     `json:"friendsOnly" bson:"friendsOnly"`
+	OpenSpotsOnly        bool     `json:"openSpotsOnly" bson:"openSpotsOnly"`
+	Topic                string   `json:"topic" bson:"topic"`
+	Mode                 string   `json:"mode" bson:"mode"`
+	FollowedOnly         bool     `json:"followedOnly" bson:"followedOnly"`
 }
 
 type UserPageFilterPreferences struct {

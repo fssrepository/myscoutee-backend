@@ -3,11 +3,11 @@ package service
 import (
 	"cmp"
 	"context"
+	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
-	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/assets/dto"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -84,7 +84,7 @@ func (w AssetLifecycleWork) saveAsset(ctx context.Context, user bson.M, q dto.As
 	profile := profiles[owner]
 	var patch bson.M
 	if full && editor != nil {
-		patch, err = assetDocument(ctx, db, owner, profile, before, editor, true)
+		patch, err = w.assetDocument(ctx, db, owner, profile, before, editor, true)
 		if err != nil {
 			return nil, 503
 		}
@@ -92,7 +92,7 @@ func (w AssetLifecycleWork) saveAsset(ctx context.Context, user bson.M, q dto.As
 			return nil, 200
 		}
 	} else {
-		requests, err := normalizedRequests(q.Requests)
+		requests, err := w.normalizedRequests(q.Requests)
 		if err != nil {
 			return nil, 400
 		}

@@ -9,9 +9,9 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/mapper"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 )
 
 func Admit(ctx context.Context, db *mongo.Database, group, account bson.M) error {
@@ -74,8 +74,7 @@ func Workspace(ctx context.Context, db *mongo.Database, account, id string) (bso
 	if group == nil {
 		return nil, nil, nil, 404
 	}
-	kind, _ := (*group)["groupType"].(string)
-	if !groups.EnabledTypes(db).Allows(kind) {
+	if kind, _ := (*group)["groupType"].(string); kind != "" && !slices.Contains(groups.AllTypes, kind) {
 		return nil, nil, nil, 404
 	}
 	policy, _ := (*group)["policy"].(bson.M)

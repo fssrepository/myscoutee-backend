@@ -5,10 +5,12 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	"go.mongodb.org/mongo-driver/v2/bson"
+
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
 func pageFilters(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
@@ -33,6 +35,18 @@ func pageFilters(w http.ResponseWriter, r *http.Request, a account.Accounts, p *
 	} else if err != nil {
 		w.WriteHeader(503)
 	} else if result != nil {
-		bootstrap.JSON(w, 200, result)
+		var organizers []bson.M
+		if len(result.FollowedOrganizerIDs) > 0 {
+			organizers, err = service.FollowedMembers(r.Context(), a.DB, p.User, result.FollowedOrganizerIDs...)
+			if err != nil {
+				w.WriteHeader(503)
+				return
+			}
+			result.FollowedOrganizerIDs = nil
+		}
+		bootstrap.JSON(w, 200, struct {
+			*document.EventExploreFilters
+			Organizers []bson.M `json:"followedOrganizers,omitempty"`
+		}{result, organizers})
 	}
 }

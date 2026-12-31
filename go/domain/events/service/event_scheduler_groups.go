@@ -143,7 +143,7 @@ func assignmentTargets(ctx context.Context, db *mongo.Database, event, stage bso
 		if hi <= 0 {
 			hi = accounts.Count(stage["tournamentGroupCapacityMax"])
 		}
-		if g.ID == "" || lo <= 0 || hi <= 0 {
+		if lo <= 0 || hi <= 0 {
 			return nil, nil
 		}
 		key := owner(id, sub, g.ID) + round
@@ -455,9 +455,7 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 				if totals != nil {
 					totals.plans++
 					for _, member := range a.Members {
-						if id := strings.TrimSpace(member); id != "" {
-							totals.users[id] = true
-						}
+						totals.users[member] = true
 					}
 				}
 				if a.Changed && len(a.Members) > 0 {

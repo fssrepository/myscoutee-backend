@@ -210,6 +210,7 @@ func applyJoin(ctx context.Context, db *mongo.Database, user, event bson.M, outb
 		}
 		if joinAtCapacity(event, rows, uid) {
 			accept, kind = false, "waitlist"
+			decision.kind = kind
 		}
 	}
 	now := util.ISO(time.Now())
@@ -518,6 +519,7 @@ func (plan *JoinPlan) Apply(ctx context.Context, db *mongo.Database, user bson.M
 	source, slot := memberText(plan.Event, "sourceId"), memberText(plan.Slot, "sourceId")
 	event := plan.Event
 	var changed, accepted, sourceChanged bool
+	reason := plan.Kind
 	for _, record := range []bson.M{plan.Event, plan.Slot} {
 		if record == nil {
 			continue
@@ -528,7 +530,7 @@ func (plan *JoinPlan) Apply(ctx context.Context, db *mongo.Database, user bson.M
 		if code != 200 {
 			return nil, code
 		}
-		changed, accepted = applied, decision.accepted
+		changed, accepted, reason = applied, decision.accepted, decision.kind
 		result.Promoted = append(result.Promoted, decision.promoted...)
 		id := memberText(record, "sourceId")
 		if applied {
@@ -555,7 +557,7 @@ func (plan *JoinPlan) Apply(ctx context.Context, db *mongo.Database, user bson.M
 			return nil, 503
 		}
 	}
-	state, reason := "pending", plan.Kind
+	state := "pending"
 	if accepted {
 		state, reason = "accepted", ""
 		result.Booking = event

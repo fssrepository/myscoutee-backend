@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	scope "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
+	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	scope "github.com/fssrepository/myscoutee-backend/go/domain/platform/api"
-	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -28,7 +28,9 @@ const failedLabel = "admin.jobs.run.detail.affinity.failed"
 
 type RecomputeWorker struct{ platform.ModelStatus }
 
-func (w RecomputeWorker) Start(ctx context.Context, stream *changes.Changes, registry *jobs.NotificationRuleRegistry, labels *localization.Cache) {
+type recomputeStream interface{ Watch(changes.Subscription) }
+
+func (w RecomputeWorker) Start(ctx context.Context, stream recomputeStream, registry *jobs.NotificationRuleRegistry, labels *localization.Cache) {
 	if strings.EqualFold(os.Getenv("AFFINITY_RECOMPUTE_ENABLED"), "false") {
 		return
 	}

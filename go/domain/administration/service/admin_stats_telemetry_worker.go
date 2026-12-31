@@ -23,7 +23,13 @@ type telemetryCursor struct {
 	derived, queues uint64
 	day             string
 }
+type telemetryStream interface {
+	ReadPayloads(context.Context, map[string]string, int, time.Duration) (map[string][]redis.StreamRecord, error)
+	DeleteRecords(context.Context, string, []string) error
+}
+
 type telemetryWorker struct {
+	stream          telemetryStream
 	registry        *jobs.NotificationRuleRegistry
 	labels          *localization.Cache
 	settings        config.Stats
@@ -32,19 +38,23 @@ type telemetryWorker struct {
 }
 
 func WatchTelemetry(ctx context.Context, changeset *changes.Changes, registry *jobs.NotificationRuleRegistry, labels *localization.Cache) {
-	settings := config.TelemetrySettings()
+	startTelemetry(ctx, changeset, registry, labels, config.TelemetrySettings())
+}
+
+func telemetrySubscription(name string, collections, fields []string, revision *atomic.Uint64) changes.Subscription {
+	dirty := func() { revision.Add(1) }
+	return changes.Subscription{Name: name, Collections: collections, Fields: fields, BeforeWakeup: dirty, Disconnect: dirty, Run: func(context.Context) (time.Time, error) { return time.Time{}, nil }}
+}
+
+func startTelemetry(ctx context.Context, changeset *changes.Changes, registry *jobs.NotificationRuleRegistry, labels *localization.Cache, settings config.Stats) {
 	if !settings.Enabled {
 		return
 	}
-	worker := &telemetryWorker{registry: registry, labels: labels, settings: settings, cursors: map[string]*telemetryCursor{}}
-	watch := func(name string, collections, fields []string, revision *atomic.Uint64) {
-		dirty := func() { revision.Add(1) }
-		changeset.Watch(changes.Subscription{Name: name, Collections: collections, Fields: fields, BeforeWakeup: dirty, Disconnect: dirty, Run: func(context.Context) (time.Time, error) { return time.Time{}, nil }})
-	}
+	worker := &telemetryWorker{registry: registry, stream: registry.Redis, labels: labels, settings: settings, cursors: map[string]*telemetryCursor{}}
 	// Other domains send their revisions through adminWorkerSignals.
-	watch("admin-stat-inputs", []string{"users"}, nil, &worker.derived)
-	watch("admin-derived-signals", []string{"adminWorkerSignals"}, []string{"derivedRevision"}, &worker.derived)
-	watch("admin-queue-inputs", []string{"adminWorkerSignals"}, []string{"queuesRevision"}, &worker.queues)
+	changeset.Watch(telemetrySubscription("admin-stat-inputs", []string{"users"}, nil, &worker.derived))
+	changeset.Watch(telemetrySubscription("admin-derived-signals", []string{"adminWorkerSignals"}, []string{"derivedRevision"}, &worker.derived))
+	changeset.Watch(telemetrySubscription("admin-queue-inputs", []string{"adminWorkerSignals"}, []string{"queuesRevision"}, &worker.queues))
 	window := time.Minute
 	if n, err := strconv.Atoi(os.Getenv("ADMIN_STATS_TELEMETRY_WINDOW_MS")); err == nil && n > 0 {
 		window = time.Duration(n) * time.Millisecond
@@ -80,7 +90,7 @@ func (w *telemetryWorker) run(ctx context.Context, window time.Duration) {
 				}
 				break
 			}
-			batches, err := w.registry.Redis.ReadPayloads(ctx, offsets, w.settings.MaxBatchSize, min(remaining, 30*time.Second))
+			batches, err := w.stream.ReadPayloads(ctx, offsets, w.settings.MaxBatchSize, min(remaining, 30*time.Second))
 			if err != nil {
 				if !unavailable && ctx.Err() == nil {
 					log.Print("Admin telemetry Redis reader unavailable, retrying")
@@ -154,7 +164,7 @@ func (w *telemetryWorker) pass(ctx context.Context, job jobs.JobRule, key string
 		for i, r := range c.pending {
 			ids[i] = r.ID
 		}
-		if err := w.registry.Redis.DeleteRecords(ctx, key, ids); err != nil {
+		if err := w.stream.DeleteRecords(ctx, key, ids); err != nil {
 			_, _ = run.Finish(ctx, 0, "failed", labels["admin.jobs.run.detail.telemetry.failed"])
 			return err
 		}

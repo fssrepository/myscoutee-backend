@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -74,7 +74,7 @@ func reportLong(item bson.M, key string) int64 {
 	}
 	return -1
 }
-func validReport(n *registry.Network, item bson.M) bool {
+func validReport(n operatorNetwork, item bson.M) bool {
 	revision := reportLong(item, "revision")
 	prev := mapper.Text(item, "supersedesBatchId")
 	switch item["status"] {
@@ -302,7 +302,7 @@ func (s OperatorRegistry) SynchronizeMeasurements(ctx context.Context, force boo
 	return s.syncStatus("READY", "SYNCHRONIZED", totals)
 }
 
-func (s OperatorRegistry) pendingReports(ctx context.Context, n *registry.Network, coll string, force bool, limit int, deliver func(bson.M) error) error {
+func (s OperatorRegistry) pendingReports(ctx context.Context, n operatorNetwork, coll string, force bool, limit int, deliver func(bson.M) error) error {
 	cur, err := s.DB.Collection(coll).Find(ctx, bson.M{"deploymentId": n.DeploymentID(), "status": "PENDING"}, options.Find().SetSort(bson.D{{Key: "period", Value: 1}, {Key: "revision", Value: 1}}).SetBatchSize(int32(min(limit, 100))))
 	if err != nil {
 		return err
@@ -333,7 +333,7 @@ func (s OperatorRegistry) pendingReports(ctx context.Context, n *registry.Networ
 	return nil
 }
 
-func (s OperatorRegistry) countReports(ctx context.Context, n *registry.Network, coll string, t *syncTotals) error {
+func (s OperatorRegistry) countReports(ctx context.Context, n operatorNetwork, coll string, t *syncTotals) error {
 	c := s.DB.Collection(coll)
 	var err error
 	t.pending, err = c.CountDocuments(ctx, bson.M{"deploymentId": n.DeploymentID(), "status": "PENDING"})
@@ -354,7 +354,7 @@ func retryableStatus(status int) bool {
 	return status == 0 || status == 408 || status == 425 || status == 429 || status >= 500
 }
 
-func (s OperatorRegistry) measurementFailure(ctx context.Context, n *registry.Network, item bson.M, err error) error {
+func (s OperatorRegistry) measurementFailure(ctx context.Context, n operatorNetwork, item bson.M, err error) error {
 	var stored bson.M
 	if e := s.DB.Collection(mauCollection).FindOne(ctx, bson.M{"_id": item["_id"], "deploymentId": n.DeploymentID()}).Decode(&stored); e != nil {
 		return e
@@ -374,9 +374,9 @@ func (s OperatorRegistry) measurementFailure(ctx context.Context, n *registry.Ne
 		retry = true
 		code = "MEASUREMENT_PERSISTENCE_RETRY"
 	}
-	return s.recordReportFailure(ctx, n, mauCollection, stored, code, retry)
+	return s.recordReportFailure(ctx, mauCollection, stored, code, retry)
 }
-func (s OperatorRegistry) recordReportFailure(ctx context.Context, n *registry.Network, coll string, stored bson.M, code string, retry bool) error {
+func (s OperatorRegistry) recordReportFailure(ctx context.Context, coll string, stored bson.M, code string, retry bool) error {
 	label := "operator.reporting.rejected"
 	if retry {
 		label = "operator.reporting.retry"
@@ -386,7 +386,7 @@ func (s OperatorRegistry) recordReportFailure(ctx context.Context, n *registry.N
 	stored["lastFailure"] = bson.M{"code": code, "message": message, "at": util.ISO(now), "retryable": retry}
 	stored["updatedAt"] = util.ISO(now)
 	if retry {
-		stored["nextRetryAt"] = util.ISO(now.Add(retryDelay(n.Config.RetryDelay, reportLong(stored, "attemptCount"))))
+		stored["nextRetryAt"] = util.ISO(now.Add(retryDelay(s.Config.RetryDelay, reportLong(stored, "attemptCount"))))
 	} else {
 		stored["status"] = "BLOCKED"
 		delete(stored, "nextRetryAt")

@@ -9,21 +9,20 @@ import (
 	"strconv"
 	"strings"
 
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-func RegisterParams(mux *http.ServeMux, authn *auth.Auth, labels map[*mongo.Database]*localization.Cache, client redis.Client) {
+func RegisterParams(mux *http.ServeMux, authn adminAuth, labels map[*mongo.Database]*localization.Cache, client redis.Client) {
 	handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		var q dto.AdminParamsRequest
 		action := ""

@@ -4,14 +4,14 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"maps"
@@ -243,7 +243,7 @@ func (a *EventAction) stageSlot(ctx context.Context, db *mongo.Database, slot st
 	for _, order := range []string{"upcoming", "past"} {
 		query, _ := mapper.NewSlotQuery(dto.EventSubEventsQuery{View: "day", Order: order, RangeStart: day, RangeEnd: day}, now)
 		for _, candidate := range query.Page(a.ID, parent).Slots {
-			if candidate.ID == slot || candidate.SlotSourceID != nil && *candidate.SlotSourceID == slot {
+			if candidate.ID == slot {
 				return mapper.StageRecords(candidate.SubEventItems)
 			}
 		}
@@ -321,6 +321,10 @@ func stageGroupCount(event, stage bson.M) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	return countStageGroups(event, stages, stage), nil
+}
+
+func countStageGroups(event bson.M, stages bson.A, stage bson.M) int {
 	if len(stages) == 0 {
 		stages = bson.A{stage}
 	}
@@ -330,13 +334,13 @@ func stageGroupCount(event, stage bson.M) (int, error) {
 		row, _ := v.(bson.M)
 		groups := algorithm.CountForIncoming(int32(accounts.Count(row["tournamentGroupCapacityMin"])), int32(accounts.Count(row["tournamentGroupCapacityMax"])), incoming, int32(accounts.Count(row["capacityMax"])))
 		if id != "" && memberText(row, "id") == id {
-			return int(groups), nil
+			return int(groups)
 		}
 		if groups > 0 && document.IsTournamentStage(row) {
 			incoming = groups * int32(accounts.Count(row["tournamentAdvancePerGroup"]))
 		}
 	}
-	return 0, nil
+	return 0
 }
 
 func runtimeGroupCount(ctx context.Context, db *mongo.Database, runtime bson.M, stage string, automatic int) (int, error) {

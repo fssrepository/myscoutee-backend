@@ -1,18 +1,19 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
+	"go.mongodb.org/mongo-driver/v2/bson"
 	"net/http"
 	"strconv"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-func RegisterMethods(mux *http.ServeMux, a *auth.Auth, demo *mongo.Database) {
+func RegisterMethods(mux *http.ServeMux, a paymentAuth, demo *mongo.Database) {
 	handle := func(route string, handler func(http.ResponseWriter, *http.Request, account.Accounts, *account.Principal, string)) {
 		mux.HandleFunc(route, a.Require(func(w http.ResponseWriter, r *http.Request, ac account.Accounts, p *account.Principal) {
 			uid, _ := p.User["userId"].(string)
@@ -25,7 +26,7 @@ func RegisterMethods(mux *http.ServeMux, a *auth.Auth, demo *mongo.Database) {
 	}
 	handle("GET /payment-methods", listCards)
 	handle("POST /payment-methods/summary-currency", summaryCurrency)
-	handle("POST /payment-methods/registrations", beginRegistration(a))
+	handle("POST /payment-methods/registrations", beginRegistration(a, service.BeginRegistration))
 	mux.HandleFunc("GET /payment-methods/hosted", hostedPayment(a))
 	mux.HandleFunc("POST /payment-methods/hosted", hostedPayment(a))
 	handle("GET /payment-methods/history", history)
@@ -117,7 +118,7 @@ func summaryCurrency(w http.ResponseWriter, r *http.Request, a account.Accounts,
 	}
 	bootstrap.JSON(w, 200, req)
 }
-func beginRegistration(authn *auth.Auth) func(http.ResponseWriter, *http.Request, account.Accounts, *account.Principal, string) {
+func beginRegistration(authn paymentAuth, begin func(context.Context, *mongo.Database, string, bool, string, string, string) (bson.M, *service.PaymentError)) func(http.ResponseWriter, *http.Request, account.Accounts, *account.Principal, string) {
 	return func(w http.ResponseWriter, r *http.Request, a account.Accounts, _ *account.Principal, uid string) {
 		var req struct {
 			Provider string `json:"provider"`
@@ -133,7 +134,7 @@ func beginRegistration(authn *auth.Auth) func(http.ResponseWriter, *http.Request
 				title = *label
 			}
 		}
-		result, failure := service.BeginRegistration(r.Context(), a.DB, uid, a.Demo, req.Provider, req.Replaces, title)
+		result, failure := begin(r.Context(), a.DB, uid, a.Demo, req.Provider, req.Replaces, title)
 		if failure != nil {
 			paymentFailure(w, failure)
 			return

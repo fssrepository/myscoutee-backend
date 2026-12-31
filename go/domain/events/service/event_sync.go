@@ -3,9 +3,9 @@ package service
 import (
 	"cmp"
 	"context"
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	"maps"
 	"reflect"
 	"slices"
@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
+	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	policy "github.com/fssrepository/myscoutee-base/server/go/domain/access/security"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/mapper"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -680,10 +680,7 @@ func (s *EventSync) RefreshGroupCounts(ctx context.Context, db *mongo.Database) 
 			if memberText(stage, "id") != sub {
 				continue
 			}
-			automatic, err := stageGroupCount(event, stage)
-			if err != nil {
-				return err
-			}
+			automatic := countStageGroups(event, stages, stage)
 			total := totalGroupCount(sub, automatic, manual[memberID(r)])
 			if r["groupsCount"] == nil || mapper.ListNumber(r, "groupsCount") != float64(total) {
 				patch := bson.M{"groupsCount": total, "updatedUser": s.Actor, "updatedDate": now}

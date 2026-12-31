@@ -1,16 +1,23 @@
 package controller
 
 import (
+	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )
 
-func RegisterStats(mux *http.ServeMux, authn *auth.Auth, labels map[*mongo.Database]*localization.Cache) {
+type adminAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+	RequestMessage(*mongo.Database, *http.Request, string) *string
+}
+
+var _ adminAuth = (*auth.Auth)(nil)
+
+func RegisterStats(mux *http.ServeMux, authn adminAuth, labels map[*mongo.Database]*localization.Cache) {
 	handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		ctx := r.Context()
 		q := r.URL.Query()

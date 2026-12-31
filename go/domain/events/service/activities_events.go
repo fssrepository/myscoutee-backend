@@ -61,14 +61,14 @@ func VisibleDetail(ctx context.Context, db *mongo.Database, user bson.M, id stri
 
 func LoadEventDetail(ctx context.Context, db *mongo.Database, user bson.M, id string) (*dto.EventDetail, error) {
 	row, admin, err := visibleRecord(ctx, db, user, id, true)
-	if row == nil || err != nil {
+	if err != nil || row == nil {
 		return nil, err
 	}
 	return mapDetail(row, admin)
 }
 func ModerationDetail(ctx context.Context, db *mongo.Database, id, owner string) (*dto.EventDetail, error) {
 	row, err := store.One[bson.M](db.Collection("events").FindOne(ctx, bson.M{"sourceId": id, "ownerUserId": owner}))
-	if row == nil || err != nil {
+	if err != nil || row == nil {
 		return nil, err
 	}
 	return mapDetail(*row, true)
@@ -252,10 +252,8 @@ func mainRuntimeSlot(ctx context.Context, db *mongo.Database, parent *dto.EventD
 	item.Description = new(field("description", parent.Subtitle))
 	item.Location = new(field("location", parent.Location))
 	item.CreatedByUserID = new(field("createdByUserId", parent.CreatorUserID))
-	if members != nil {
-		item.MembersAccepted = new(int32(accounts.Count(members["acceptedMembers"])))
-		item.MembersPending = new(int32(accounts.Count(members["pendingMembers"])))
-	}
+	item.MembersAccepted = new(int32(accounts.Count(members["acceptedMembers"])))
+	item.MembersPending = new(int32(accounts.Count(members["pendingMembers"])))
 	return &dto.EventSubEventsSlot{ID: id, ParentEventID: parent.ID, Title: item.Name, Timeframe: new(field("timeframe", parent.Timeframe)), StartAt: from, EndAt: to, SubEventItems: []shared.SubEventItem{item}}, nil
 }
 
@@ -364,7 +362,9 @@ func participantSlots(ctx context.Context, db *mongo.Database, slots []dto.Event
 			if item.GroupsCount != nil {
 				for n := range max(0, int(*item.GroupsCount)) {
 					number := strconv.Itoa(n + 1)
-					c.groups = append(c.groups, sub+":group:"+number, sub+"-group-"+number)
+					// Tournament rosters use the slot and stage prefix. Older rows use bare group IDs.
+					id, legacy := sub+":group:"+number, sub+"-group-"+number
+					c.groups = append(c.groups, groupOwner(owner, sub, id), groupOwner(owner, sub, legacy), id, legacy)
 				}
 			}
 		}

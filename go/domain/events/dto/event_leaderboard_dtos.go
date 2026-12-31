@@ -36,6 +36,11 @@ type EventTournamentResourceMetric struct {
 	CapacityMax int32 `json:"capacityMax"`
 }
 
+type EventTournamentStageSnapshot struct {
+	Groups      []EventTournamentGroup `json:"groups"`
+	Leaderboard *EventLeaderboardState `json:"leaderboard"`
+}
+
 type EventTournamentStage struct {
 	SubEventID      string                 `json:"subEventId"`
 	Title           string                 `json:"title"`

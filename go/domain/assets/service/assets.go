@@ -583,7 +583,7 @@ func QueryAssets(ctx context.Context, db *mongo.Database, user bson.M) ([]dto.As
 
 func ModerationDetail(ctx context.Context, db *mongo.Database, id string) (*dto.AssetDetail, error) {
 	row, err := store.One[bson.M](db.Collection("assets").FindOne(ctx, bson.M{"assetId": id}))
-	if row == nil || err != nil {
+	if err != nil || row == nil {
 		return nil, err
 	}
 	d, err := (&assetAudience{}).detail(*row, text(*row, "ownerUserId"), time.Now().UnixMilli())

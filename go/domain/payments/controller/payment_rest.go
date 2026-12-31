@@ -2,18 +2,24 @@ package controller
 
 import (
 	"encoding/json"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	local "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
 )
 
-func Register(mux *http.ServeMux, a *auth.Auth, labels map[*mongo.Database]*local.Cache) {
-	registerSimulator(mux, a)
+type paymentAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+	Select(*http.Request) account.Accounts
+	RequestMessage(*mongo.Database, *http.Request, string) *string
+}
+
+func Register(mux *http.ServeMux, a paymentAuth, labels map[*mongo.Database]*local.Cache) {
+	registerSimulator(mux, a, service.SimulatorAccess)
 	mux.HandleFunc("GET /activities/events/checkout/payment-audit", a.Require(paymentAudit))
 	mux.HandleFunc("POST /activities/events/checkout/authorize", a.Require(authorize))
 	mux.HandleFunc("POST /activities/events/pay", a.Require(pay))

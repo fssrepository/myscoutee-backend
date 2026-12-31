@@ -8,10 +8,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	profile "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
@@ -20,6 +16,9 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	devices "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -71,7 +70,7 @@ func Review(db *mongo.Database, demo, firebase bool, state devices.ChatState) se
 	}
 }
 
-func RegisterContentModeration(mux *http.ServeMux, authn *auth.Auth, chats devices.ChatState) {
+func RegisterContentModeration(mux *http.ServeMux, authn contentAuth, chats devices.ChatState) {
 	for _, prefix := range []string{"/admin/content-moderation", "/groups/{groupId}/content-moderation"} {
 		register := func(method, path string) {
 			mux.HandleFunc(method+" "+prefix+path, authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {

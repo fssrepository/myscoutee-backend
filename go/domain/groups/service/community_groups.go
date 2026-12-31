@@ -13,19 +13,13 @@ import (
 
 // A selector entry requires both a group profile and accepted membership.
 func Memberships(ctx context.Context, db *mongo.Database, profiles map[accounts.ProfileKey]bool) (map[string][]string, error) {
-	enabled := groupapi.EnabledTypes(db)
 	result := map[string][]string{}
-	if enabled.Allows("dating") {
-		for key := range profiles {
-			if key.Workspace == "" {
-				result[key.Account] = []string{"dating"}
-			}
-		}
-		if len(enabled) == 1 {
-			return result, nil
+	for key := range profiles {
+		if key.Workspace == "" {
+			result[key.Account] = []string{"dating"}
 		}
 	}
-	groups, err := db.Collection("communityGroups").Find(ctx, enabled.Filter(bson.M{"_id": bson.M{"$in": groupapi.BaseIDs}, "lifecycleStatus": bson.M{"$ne": "deleted"}, "policy.workspace": true}), options.Find().SetProjection(bson.M{"groupType": 1}))
+	groups, err := db.Collection("communityGroups").Find(ctx, bson.M{"_id": bson.M{"$in": groupapi.BaseIDs}, "lifecycleStatus": bson.M{"$ne": "deleted"}, "policy.workspace": true}, options.Find().SetProjection(bson.M{"groupType": 1}))
 	if err != nil {
 		return nil, err
 	}

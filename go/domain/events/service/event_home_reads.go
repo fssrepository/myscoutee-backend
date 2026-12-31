@@ -54,11 +54,7 @@ func ReportMembers(ctx context.Context, db *mongo.Database, eventID, actor, targ
 		}
 		user, _ := row["userId"].(string)
 		key, _ := row["syncKey"].(string)
-		id, _ := row["_id"].(string)
-		if oid, ok := row["_id"].(bson.ObjectID); ok {
-			id = oid.Hex()
-		}
-		result[user] = util.FirstNonBlank(key, id)
+		result[user] = util.FirstNonBlank(key, memberID(row))
 	}
 	return result, nil
 }

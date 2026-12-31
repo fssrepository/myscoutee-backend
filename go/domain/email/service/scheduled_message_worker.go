@@ -7,13 +7,13 @@ import (
 	"strconv"
 	"time"
 
+	accounts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
+	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	accounts "github.com/fssrepository/myscoutee-backend/go/domain/accounts/api"
-	feedback "github.com/fssrepository/myscoutee-backend/go/domain/feedback/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -63,9 +63,13 @@ func (messages messageLabels) detail(key string) string {
 	return messages["admin.jobs.run.detail.message."+key]
 }
 func (w MessageWorker) Watch(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
-	stream.Watch(changes.Subscription{Name: "scheduled-messages", Collections: []string{messageTasks, "notificationRuleConfigs"}, Fields: []string{"status", "suspended", "dueAtIso", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(w.messageSubscription(registry, outbox))
+}
+
+func (w MessageWorker) messageSubscription(registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) changes.Subscription {
+	return changes.Subscription{Name: "scheduled-messages", Collections: []string{messageTasks, "notificationRuleConfigs"}, Fields: []string{"status", "suspended", "dueAtIso", "enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		return w.Run(ctx, registry, outbox)
-	}})
+	}}
 }
 
 func (w MessageWorker) Run(ctx context.Context, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) (time.Time, error) {

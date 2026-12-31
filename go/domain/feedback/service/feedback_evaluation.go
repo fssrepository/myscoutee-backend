@@ -114,10 +114,20 @@ func evaluationCounter(id, viewer, provider, status string, previous bson.M, ids
 	return bson.M{"revision": rev, "status": status, "reviewerProfileIds": ids, "pending": pending}
 }
 
+func decodeEvaluation(result *mongo.SingleResult) (bson.M, bson.Raw, error) {
+	raw, err := result.Raw()
+	if err != nil {
+		return nil, nil, err
+	}
+	var row bson.M
+	err = result.Decode(&row)
+	return row, raw, err
+}
+
 func finishEvaluation(ctx context.Context, db *mongo.Database, result *mongo.SingleResult) (bson.M, error) {
 	c := db.Collection(evaluations)
-	var row bson.M
-	if err := result.Decode(&row); err != nil {
+	row, raw, err := decodeEvaluation(result)
+	if err != nil {
 		return nil, err
 	}
 	if row["counterState"] == nil {
@@ -131,14 +141,10 @@ func finishEvaluation(ctx context.Context, db *mongo.Database, result *mongo.Sin
 		if errors.Is(result.Err(), mongo.ErrNoDocuments) {
 			result = c.FindOne(ctx, bson.M{"_id": row["_id"]})
 		}
-		row = nil
-		if err := result.Decode(&row); err != nil {
+		row, raw, err = decodeEvaluation(result)
+		if err != nil {
 			return nil, err
 		}
-	}
-	raw, err := result.Raw()
-	if err != nil {
-		return nil, err
 	}
 	return row, community.FinishCounterChanges(ctx, db, c, row, "counterState", raw)
 }
@@ -213,7 +219,11 @@ func notifyEvaluation(ctx context.Context, outbox notify.NotificationDelivery, i
 }
 
 func WatchEvaluationCounters(stream *changes.Changes, db *mongo.Database) {
-	stream.Watch(changes.Subscription{Name: "FeedbackEvaluationCounters", Collections: []string{evaluations}, Fields: []string{"counterState"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(evaluationCounters(db))
+}
+
+func evaluationCounters(db *mongo.Database) changes.Subscription {
+	return changes.Subscription{Name: "FeedbackEvaluationCounters", Collections: []string{evaluations}, Fields: []string{"counterState"}, Run: func(ctx context.Context) (time.Time, error) {
 		c := db.Collection(evaluations)
 		filter := bson.M{"baseGroupId": groups.BaseIDs[1], "$or": bson.A{bson.M{"counterState": nil}, bson.M{"counterState.pending.0": bson.M{"$exists": true}}}}
 		rows, err := store.Find[bson.M](ctx, c, filter, options.Find().SetLimit(20).SetProjection(bson.M{"_id": 1}))
@@ -235,7 +245,7 @@ func WatchEvaluationCounters(stream *changes.Changes, db *mongo.Database) {
 			}
 		}
 		return time.Time{}, nil
-	}})
+	}}
 }
 
 // The Java response fills the remainder of an event page with evaluations.

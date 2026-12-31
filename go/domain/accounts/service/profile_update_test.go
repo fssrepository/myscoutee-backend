@@ -57,6 +57,7 @@ func TestProfileAge(t *testing.T) {
 		age             int
 		allowed         bool
 	}{
+		{"2008-07-14", "2026-06-15", 17, false},
 		{"2008-07-14", "2026-07-13", 17, false},
 		{"2008-07-14", "2026-07-14", 18, true},
 		{"2008-07-14", "2026-07-15", 18, true},
@@ -74,5 +75,61 @@ func TestProfileAge(t *testing.T) {
 		if age, ok := profileAge(tc.birthday, today); age != tc.age || ok != tc.allowed {
 			t.Errorf("birthday %q on %s: got (%d, %t), want (%d, %t)", tc.birthday, tc.today, age, ok, tc.age, tc.allowed)
 		}
+	}
+}
+
+func TestCompactProfile(t *testing.T) {
+	writer := ProfileWriter{}
+	if id, err := writer.JobGroup(t.Context(), nil, nil); err != nil || id != nil {
+		t.Fatal(id, err)
+	}
+	for _, tc := range []struct {
+		birthday any
+		status   int
+	}{{nil, 0}, {"", 0}, {"bad", 400}, {"1990-05-01", 0}} {
+		db := testdb.Offline(t, accountRows(), accountRows())
+		p := &base.Principal{Admin: true, User: bson.M{"profileStatus": "onboarding", "interfaceMode": "advanced", "gameSettings": bson.M{}}}
+		fields := bson.M{}
+		status := writer.Enrich(t.Context(), offlineAccounts(t, db), p, bson.M{"birthday": tc.birthday, "age": 1}, fields)
+		if status != tc.status || fields["interfaceMode"] != nil || fields["gameSettings"] != nil || (fields["age"] != nil) != (tc.birthday == "1990-05-01") {
+			t.Fatal(tc, fields, status)
+		}
+	}
+	if status := writer.Enrich(t.Context(), offlineAccounts(t, testdb.Offline(t, testdb.Failure())), &base.Principal{User: bson.M{}}, bson.M{"birthday": "1990-05-01"}, bson.M{}); status != 503 {
+		t.Fatal(status)
+	}
+	in := bson.M{"host": bson.M{"unreadCount": 2.0, "averageRating": 3.5, "personalityTraits": bson.A{bson.M{"id": "empath"}, bson.M{"id": "custom"}, bson.M{}, bson.M{"id": "custom", "label": "Original"}}}, "member": bson.M{}}
+	host := doc(storedImpressions(in)["host"])
+	traits := list(host["personalityTraits"])
+	if host["unreadCount"] != int32(2) || host["averageRating"] != 3.5 || len(traits) != 2 || doc(traits[0])["label"] != "Empath" || doc(traits[1])["id"] != "custom" {
+		t.Fatal(host)
+	}
+}
+
+func TestProfileSaved(t *testing.T) {
+	empty, w, fail := accountRows(), testdb.Written(1), testdb.Failure()
+	affinity := accountRows(bson.M{"_id": "job", "version": 1, "pendingCounterTracked": true})
+	for _, tc := range []struct {
+		name, status, state      string
+		register, extended, fail bool
+		steps                    []bson.D
+	}{
+		{"preferences", "public", "A", true, false, true, []bson.D{fail}},
+		{"notify", "friends only", "A", true, false, true, []bson.D{w, fail}},
+		{"recompute", "public", "A", true, false, true, []bson.D{w, empty, fail}},
+		{"reload", "onboarding", "A", true, false, true, []bson.D{empty, affinity, w, fail}},
+		{"inactive", "public", "I", true, false, false, []bson.D{w, empty, affinity, w, empty, empty}},
+		{"save experience", "public", "A", false, true, false, []bson.D{empty, affinity, w, empty, empty, w, empty, affinity, w}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testdb.Offline(t, tc.steps...)
+			p := &base.Principal{User: bson.M{"userId": "u", "profileStatus": tc.status, "status": tc.state}}
+			p.UserID = "u"
+			got := bson.M{}
+			err := (ProfileWriter{}).Saved(t.Context(), offlineAccounts(t, db), p, nil, got, tc.extended, tc.register)
+			if (err != nil) != tc.fail || len(db.Commands) != len(tc.steps) || err == nil && (got["activities"] == nil || got["filterCount"] != nil || got["counterOverrides"] != nil || got["filterPreferences"] != nil) {
+				t.Fatal(got, err, db.Commands)
+			}
+		})
 	}
 }

@@ -218,13 +218,12 @@ func completeRegistration(ctx context.Context, db *mongo.Database, reg bson.M, g
 		if err != nil {
 			return nil, 503
 		}
-		if len(active) >= len(artworkKeys) {
-			return nil, 409
-		}
-		for _, key := range artworkKeys {
-			if !slices.ContainsFunc(active, func(row bson.M) bool { return text(row, "artworkKey") == key }) {
-				artwork = key
-				break
+		if len(active) < len(artworkKeys) {
+			for _, key := range artworkKeys {
+				if !slices.ContainsFunc(active, func(row bson.M) bool { return text(row, "artworkKey") == key }) {
+					artwork = key
+					break
+				}
 			}
 		}
 		if artwork == "" {
@@ -408,7 +407,7 @@ func CardRegistration(ctx context.Context, db *mongo.Database, uid, id string, d
 		return nil, 400
 	}
 	result, code := refreshRegistration(ctx, db, *row, demo, cancel)
-	if code == 429 && !cancel && callback == nil {
+	if callback == nil && code == 429 && !cancel {
 		return result, 200
 	}
 	return result, code

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"maps"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -35,24 +34,22 @@ func writePreferences(ctx context.Context, db *mongo.Database, id string, p *dto
 		return nil
 	}
 	p.Normalize()
-	raw, err := bson.Marshal(p)
-	if err != nil {
-		return err
-	}
-	var update bson.M
-	if err = bson.Unmarshal(raw, &update); err != nil {
-		return err
-	}
 	now := util.ISO(time.Now())
-	update["updatedDate"] = now
-	update["updatedUser"] = id
 	created := bson.M{"createdDate": now, "createdUser": id, "syncKey": util.UUID()}
-	fields := bson.M{"$setOnInsert": created}
+	update := struct {
+		Preferences *dto.UserGameFilterPreferences `bson:",inline"`
+		UpdatedDate string                         `bson:"updatedDate"`
+		UpdatedUser string                         `bson:"updatedUser"`
+		Created     bson.M                         `bson:",inline"`
+	}{Preferences: p, UpdatedDate: now, UpdatedUser: id}
+	fields := bson.M{}
 	if insertOnly {
-		maps.Copy(created, update)
+		update.Created = created
+		fields["$setOnInsert"] = update
 	} else {
+		fields["$setOnInsert"] = created
 		fields["$set"] = update
 	}
-	_, err = db.Collection("userFilterPreferences").UpdateOne(ctx, bson.M{"userId": id}, fields, options.UpdateOne().SetUpsert(true))
+	_, err := db.Collection("userFilterPreferences").UpdateOne(ctx, bson.M{"userId": id}, fields, options.UpdateOne().SetUpsert(true))
 	return err
 }

@@ -5,15 +5,19 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 )
 
-func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {
+type ratingAuth interface {
+	Require(auth.AuthHandler) http.HandlerFunc
+}
+
+func Register(mux *http.ServeMux, a ratingAuth, client redis.Client) {
 	mux.HandleFunc("POST /user-rates/sync", a.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		syncRates(w, r, a, p, client)
 	}))

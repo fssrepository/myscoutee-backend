@@ -7,16 +7,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/mapper"
+	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/api"
 	images "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	storage "github.com/fssrepository/myscoutee-base/server/go/domain/media/service"
-	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/mapper"
-	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -159,9 +158,9 @@ func (s IdeaPosts) Save(ctx context.Context, q dto.IdeaPostSave, actor string, m
 	if e != nil {
 		return nil, 400
 	}
-	fields, e := shared.Document(details)
-	if e != nil {
-		return nil, 400
+	fields, code := imageDetailFields(details)
+	if code != 200 {
+		return nil, code
 	}
 	submitted := strings.TrimSpace(q.SubmittedAtISO)
 	if instant := util.ParseExactInstant(submitted); instant != nil {

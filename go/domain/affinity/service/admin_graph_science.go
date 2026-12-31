@@ -3,8 +3,8 @@ package service
 import (
 	"cmp"
 	"context"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -231,6 +231,12 @@ func (g *network) adjacency() adjacency {
 	}
 	return a
 }
+
+// Break ties by user ID independently of score map iteration order.
+func (g *network) preferCommunity(label int, score float64, best int, top float64) bool {
+	return score > top || score == top && g.ids[label] < g.ids[best]
+}
+
 func (g *network) communities(a adjacency) []int {
 	labels := make([]int, len(g.ids))
 	for _, id := range a.order {
@@ -246,7 +252,7 @@ func (g *network) communities(a adjacency) []int {
 			}
 			best, top := labels[id], float64(-1)
 			for label, score := range scores {
-				if score > top || score == top && g.ids[label] < g.ids[best] {
+				if g.preferCommunity(label, score, best, top) {
 					best = label
 					top = score
 				}

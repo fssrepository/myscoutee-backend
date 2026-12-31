@@ -3,8 +3,6 @@ package controller
 import (
 	"cmp"
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
-	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	ratedto "github.com/fssrepository/myscoutee-backend/go/domain/affinity/dto"
 	rates "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
@@ -17,6 +15,8 @@ import (
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	capabilities "github.com/fssrepository/myscoutee-backend/go/domain/integrations/service"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/integrations/config"
+	base "github.com/fssrepository/myscoutee-base/server/go/domain/integrations/controller"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"net/http"
 	"strconv"
@@ -101,7 +101,10 @@ func readEvents(c *config.Client, r *http.Request) (bson.M, int) {
 		return nil, 400
 	}
 	limit := int32(size)
-	result, err := eventapi.ListReads().List(r.Context(), c.Accounts.DB, c.Profile, bucket, &limit, q.Get("cursor"))
+	return eventPage(eventapi.ListReads().List(r.Context(), c.Accounts.DB, c.Profile, bucket, &limit, q.Get("cursor")))
+}
+
+func eventPage(result any, err error) (bson.M, int) {
 	page, ok := result.(bson.M)
 	if err != nil || !ok {
 		return nil, 503

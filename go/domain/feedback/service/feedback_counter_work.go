@@ -81,7 +81,11 @@ func finishChange(ctx context.Context, db *mongo.Database, state bson.M) error {
 }
 
 func WatchFeedbackCounters(stream *changes.Changes, db *mongo.Database) {
-	stream.Watch(changes.Subscription{Name: "FeedbackCounterWork", Collections: []string{states}, Fields: []string{"counterChangeId"}, Run: func(ctx context.Context) (time.Time, error) {
+	stream.Watch(feedbackCounters(db))
+}
+
+func feedbackCounters(db *mongo.Database) changes.Subscription {
+	return changes.Subscription{Name: "FeedbackCounterWork", Collections: []string{states}, Fields: []string{"counterChangeId"}, Run: func(ctx context.Context) (time.Time, error) {
 		c := db.Collection(states)
 		filter := bson.M{"counterChangeId": bson.M{"$exists": true}}
 		pending, err := store.Find[bson.M](ctx, c, filter, options.Find().SetLimit(20).SetProjection(bson.M{"counterChangeId": 1, "counterChange": 1}))
@@ -103,7 +107,7 @@ func WatchFeedbackCounters(stream *changes.Changes, db *mongo.Database) {
 			}
 		}
 		return time.Time{}, nil
-	}})
+	}}
 }
 
 // Bring the local version forward after acknowledging an earlier write.

@@ -23,6 +23,15 @@ type GraphMeta struct {
 	Materialized     bool   `json:"materialized" bson:"-"`
 }
 
+type InitialGraph struct {
+	GraphMeta
+	ForestCount    int           `json:"forestCount"`
+	MaxForestLevel int           `json:"maxForestLevel"`
+	Forests        []GraphForest `json:"forests"`
+	Nodes          []GraphNode   `json:"nodes"`
+	Edges          []GraphEdge   `json:"edges"`
+}
+
 type GraphNeighborhood struct {
 	GeneratedAtIso string      `json:"generatedAtIso" bson:"generatedAtIso"`
 	Source         string      `json:"source" bson:"source"`

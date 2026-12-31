@@ -7,6 +7,7 @@ type KnownGroup struct {
 	Revision string `json:"revision"`
 }
 type Query struct {
+	GroupType  string       `json:"groupType"`
 	Bucket     string       `json:"bucket"`
 	Category   string       `json:"category"`
 	Sort       string       `json:"sort"`

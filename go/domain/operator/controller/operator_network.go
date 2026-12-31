@@ -2,9 +2,10 @@ package controller
 
 import (
 	"encoding/json"
-	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
+	community "github.com/fssrepository/myscoutee-backend/go/domain/community/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
+	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"io"
 	"net/http"
@@ -34,7 +35,16 @@ func handleNetwork(s service.OperatorRegistry, r *http.Request) (bson.M, int) {
 		default:
 			return nil, 400
 		}
-		return s.Announcements(r.Context(), registry.AnnouncementQuery{Kind: strings.TrimSpace(q.Get("kind")), Severity: strings.TrimSpace(q.Get("severity")), Channel: strings.TrimSpace(q.Get("channel")), Cursor: strings.TrimSpace(q.Get("cursor")), Limit: limit, IncludeExpired: expired})
+		query := registry.AnnouncementQuery{Kind: strings.TrimSpace(q.Get("kind")), Severity: strings.TrimSpace(q.Get("severity")), Channel: strings.TrimSpace(q.Get("channel")), Cursor: strings.TrimSpace(q.Get("cursor")), Limit: limit, IncludeExpired: expired}
+		if q.Get("view") == "community" {
+			providers, code := community.AvailableProviders(r.Context(), s.DB)
+			if code != 200 {
+				return nil, code
+			}
+			page, status := s.Announcements(r.Context(), query)
+			return bson.M{"providers": providers, "page": page}, status
+		}
+		return s.Announcements(r.Context(), query)
 	}
 	group := r.PathValue("groupId")
 	if group != "" && strings.TrimSpace(group) == "" {

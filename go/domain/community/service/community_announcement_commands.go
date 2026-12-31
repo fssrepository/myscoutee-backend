@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	media "github.com/fssrepository/myscoutee-backend/go/domain/media/api"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	media "github.com/fssrepository/myscoutee-backend/go/domain/media/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -37,16 +37,38 @@ func updateAnnouncement(ctx context.Context, db *mongo.Database, row, conditions
 	if changed.Err() == mongo.ErrNoDocuments {
 		return nil, 409
 	}
-	var result bson.M
-	if changed.Decode(&result) != nil {
-		return nil, 503
-	}
-	raw, err := changed.Raw()
+	result, raw, err := communityRecord(changed)
 	if err != nil || syncContributionRecord(ctx, db, announcements, result, raw, &roster) != nil {
 		return nil, 503
 	}
 	return result, 200
 }
+func announcementAttachments(row bson.M) ([]media.DocumentAttachment, error) {
+	if row == nil {
+		return nil, nil
+	}
+	raw, err := bson.Marshal(row)
+	if err != nil {
+		return nil, err
+	}
+	var existing struct {
+		Attachments []media.DocumentAttachment `bson:"attachments"`
+	}
+	err = bson.Unmarshal(raw, &existing)
+	return existing.Attachments, err
+}
+
+func insertAnnouncement(ctx context.Context, db *mongo.Database, fields bson.M, roster audience) error {
+	raw, err := bson.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	if _, err = db.Collection(announcements).InsertOne(ctx, bson.Raw(raw)); err != nil {
+		return err
+	}
+	return syncContributionRecord(ctx, db, announcements, fields, raw, &roster)
+}
+
 func SaveAnnouncement(ctx context.Context, db *mongo.Database, actor, profile string, r SaveAnnouncementRequest, outbox notify.NotificationDelivery) (bson.M, int) {
 	roster, status := announcementAudience(ctx, db, actor, r.CommunityID, true)
 	if status != 200 {
@@ -81,20 +103,15 @@ func SaveAnnouncement(ctx context.Context, db *mongo.Database, actor, profile st
 		deadline = date
 		reopened = old["status"] == "published" && date > now && date != old["deadlineIso"]
 	}
-	var existing struct {
-		Attachments []media.DocumentAttachment `bson:"attachments"`
-	}
-	if old != nil {
-		raw, err := bson.Marshal(old)
-		if err != nil || bson.Unmarshal(raw, &existing) != nil {
-			return nil, 503
-		}
+	existing, err := announcementAttachments(old)
+	if err != nil {
+		return nil, 503
 	}
 	if r.Attachments == nil {
 		r.Attachments = []media.DocumentAttachment{}
 	}
 	for _, f := range r.Attachments {
-		if !f.Valid([]string{actor, profile}, existing.Attachments) {
+		if !f.Valid([]string{actor, profile}, existing) {
 			return nil, 400
 		}
 	}
@@ -108,14 +125,7 @@ func SaveAnnouncement(ctx context.Context, db *mongo.Database, actor, profile st
 		fields["ballots"] = bson.A{}
 		fields["createdAtIso"] = now
 		fields["version"] = int64(0)
-		raw, err := bson.Marshal(fields)
-		if err != nil {
-			return nil, 503
-		}
-		if _, err = db.Collection(announcements).InsertOne(ctx, bson.Raw(raw)); err != nil {
-			return nil, 503
-		}
-		if syncContributionRecord(ctx, db, announcements, fields, raw, &roster) != nil {
+		if err := insertAnnouncement(ctx, db, fields, roster); err != nil {
 			return nil, 503
 		}
 		row = fields
@@ -124,7 +134,7 @@ func SaveAnnouncement(ctx context.Context, db *mongo.Database, actor, profile st
 			fields["closedAtIso"], fields["closureNotifiedAtIso"] = nil, nil
 		}
 		removed := []string{}
-		for _, prev := range existing.Attachments {
+		for _, prev := range existing {
 			if !slices.ContainsFunc(r.Attachments, func(f media.DocumentAttachment) bool { return prev.URL == f.URL }) {
 				removed = append(removed, prev.URL)
 			}

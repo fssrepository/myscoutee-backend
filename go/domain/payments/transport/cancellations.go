@@ -2,12 +2,12 @@ package transport
 
 import (
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	support "github.com/fssrepository/myscoutee-base/server/go/common/transport"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	payments "github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"net/http"
@@ -193,9 +193,6 @@ func (c Checkout) Pending(ctx context.Context, box jobs.Outbox, group *string, i
 	if err := c.call(ctx, box, op, paymentCommand{Source: id}, &rows); err != nil {
 		return nil, err
 	}
-	if rows == nil {
-		return nil, support.ErrInvalid
-	}
 	for _, row := range rows {
 		id, ok := row["id"].(string)
 		if !ok || id == "" {
@@ -220,9 +217,6 @@ func (c Checkout) Users(ctx context.Context, box jobs.Outbox, id string, eligibl
 	}
 	var users []string
 	err := c.call(ctx, box, op, paymentCommand{Source: id}, &users)
-	if err == nil && users == nil {
-		err = support.ErrInvalid
-	}
 	return users, err
 }
 func (c Checkout) Grant(ctx context.Context, box jobs.Outbox, id, stamp string) error {

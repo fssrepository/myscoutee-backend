@@ -129,8 +129,7 @@ func schedulerEvents(ctx context.Context, db *mongo.Database, filter bson.M, sta
 			continue
 		}
 		current := canonical[i]
-		active, wasActive := StoredStatus(event) == "A", StoredStatus(current) == "A"
-		if active && !wasActive || active == wasActive && max(0, accounts.Count(event["acceptedMembers"])) >= max(0, accounts.Count(current["acceptedMembers"])) {
+		if preferEventCopy(event, current) {
 			canonical[i] = event
 		}
 	}
@@ -305,7 +304,7 @@ type eventJob struct {
 	execute                               func(jobs.Outbox, *jobs.JobRun) (int, error)
 }
 
-func watchEventJob(stream *changes.Changes, key, delayEnv string, execute func(context.Context) error) {
+func watchEventJob(stream eventChangeStream, key, delayEnv string, execute func(context.Context) error) {
 	delay, err := strconv.ParseInt(os.Getenv(delayEnv), 10, 64)
 	if err != nil || delay <= 0 {
 		delay = 60000
@@ -316,14 +315,14 @@ func watchEventJob(stream *changes.Changes, key, delayEnv string, execute func(c
 	}})
 }
 
-func (s EventScheduler) WatchInvitations(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
+func (s EventScheduler) WatchInvitations(stream eventChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
 	if enabled, err := strconv.ParseBool(os.Getenv("EVENTS_WAITLIST_INVITER_ENABLED")); err == nil && !enabled {
 		return
 	}
 	watchEventJob(stream, inviteRule, "EVENTS_WAITLIST_INVITER_CHECK_DELAY_MS", func(ctx context.Context) error { return s.RunInvitations(ctx, registry, outbox) })
 }
 
-func (s EventScheduler) WatchGroups(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat RoomChatSync) {
+func (s EventScheduler) WatchGroups(stream eventChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, syncChat RoomChatSync) {
 	watchEventJob(stream, RandomRule, "EVENTS_SCHEDULER_CHECK_DELAY_MS", func(ctx context.Context) error {
 		return errors.Join(s.RunTournamentReview(ctx, registry, outbox), s.RunRandomGroups(ctx, registry, outbox, syncChat), s.RunExpiry(ctx, registry, outbox))
 	})

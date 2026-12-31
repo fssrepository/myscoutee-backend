@@ -3,6 +3,7 @@ package dto
 import "go.mongodb.org/mongo-driver/v2/bson"
 
 type UserGameCardsQueryRequest struct {
+	FriendUserIDs         []string                   `json:"friendUserIds,omitempty"`
 	Mode                  string                     `json:"mode"`
 	LeftQuery             string                     `json:"leftQuery"`
 	RightQuery            string                     `json:"rightQuery"`

@@ -11,9 +11,11 @@ import (
 	"time"
 )
 
+type paymentChangeStream interface{ Watch(changes.Subscription) }
+
 const RateRule = "payment-exchange-rates"
 
-func WatchExchangeRates(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
+func WatchExchangeRates(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox) {
 	stream.Watch(changes.Subscription{Name: RateRule, Collections: []string{"notificationRuleConfigs"}, Fields: []string{"enabled", "timing", "scheduleSlots"}, Run: func(ctx context.Context) (time.Time, error) {
 		groups, err := registry.ConfiguredGroups(ctx, RateRule)
 		if err != nil {
@@ -36,7 +38,13 @@ func WatchExchangeRates(stream *changes.Changes, registry *jobs.NotificationRule
 }
 
 func RefreshExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string, run *jobs.JobRun) error {
-	count, status, err := importExchangeRates(ctx, outbox, group)
+	return refreshExchangeRates(ctx, outbox, group, run, fetchExchangeRates)
+}
+
+type rateFetcher func(context.Context, string, bool) ([]bson.M, error)
+
+func refreshExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string, run *jobs.JobRun, fetch rateFetcher) error {
+	count, status, err := importExchangeRates(ctx, outbox, group, fetch)
 	detail := "admin.jobs.exchange.completed"
 	if err != nil {
 		status = "failed"
@@ -48,7 +56,7 @@ func RefreshExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string
 	return errors.Join(err, finishErr)
 }
 
-func importExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string) (int, string, error) {
+func importExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string, fetch rateFetcher) (int, string, error) {
 	db := outbox.DB
 	var config bson.M
 	err := db.Collection("deploymentConfigurations").FindOne(ctx, bson.M{"_id": "deployment-configuration"}, options.FindOne().SetProjection(bson.M{"payment.exchangeRateUrl": 1})).Decode(&config)
@@ -60,7 +68,7 @@ func importExchangeRates(ctx context.Context, outbox jobs.Outbox, group *string)
 	if raw == "" {
 		return 0, "skipped", nil
 	}
-	rows, err := fetchExchangeRates(ctx, raw, outbox.Demo)
+	rows, err := fetch(ctx, raw, outbox.Demo)
 	if err != nil {
 		return 0, "", err
 	}

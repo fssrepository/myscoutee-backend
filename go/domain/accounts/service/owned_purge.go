@@ -49,9 +49,6 @@ func (owner ProductPurge) purgeOwned(ctx context.Context, p *accounts.PurgeConte
 	if err := owner.clients[assets.Ownership].For(p.Storage.Demo).Post(ctx, assets.ByOwner, "by-owner", 2<<20, 8<<20, assets.OwnerQuery{ID: p.Job.UserID}, &rows); err != nil {
 		return err
 	}
-	if rows == nil {
-		return transport.ErrInvalid
-	}
 	discovered := make([]string, 0, len(rows))
 	for _, row := range rows {
 		discovered = append(discovered, row.ID)

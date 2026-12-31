@@ -3,11 +3,11 @@ package service
 import (
 	"cmp"
 	"context"
+	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	notify "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/api"
-	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -103,12 +103,12 @@ func PayEventCheckout(ctx context.Context, db *mongo.Database, demo bool, user b
 			return nil, paymentFailure(503)
 		}
 	}
-	if basket == nil || len(basket.Items) == 0 {
+	if basket == nil {
 		return nil, nil
 	}
 	slot := strings.TrimSpace(req.SlotSourceID)
-	if basket.SlotSourceID != nil && strings.TrimSpace(*basket.SlotSourceID) != "" {
-		slot = strings.TrimSpace(*basket.SlotSourceID)
+	if basket.SlotSourceID != nil {
+		slot = *basket.SlotSourceID
 	}
 	target := cmp.Or(slot, source)
 	snapshot, err := events.JoinSnapshot(ctx, db, target)

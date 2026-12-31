@@ -5,11 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	changes "github.com/fssrepository/myscoutee-base/server/go/common/config/mongo"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	jobs "github.com/fssrepository/myscoutee-base/server/go/domain/notifications/service"
-	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -152,21 +152,21 @@ func refundCancelledEvent(ctx context.Context, outbox jobs.Outbox, event bson.M,
 
 type ApplyRemoval func(context.Context, jobs.Outbox, bson.M, string, string) int
 
-func WatchCancellations(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, shared bool, remove ApplyRemoval) {
+func WatchCancellations(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, shared bool, remove ApplyRemoval) {
 	WatchEventCancellations(stream, registry, outbox, shared, remove, LocalPayments{})
 	WatchPaymentCancellations(stream, registry, outbox, func(ctx context.Context, job jobs.JobRule) error {
 		return FinishCancellations(ctx, job, outbox, shared, remove, LocalPayments{})
 	})
 }
 
-func WatchEventCancellations(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, shared bool, remove ApplyRemoval, payments CancellationPayments) {
+func WatchEventCancellations(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, shared bool, remove ApplyRemoval, payments CancellationPayments) {
 	filter := bson.M{"$or": bson.A{bson.M{"cancelledAtIso": bson.M{"$ne": nil}, "cancellationRefundsComplete": false}, bson.M{"paidTermsRefundsPending": true}}}
 	watchCancellations(stream, registry, "event-cancellations", "events", []string{"cancelledAtIso", "cancellationRefundsComplete", "paidTermsRefundsPending"}, filter, func(ctx context.Context, job jobs.JobRule) error {
 		return FinishCancellations(ctx, job, outbox, shared, remove, payments)
 	})
 }
 
-func WatchPaymentCancellations(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, wake func(context.Context, jobs.JobRule) error) {
+func WatchPaymentCancellations(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, outbox jobs.Outbox, wake func(context.Context, jobs.JobRule) error) {
 	watchCancellations(stream, registry, "payment-cancellations", "payments", []string{"auditKind", "refundRequestedTargetAmount"}, requestedCancellations(), func(ctx context.Context, job jobs.JobRule) error {
 		requested, err := (LocalPayments{}).Pending(ctx, outbox, job.Group, "")
 		if err != nil || len(requested) == 0 {
@@ -176,7 +176,7 @@ func WatchPaymentCancellations(stream *changes.Changes, registry *jobs.Notificat
 	})
 }
 
-func watchCancellations(stream *changes.Changes, registry *jobs.NotificationRuleRegistry, name, collection string, fields []string, filter any, run func(context.Context, jobs.JobRule) error) {
+func watchCancellations(stream paymentChangeStream, registry *jobs.NotificationRuleRegistry, name, collection string, fields []string, filter any, run func(context.Context, jobs.JobRule) error) {
 	stream.Watch(changes.Subscription{Name: name, Collections: []string{collection}, Fields: fields, Run: func(ctx context.Context) (time.Time, error) {
 		pending := func() error {
 			return registry.DB.Collection(collection).FindOne(ctx, filter, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()

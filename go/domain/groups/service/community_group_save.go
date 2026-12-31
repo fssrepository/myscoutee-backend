@@ -12,12 +12,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-backend/go/domain/accounts/repository"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/groups/mapper"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 )
 
 var profileFields = strings.Fields("profile.name profile.city profile.birthday profile.height profile.physique profile.languages profile.profession profile.experience.workplace profile.experience.school profile.horoscope profile.details.interest profile.details.drinking profile.details.smoking profile.details.workout profile.details.pets profile.details.familyPlans profile.details.children profile.details.loveStyle profile.details.communicationStyle profile.details.sexualOrientation profile.gender profile.details.religion profile.details.values")
@@ -56,6 +56,9 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 	create := strings.TrimSpace(id) == ""
 	if create {
 		id = util.UUID()
+		if q.GroupType != nil {
+			kind = *q.GroupType
+		}
 	} else {
 		g, m, code := VisibleGroup(ctx, db, id, uid)
 		if code != 200 {
@@ -67,12 +70,6 @@ func Save(ctx context.Context, db *mongo.Database, profile bson.M, q dto.Save, m
 		if g["groupType"] == "work" || g["groupType"] == "community" {
 			kind = text(g, "groupType")
 		}
-	}
-	if q.GroupType != nil {
-		kind = *q.GroupType
-	}
-	if !groups.EnabledTypes(db).Allows(kind) {
-		return nil, 403
 	}
 	p := q.Policy
 	required := util.DistinctIDs(p.RequiredFields)

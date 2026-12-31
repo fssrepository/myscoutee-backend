@@ -519,9 +519,7 @@ func (a *EventAction) RestoreParticipation(ctx context.Context, db *mongo.Databa
 			affected = append(affected, owner)
 		}
 	}
-	if len(writes)+len(restored) == 0 {
-		return false, nil, 200
-	}
+	// The validated root contributes either a restored membership or an invitation overlay.
 	if len(writes) > 0 {
 		result, err := db.Collection("events").BulkWrite(ctx, writes)
 		if err != nil || result.MatchedCount != int64(len(writes)) {

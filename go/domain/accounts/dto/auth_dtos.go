@@ -16,6 +16,8 @@ type UserFilterPreferencesRequest struct {
 }
 
 type UserGameFilterPreferences struct {
+	CampaignKind        string   `json:"campaignKind,omitempty" bson:"campaignKind,omitempty"`
+	CampaignCategory    string   `json:"campaignCategory,omitempty" bson:"campaignCategory,omitempty"`
 	AgeMin              *int32   `json:"ageMin" bson:"ageMin"`
 	AgeMax              *int32   `json:"ageMax" bson:"ageMax"`
 	HeightMinCm         *int32   `json:"heightMinCm" bson:"heightMinCm"`

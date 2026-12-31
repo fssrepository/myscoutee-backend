@@ -3,14 +3,14 @@ package service
 import (
 	"cmp"
 	"context"
-	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
-	"github.com/fssrepository/myscoutee-base/server/go/common/util"
-	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	access "github.com/fssrepository/myscoutee-backend/go/domain/access/security"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/algorithm/gen"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/document"
 	"github.com/fssrepository/myscoutee-backend/go/domain/events/dto"
+	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
+	"github.com/fssrepository/myscoutee-base/server/go/common/util"
+	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -46,7 +46,7 @@ func tournamentEvent(ctx context.Context, db *mongo.Database, id string) (bson.M
 	}
 	var event bson.M
 	for _, row := range rows {
-		if event == nil || StoredStatus(row) == "A" && StoredStatus(event) != "A" || accounts.Count(row["acceptedMembers"]) >= accounts.Count(event["acceptedMembers"]) {
+		if preferEventCopy(row, event) {
 			event = row
 		}
 	}
@@ -113,7 +113,7 @@ func generatedGroups(ctx context.Context, db *mongo.Database, event, stage bson.
 			return groups, nil
 		}
 		round, err := store.One[bson.M](db.Collection("activityMingleRounds").FindOne(ctx, bson.M{"eventId": source, "roundNumber": n}))
-		if round == nil || err != nil {
+		if err != nil || round == nil {
 			return groups, err
 		}
 		tables, _ := (*round)["tables"].(bson.A)
@@ -610,7 +610,7 @@ func rankingPlayers(rows []bson.M, users map[string]bson.M) ([]rankingPlayer, pl
 			p.MemberName = id
 			p.Initials = util.Initials(id)
 		}
-		if images := accounts.ProfileStrings(u["images"]); len(images) > 0 && images[0] != "" {
+		if images := accounts.ProfileStrings(u["images"]); len(images) > 0 {
 			p.AvatarURL = &images[0]
 		}
 		players = append(players, p)

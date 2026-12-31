@@ -5,11 +5,11 @@ import (
 	"math"
 	"time"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -21,7 +21,7 @@ func measurementPayload(q p.BatchRequest) string {
 	return p.Digest(p.QualifiedMAUPayload(q.Period, q.RulesetVersion, q.QualifiedMAUCount, q.CommitmentHash, q.Revision, q.SupersedesBatchID))
 }
 
-func measurementRequest(n *registry.Network, d bson.M) (p.BatchRequest, error) {
+func measurementRequest(n operatorNetwork, d bson.M) (p.BatchRequest, error) {
 	q := p.BatchRequest{ProtocolVersion: p.Version, RegistryScope: n.Scope(), DeploymentID: n.DeploymentID(), IdempotencyKey: mapper.Text(d, "idempotencyKey"), Kind: p.QualifiedMAUKind, Period: mapper.Text(d, "period"), RulesetVersion: p.QualifiedMAURuleset, QualifiedMAUCount: reportLong(d, "qualifiedMauCount"), CommitmentHash: mapper.Text(d, "commitmentHash"), Revision: reportLong(d, "revision"), SupersedesBatchID: mapper.Text(d, "supersedesBatchId"), PayloadHash: mapper.Text(d, "payloadHash")}
 	_, monthErr := time.Parse("2006-01", q.Period)
 	_, startErr := crypto.UTCTimestamp(mapper.Text(d, "windowStart"))
@@ -57,7 +57,7 @@ func measurementRequest(n *registry.Network, d bson.M) (p.BatchRequest, error) {
 	return q, nil
 }
 
-func (s OperatorRegistry) materializeMeasurements(ctx context.Context, n *registry.Network, now time.Time) (int, error) {
+func (s OperatorRegistry) materializeMeasurements(ctx context.Context, n operatorNetwork, now time.Time) (int, error) {
 	c := s.DB.Collection(mauCollection)
 	cur, err := c.Find(ctx, bson.M{"deploymentId": n.DeploymentID()}, options.Find().SetSort(bson.D{{Key: "period", Value: 1}, {Key: "revision", Value: 1}}))
 	if err != nil {
@@ -127,10 +127,13 @@ func (s OperatorRegistry) materializeMeasurements(ctx context.Context, n *regist
 	return inserted, nil
 }
 
-func (s OperatorRegistry) deliverMeasurement(ctx context.Context, n *registry.Network, item bson.M) error {
+func (s OperatorRegistry) deliverMeasurement(ctx context.Context, n operatorNetwork, item bson.M) error {
 	q, err := measurementRequest(n, item)
 	if err != nil {
 		return err
+	}
+	if reportLong(item, "attemptCount") >= math.MaxInt32 {
+		return registry.ErrProtocol
 	}
 	n.SignMAU(&q)
 	item["lastAttempt"] = bson.M{"nonce": q.Nonce, "timestamp": q.Timestamp, "payloadHash": q.PayloadHash, "signature": q.Signature}

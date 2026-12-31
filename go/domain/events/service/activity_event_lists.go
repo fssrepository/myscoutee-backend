@@ -212,7 +212,7 @@ func (l *eventList) load(ctx context.Context, db *mongo.Database, kind string, p
 				return err
 			}
 			for _, row := range children {
-				if parent := memberText(row, "parentEventId"); parent != "" && GeneratedSlot(row) {
+				if parent := memberText(row, "parentEventId"); parent != "" {
 					delete(tracked, listSource(row))
 					tracked[parent] = true
 				}
@@ -422,7 +422,7 @@ func eventWindow(rows []bson.M, limit int, cursor string) ([]bson.M, *string) {
 	}
 	end := min(len(rows), start+max(1, limit))
 	page := rows[start:end]
-	if end >= len(rows) || len(page) == 0 {
+	if end >= len(rows) {
 		return page, nil
 	}
 	data, _ := json.Marshal(map[string]string{"id": listSource(page[len(page)-1])})
@@ -432,6 +432,87 @@ func eventWindow(rows []bson.M, limit int, cursor string) ([]bson.M, *string) {
 
 func newEventList(user bson.M, reads EventListReads) *eventList {
 	return &eventList{MappingContext: mapper.MappingContext{Viewer: user}, uid: memberText(user, "userId"), reads: reads}
+}
+
+// Record returns the personal card first, then the visible Explore card.
+// Only copies of the requested source can contribute to either projection.
+func (reads EventListReads) Record(ctx context.Context, db *mongo.Database, user bson.M, id string) (*dto.Event, error) {
+	id = strings.TrimSpace(id)
+	l := newEventList(user, reads)
+	if id == "" || l.uid == "" {
+		return nil, nil
+	}
+	rows, err := l.find(ctx, db, bson.M{"sourceId": id, "generated": bson.M{"$ne": true}}, false)
+	if err != nil {
+		return nil, err
+	}
+	rows = slices.DeleteFunc(rows, func(r bson.M) bool { return !rootEvent(r) })
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	// As in load, a participant in a generated slot sees its parent in My Events.
+	var children []string
+	if err := db.Collection("events").Distinct(ctx, "sourceId", bson.M{
+		"workspaceGroupId": user["workspaceGroupId"], "parentEventId": id,
+	}).Decode(&children); err != nil {
+		return nil, err
+	}
+	if err := l.loadMembershipFor(ctx, db, false, append(children, id)); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if slices.Contains(accounts.ProfileStrings(row["admins"]), l.uid) {
+			l.rows = append(l.rows, row)
+		}
+	}
+	managed := len(l.rows) != 0
+	if !managed && len(l.Membership) > 0 {
+		l.rows = rows
+		l.tracked = map[string]bool{id: true}
+	}
+	if len(l.rows) > 0 {
+		orderEvents(l.rows)
+		if err := l.snapshots(ctx, db); err != nil {
+			return nil, err
+		}
+		if personal := l.userRows("items"); len(personal) != 0 {
+			orderEvents(personal)
+			return l.Event(personal[0])
+		}
+	}
+	// Explore uses the public counters and the viewer's own checkout state.
+	l.Snapshots, l.PendingKinds = nil, nil
+	l.Checkout, l.PendingReasons, err = reads.CardStates(ctx, db, l.uid, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	friends := map[string]bool{}
+	visible := rows[:0]
+	for _, row := range rows {
+		creator := memberText(row, "creatorUserId")
+		hidden, err := organizerHidden(ctx, db, user, creator)
+		if err != nil {
+			return nil, err
+		}
+		if hidden {
+			continue
+		}
+		if memberText(row, "visibility") == "Friends only" {
+			friends[creator], err = (accounts.FriendshipFacts{DB: db}).PairExists(ctx, creator, l.uid)
+			if err != nil {
+				return nil, err
+			}
+		}
+		visible = append(visible, row)
+	}
+	card := l.preferredExplore(visible, friends, map[string]bool{id: managed}, false)[id]
+	if card == nil {
+		return nil, nil
+	}
+	if err := l.loadWatches(ctx, db, id); err != nil {
+		return nil, err
+	}
+	return l.Event(card)
 }
 
 func (reads EventListReads) List(ctx context.Context, db *mongo.Database, user bson.M, kind string, limit *int32, cursor string) (any, error) {
@@ -688,8 +769,8 @@ func (reads EventListReads) Filter(ctx context.Context, db *mongo.Database, user
 	}
 	l.PendingReasons = map[string]string{}
 	for _, item := range details {
-		if item.ID != nil && item.PendingReason != nil {
-			l.PendingReasons[*item.ID] = *item.PendingReason
+		if item.PendingReason != nil {
+			l.PendingReasons[listParam(item.ID)] = *item.PendingReason
 		}
 	}
 	cards, err := mapEvents(l.MappingContext, page)
@@ -720,8 +801,12 @@ func (l *eventList) loadMembershipFor(ctx context.Context, db *mongo.Database, d
 	}
 	return nil
 }
-func (l *eventList) loadWatches(ctx context.Context, db *mongo.Database) error {
-	watched, err := store.Find[bson.M](ctx, db.Collection(subscriptions), bson.M{"userId": l.uid}, options.Find().SetProjection(bson.M{"eventId": 1}))
+func (l *eventList) loadWatches(ctx context.Context, db *mongo.Database, ids ...string) error {
+	filter := bson.M{"userId": l.uid}
+	if len(ids) != 0 {
+		filter["eventId"] = bson.M{"$in": ids}
+	}
+	watched, err := store.Find[bson.M](ctx, db.Collection(subscriptions), filter, options.Find().SetProjection(bson.M{"eventId": 1}))
 	if err != nil {
 		return err
 	}
@@ -776,6 +861,10 @@ func (l *eventList) exploreRows(ctx context.Context, db *mongo.Database, paged, 
 			managed[listSource(r)] = true
 		}
 	}
+	return slices.Collect(maps.Values(l.preferredExplore(rows, friends, managed, followed))), friends, nil
+}
+
+func (l *eventList) preferredExplore(rows []bson.M, friends, managed map[string]bool, followed bool) map[string]bson.M {
 	preferred := map[string]bson.M{}
 	for _, r := range rows {
 		id := listSource(r)
@@ -789,7 +878,7 @@ func (l *eventList) exploreRows(ctx context.Context, db *mongo.Database, paged, 
 			preferred[id] = r
 		}
 	}
-	return slices.Collect(maps.Values(preferred)), friends, nil
+	return preferred
 }
 
 func exploreKey(r, viewer bson.M, weights map[string]float64, now int64, order string, distance bool) [4]int64 {
@@ -835,8 +924,8 @@ func (reads EventListReads) Explore(ctx context.Context, db *mongo.Database, use
 	if mode != "" && !slices.Contains([]string{"Casual", "Tournament", "Mingle"}, mode) {
 		return nil, 400
 	}
-	paged := explorePaged(q)
-	followed := paged && q.FollowedOnly != nil && *q.FollowedOnly
+	followed := q.FollowedOnly != nil && *q.FollowedOnly
+	paged := followed || explorePaged(q)
 	l := newEventList(user, reads)
 	rows, friends, err := l.exploreRows(ctx, db, paged, followed)
 	if err != nil {
@@ -868,8 +957,12 @@ func (reads EventListReads) Explore(ctx context.Context, db *mongo.Database, use
 	organizers := map[string]bool{}
 	if followed {
 		state, _ := user["following"].(bson.M)
+		selected := make(map[string]bool, len(q.FollowedOrganizerIDs))
+		for _, id := range q.FollowedOrganizerIDs {
+			selected[id] = true
+		}
 		for _, id := range accounts.ProfileStrings(state["organizerIds"]) {
-			organizers[id] = true
+			organizers[id] = len(selected) == 0 || selected[id]
 		}
 	}
 	now := time.Now()
@@ -951,9 +1044,6 @@ func calendarItems(ctx context.Context, db *mongo.Database, user bson.M, now tim
 			page := query.Page(id, d)
 			for _, slot := range page.Slots {
 				sid := listParam(slot.SlotSourceID)
-				if sid == "" {
-					continue
-				}
 				data := stored[sid]
 				if data == nil {
 					data = parent

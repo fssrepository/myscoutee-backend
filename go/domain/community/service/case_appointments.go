@@ -105,9 +105,17 @@ type serviceOccurrence struct {
 	start, end   time.Time
 }
 
-func (o serviceOccurrence) overlaps(a document.Appointment) bool {
+func appointmentPeriod(a document.Appointment) (serviceOccurrence, bool) {
 	start, end := util.ParseExactInstant(a.StartAtISO), util.ParseExactInstant(a.EndAtISO)
-	return start != nil && end != nil && start.Before(o.end) && end.After(o.start)
+	if start == nil || end == nil {
+		return serviceOccurrence{}, false
+	}
+	return serviceOccurrence{start: *start, end: *end}, true
+}
+
+func (o serviceOccurrence) overlaps(a document.Appointment) bool {
+	period, ok := appointmentPeriod(a)
+	return ok && period.start.Before(o.end) && period.end.After(o.start)
 }
 func (c *appointmentContext) occurrences(from, to time.Time) []serviceOccurrence {
 	s := c.service

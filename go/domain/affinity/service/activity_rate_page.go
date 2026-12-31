@@ -69,7 +69,7 @@ func socialRate(v *dto.RateMenuItem) bool {
 
 type rateBucket struct {
 	mode, direction string
-	social          bool
+	social          *bool
 }
 
 func selectedRates(q dto.RateQuery) rateBucket {
@@ -81,11 +81,11 @@ func selectedRates(q dto.RateQuery) rateBucket {
 	default:
 		mode = ""
 	}
-	return rateBucket{mode, strings.ToLower(strings.TrimSpace(q.Direction)), q.SocialBadgeEnabled != nil && *q.SocialBadgeEnabled}
+	return rateBucket{mode, strings.ToLower(strings.TrimSpace(q.Direction)), q.SocialBadgeEnabled}
 }
 
 func (b rateBucket) matches(v *dto.RateMenuItem) bool {
-	return b.mode == v.Mode && b.direction == v.Direction && b.social == socialRate(v)
+	return b.mode == v.Mode && b.direction == v.Direction && (b.social == nil || *b.social == socialRate(v))
 }
 
 func ratePage(q dto.RateQuery, items []dto.RateMenuItem, result *dto.ActivityRatePageResponse) {

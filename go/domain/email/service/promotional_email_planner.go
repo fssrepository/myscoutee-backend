@@ -103,31 +103,37 @@ func (w MessageWorker) WatchCampaigns(ctx context.Context, stream *changes.Chang
 	}
 	delay := campaignDelay("EMAIL_PROMOTIONS_SCHEDULER_POLL_DELAY_MS", 60000)
 	var revision atomic.Uint64
-	present := stream.WatchPresence("email-campaign-presence", []string{campaigns}, func(ctx context.Context) (bool, error) {
+	present := stream.WatchPresence("email-campaign-presence", []string{campaigns}, campaignPresence(registry.DB, &revision))
+	go w.pollCampaigns(ctx, delay, present, registry, box, &revision)
+}
+
+func campaignPresence(db *mongo.Database, revision *atomic.Uint64) func(context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
 		revision.Add(1)
-		err := registry.DB.Collection(campaigns).FindOne(ctx, bson.M{"enabled": true}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
+		err := db.Collection(campaigns).FindOne(ctx, bson.M{"enabled": true}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return false, nil
 		}
 		return err == nil, err
-	})
-	go func() {
-		timer := time.NewTimer(delay)
-		defer timer.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-timer.C:
-				if present() {
-					if err := w.planCampaigns(ctx, registry, box, &revision); err != nil && ctx.Err() == nil {
-						log.Print("Email campaign planning failed")
-					}
+	}
+}
+
+func (w MessageWorker) pollCampaigns(ctx context.Context, delay time.Duration, present func() bool, registry *jobs.NotificationRuleRegistry, box jobs.Outbox, revision *atomic.Uint64) {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			if present() {
+				if err := w.planCampaigns(ctx, registry, box, revision); err != nil && ctx.Err() == nil {
+					log.Print("Email campaign planning failed")
 				}
-				timer.Reset(delay)
 			}
+			timer.Reset(delay)
 		}
-	}()
+	}
 }
 
 func (w MessageWorker) planCampaigns(ctx context.Context, registry *jobs.NotificationRuleRegistry, box jobs.Outbox, revision *atomic.Uint64) error {
@@ -297,26 +303,28 @@ func (w MessageWorker) planRule(ctx context.Context, job jobs.JobRule, rule bson
 		return err == nil, err
 	}
 	suspended := taskResult{status: "suspended", detail: labels.detail("campaign.suspended")}
+	// Check the campaign once per MongoDB batch, even when no user qualifies.
+	var users []bson.M
 	for cursor.Next(ctx) {
-		running, err := checkActive()
-		if !running || err != nil {
-			return suspended, err
+		if users == nil {
+			if running, err := checkActive(); err != nil || !running {
+				return suspended, err
+			}
+			users = make([]bson.M, 0, cursor.RemainingBatchLength()+1)
 		}
-		var audits, letters, users []bson.M
+		var user bson.M
+		if err := cursor.Decode(&user); err != nil {
+			return result, err
+		}
+		if stageText(user, "userId") != "" && qualifies(user, rule, now) {
+			users = append(users, user)
+		}
+		if cursor.RemainingBatchLength() > 0 {
+			continue
+		}
+		running := true
+		var audits, letters []bson.M
 		var ids []string
-		for {
-			var user bson.M
-			if err := cursor.Decode(&user); err != nil {
-				return result, err
-			}
-			uid := stageText(user, "userId")
-			if uid != "" && qualifies(user, rule, now) {
-				users = append(users, user)
-			}
-			if cursor.RemainingBatchLength() == 0 || !cursor.Next(ctx) {
-				break
-			}
-		}
 		type recipient struct {
 			user bson.M
 			vars map[string]string
@@ -352,6 +360,7 @@ func (w MessageWorker) planRule(ctx context.Context, job jobs.JobRule, rule bson
 				ids = append(ids, stageText(user, "userId"))
 			}
 		}
+		users = nil
 		if !running {
 			fallback = nil
 			ids = nil

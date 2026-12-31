@@ -2,18 +2,17 @@ package controller
 
 import (
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/dto"
 	"github.com/fssrepository/myscoutee-backend/go/domain/community/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"net/http"
 	"strconv"
 	"strings"
 )
 
-func registerOfferings(mux *http.ServeMux, a *auth.Auth) {
+func registerOfferings(mux *http.ServeMux, a communityAuth) {
 	mux.HandleFunc("POST /service-offerings", a.Require(changeOffering))
 	mux.HandleFunc("POST /service-offerings/{id}/action", a.Require(changeOffering))
 	mux.HandleFunc("GET /service-offerings", a.Require(offerings))

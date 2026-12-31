@@ -17,12 +17,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 )
 
 type Landing struct {
-	Documents help.Config
-	Labels    map[*mongo.Database]*localization.Cache
+	shellTransport http.RoundTripper
+	Documents      help.Config
+	Labels         map[*mongo.Database]*localization.Cache
 }
 
 func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Databases) error {
@@ -36,10 +36,6 @@ func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Da
 	for _, path := range []string{"/landing/articles", "/landing/content"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
-			if !groups.EnabledTypes(db.For(r)).AllowsBase(q.Get("groupId")) {
-				w.WriteHeader(404)
-				return
-			}
 			var group *string
 			if id := q.Get("groupId"); strings.TrimSpace(id) != "" {
 				if !slices.Contains(l.Documents.Groups, id) {

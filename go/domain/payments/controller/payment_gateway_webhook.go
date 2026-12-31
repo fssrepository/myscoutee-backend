@@ -3,22 +3,21 @@ package controller
 import (
 	"context"
 	"encoding/json"
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	profiles "github.com/fssrepository/myscoutee-backend/go/domain/accounts/service"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
 	conversations "github.com/fssrepository/myscoutee-backend/go/domain/chat/service"
 	events "github.com/fssrepository/myscoutee-backend/go/domain/events/service"
 	"github.com/fssrepository/myscoutee-backend/go/domain/payments/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
+	chat "github.com/fssrepository/myscoutee-base/server/go/domain/chat/controller"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"io"
 	"net/http"
 	"strings"
 )
 
-func RegisterEventCheckout(mux *http.ServeMux, authn *auth.Auth, state chat.ChatState) {
+func RegisterEventCheckout(mux *http.ServeMux, authn paymentAuth, state chat.ChatState) {
 	mux.HandleFunc("POST /activities/events/checkout/pay", authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		var req service.EventPaymentRequest
 		if json.NewDecoder(r.Body).Decode(&req) != nil {
@@ -26,19 +25,7 @@ func RegisterEventCheckout(mux *http.ServeMux, authn *auth.Auth, state chat.Chat
 			return
 		}
 		result, failure := service.PayEventCheckout(r.Context(), a.DB, a.Demo, p.User, a.Roles().Outbox, req, r.URL.Query().Get("provider"))
-		if failure != nil {
-			paymentFailure(w, failure)
-			return
-		}
-		if result == nil {
-			w.WriteHeader(200)
-			return
-		}
-		if code := publishJoin(r.Context(), a, state, p.User, result); code != 200 {
-			w.WriteHeader(code)
-			return
-		}
-		bootstrap.JSON(w, 200, result.Result)
+		writeJoin(w, r, a, state, p.User, result, failure)
 	}))
 	mux.HandleFunc("POST /activities/events/join", authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		var req service.EventActionRequest
@@ -47,28 +34,13 @@ func RegisterEventCheckout(mux *http.ServeMux, authn *auth.Auth, state chat.Chat
 			return
 		}
 		result, failure := service.JoinCheckout(r.Context(), a.DB, a.Demo, p.User, a.Roles().Outbox, req)
-		if failure != nil {
-			paymentFailure(w, failure)
-			return
-		}
-		if code := publishJoin(r.Context(), a, state, p.User, result); code != 200 {
-			w.WriteHeader(code)
-			return
-		}
-		bootstrap.JSON(w, 200, result.Result)
+		writeJoin(w, r, a, state, p.User, result, failure)
 	}))
 	handle := func(route string, verify func(*http.Request, account.Accounts) (bson.M, int)) {
 		mux.HandleFunc("POST /payment/webhooks/"+route, func(w http.ResponseWriter, r *http.Request) {
 			a := authn.Select(r)
 			payment, status := verify(r, a)
-			if status == 200 && payment != nil {
-				user, joined, code := service.FulfillWebhook(r.Context(), a.DB, a.Demo, a.Roles().Outbox, payment)
-				status = code
-				if status == 200 && joined != nil {
-					status = publishJoin(r.Context(), a, state, user, joined)
-				}
-			}
-			w.WriteHeader(status)
+			w.WriteHeader(finishWebhook(r.Context(), a, state, payment, status))
 		})
 	}
 	handle("stripe", func(r *http.Request, a account.Accounts) (bson.M, int) {
@@ -91,6 +63,33 @@ func RegisterEventCheckout(mux *http.ServeMux, authn *auth.Auth, state chat.Chat
 		}
 		return service.BarionWebhook(r.Context(), a.DB, a.Demo, id)
 	})
+}
+
+func writeJoin(w http.ResponseWriter, r *http.Request, a account.Accounts, state chat.ChatState, user bson.M, result *events.JoinOutcome, failure *service.PaymentError) {
+	if failure != nil {
+		paymentFailure(w, failure)
+		return
+	}
+	if result == nil {
+		w.WriteHeader(200)
+		return
+	}
+	if code := publishJoin(r.Context(), a, state, user, result); code != 200 {
+		w.WriteHeader(code)
+		return
+	}
+	bootstrap.JSON(w, 200, result.Result)
+}
+
+func finishWebhook(ctx context.Context, a account.Accounts, state chat.ChatState, payment bson.M, status int) int {
+	if status == 200 && payment != nil {
+		user, joined, code := service.FulfillWebhook(ctx, a.DB, a.Demo, a.Roles().Outbox, payment)
+		status = code
+		if status == 200 && joined != nil {
+			status = publishJoin(ctx, a, state, user, joined)
+		}
+	}
+	return status
 }
 
 func publishJoin(ctx context.Context, a account.Accounts, state chat.ChatState, user bson.M, joined *events.JoinOutcome) int {

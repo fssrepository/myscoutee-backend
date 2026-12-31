@@ -5,14 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	store "github.com/fssrepository/myscoutee-base/server/go/common/mongo"
 	"github.com/fssrepository/myscoutee-base/server/go/common/security/crypto"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
 	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
@@ -59,8 +60,11 @@ func presenceStrings(value any) ([]string, error) {
 	}
 	return nil, registry.ErrState
 }
+func presenceMetadata(d bson.M) p.GlobalIdentityPresenceBatchRequest {
+	return p.GlobalIdentityPresenceBatchRequest{ProtocolVersion: p.Version, RegistryScope: mapper.Text(d, "registryScope"), DeploymentID: mapper.Text(d, "deploymentId"), SubmissionID: mapper.Text(d, "submissionId"), Period: mapper.Text(d, "period"), Revision: reportLong(d, "revision"), SupersedesBatchID: mapper.Text(d, "supersedesBatchId"), ReportedQMAUCount: reportLong(d, "reportedQmauCount"), KeyVersion: reportLong(d, "keyVersion"), Suite: mapper.Text(d, "suite"), ChunkIndex: reportLong(d, "chunkIndex"), ChunkCount: reportLong(d, "chunkCount"), TotalCommitmentCount: reportLong(d, "totalCommitmentCount"), CommitmentSetHash: mapper.Text(d, "commitmentSetHash"), IdempotencyKey: mapper.Text(d, "idempotencyKey"), PayloadHash: mapper.Text(d, "payloadHash")}
+}
 func presenceRequest(d bson.M) (p.GlobalIdentityPresenceBatchRequest, error) {
-	q := p.GlobalIdentityPresenceBatchRequest{ProtocolVersion: p.Version, RegistryScope: mapper.Text(d, "registryScope"), DeploymentID: mapper.Text(d, "deploymentId"), SubmissionID: mapper.Text(d, "submissionId"), Period: mapper.Text(d, "period"), Revision: reportLong(d, "revision"), SupersedesBatchID: mapper.Text(d, "supersedesBatchId"), ReportedQMAUCount: reportLong(d, "reportedQmauCount"), KeyVersion: reportLong(d, "keyVersion"), Suite: mapper.Text(d, "suite"), ChunkIndex: reportLong(d, "chunkIndex"), ChunkCount: reportLong(d, "chunkCount"), TotalCommitmentCount: reportLong(d, "totalCommitmentCount"), CommitmentSetHash: mapper.Text(d, "commitmentSetHash"), IdempotencyKey: mapper.Text(d, "idempotencyKey"), PayloadHash: mapper.Text(d, "payloadHash")}
+	q := presenceMetadata(d)
 	var err error
 	q.Commitments, err = presenceStrings(d["networkIdentityCommitments"])
 	return q, err
@@ -104,7 +108,7 @@ func presenceHashes(d bson.M, q p.GlobalIdentityPresenceBatchRequest) ([]string,
 	return hashes, nil
 }
 
-func validatePresence(n *registry.Network, d, source bson.M) (p.GlobalIdentityPresenceBatchRequest, error) {
+func validatePresence(n operatorNetwork, d, source bson.M) (p.GlobalIdentityPresenceBatchRequest, error) {
 	q, err := presenceRequest(d)
 	id, ok := source["_id"].(bson.ObjectID)
 	size := int64(len(q.Commitments))
@@ -154,7 +158,7 @@ type presenceRevision struct {
 	batch                            string
 }
 
-func inspectPresence(n *registry.Network, rows []bson.M, source bson.M) (*presenceRevision, error) {
+func inspectPresence(n operatorNetwork, rows []bson.M, source bson.M) (*presenceRevision, error) {
 	if len(rows) == 0 {
 		return nil, registry.ErrState
 	}
@@ -187,7 +191,8 @@ func inspectPresence(n *registry.Network, rows []bson.M, source bson.M) (*presen
 		}
 		ids = append(ids, q.Commitments...)
 		if b := nested(d, "acceptedResponse"); b["complete"] == true {
-			if !accepted || !structural || !materialized || i != len(rows)-1 {
+			// Only accepted chunks have receipts, and an accepted chunk cannot follow a blocked or pending one.
+			if !structural || i != len(rows)-1 {
 				return nil, registry.ErrState
 			}
 			v.batch = mapper.Text(b, "batchId")
@@ -202,7 +207,7 @@ func inspectPresence(n *registry.Network, rows []bson.M, source bson.M) (*presen
 	return v, nil
 }
 
-func (s OperatorRegistry) presenceCommitments(ctx context.Context, n *registry.Network, key *registry.IdentityKey, period string, users []string) ([]string, error) {
+func (s OperatorRegistry) presenceCommitments(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, period string, users []string) ([]string, error) {
 	if err := s.prepareIdentityLinks(ctx, n, key, period, users); err != nil {
 		return nil, err
 	}
@@ -234,7 +239,7 @@ func blockPresence(d bson.M, code, stamp string) {
 	d["updatedAt"] = stamp
 	delete(d, "nextRetryAt")
 }
-func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.Network, key *registry.IdentityKey, src bson.M, previous string, old *presenceRevision) (*presenceRevision, error) {
+func (s OperatorRegistry) materializePresence(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, src bson.M, previous string, old *presenceRevision) (*presenceRevision, error) {
 	if old != nil && old.started {
 		return old, nil
 	}
@@ -243,6 +248,11 @@ func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.N
 	if err != nil {
 		return nil, err
 	}
+	return s.storePresence(ctx, n, key, src, previous, old, snapshot)
+}
+func (s OperatorRegistry) storePresence(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, src bson.M, previous string, old *presenceRevision, snapshot QualifiedMAUSnapshot) (*presenceRevision, error) {
+	month := snapshot.Period
+	var err error
 	rev := reportLong(src, "revision")
 	evidence := mapper.Text(src, "commitmentHash")
 	count := reportLong(src, "qualifiedMauCount")
@@ -253,7 +263,7 @@ func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.N
 	case snapshot.CommitmentHash != evidence || snapshot.QualifiedMAUCount != count:
 		failure = presenceMismatch
 		fields = []string{"presence-mismatch", n.DeploymentID(), month, strconv.FormatInt(rev, 10), evidence}
-	case len(snapshot.QualifiedUserIDs) > presenceSize*maxPresenceChunks:
+	case snapshot.QualifiedMAUCount > presenceSize*maxPresenceChunks:
 		failure = presenceCapacity
 		fields[0] = "presence-capacity-exceeded"
 	default:
@@ -285,22 +295,20 @@ func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.N
 		return nil, registry.ErrState
 	}
 	for i := range pieces {
-		stable, err := identityDigest("presence-chunk", n.Scope(), n.DeploymentID(), submission, strconv.Itoa(i))
+		message, err := crypto.Canonical(false, "presence-chunk", n.Scope(), n.DeploymentID(), submission, strconv.Itoa(i))
 		if err != nil {
 			return nil, err
 		}
-		id, err := bson.ObjectIDFromHex(stable[7:31])
-		if err != nil {
-			return nil, err
-		}
-		d := bson.M{"_id": id, "schemaVersion": int32(2), "registryScope": n.Scope(), "deploymentId": n.DeploymentID(), "qmauReportId": source.Hex(), "qmauCommitmentHash": evidence, "period": month, "revision": rev, "reportedQmauCount": count, "keyVersion": key.Version, "suite": p.GlobalIdentityVOPRFSuite, "submissionId": submission, "chunkIndex": int32(i), "chunkCount": int32(pieces), "totalCommitmentCount": int64(len(ids)), "commitmentSetHash": manifest, "networkIdentityCommitments": ids[i*presenceSize : min((i+1)*presenceSize, len(ids))], "materializationComplete": true, "idempotencyKey": "gipresencechunk_" + stable[7:55], "status": "PENDING", "attemptCount": int32(0), "signedRequestHashes": []string{}, "createdAt": stamp, "updatedAt": stamp}
+		// The document ID and idempotency key use the first 12 and 24 digest bytes.
+		stable := sha256.Sum256(message)
+		id := bson.ObjectID(stable[:12])
+		chunk := ids[i*presenceSize : min((i+1)*presenceSize, len(ids))]
+		d := bson.M{"_id": id, "schemaVersion": int32(2), "registryScope": n.Scope(), "deploymentId": n.DeploymentID(), "qmauReportId": source.Hex(), "qmauCommitmentHash": evidence, "period": month, "revision": rev, "reportedQmauCount": count, "keyVersion": key.Version, "suite": p.GlobalIdentityVOPRFSuite, "submissionId": submission, "chunkIndex": int32(i), "chunkCount": int32(pieces), "totalCommitmentCount": int64(len(ids)), "commitmentSetHash": manifest, "networkIdentityCommitments": chunk, "materializationComplete": true, "idempotencyKey": "gipresencechunk_" + hex.EncodeToString(stable[:24]), "status": "PENDING", "attemptCount": int32(0), "signedRequestHashes": []string{}, "createdAt": stamp, "updatedAt": stamp}
 		if previous != "" {
 			d["supersedesBatchId"] = previous
 		}
-		q, err := presenceRequest(d)
-		if err != nil {
-			return nil, err
-		}
+		q := presenceMetadata(d)
+		q.Commitments = chunk
 		d["payloadHash"] = p.Digest(p.GlobalIdentityPresenceBatchPayload(q))
 		if failure != "" {
 			blockPresence(d, failure, stamp)
@@ -308,7 +316,7 @@ func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.N
 		if saved := existing[int64(i)]; saved != nil {
 			d["_id"], d["version"], d["createdAt"] = saved["_id"], saved["version"], saved["createdAt"]
 			delete(existing, int64(i))
-			if saved["payloadHash"] == d["payloadHash"] && nested(saved, "lastFailure")["code"] == failure && saved["materializationComplete"] == d["materializationComplete"] {
+			if saved["payloadHash"] == d["payloadHash"] && mapper.Text(nested(saved, "lastFailure"), "code") == failure && saved["materializationComplete"] == d["materializationComplete"] {
 				d = saved
 			} else if err := s.saveReport(ctx, presenceCollection, d); err != nil {
 				return nil, err
@@ -333,13 +341,13 @@ func (s OperatorRegistry) materializePresence(ctx context.Context, n *registry.N
 	return inspectPresence(n, rows, src)
 }
 
-func (s OperatorRegistry) deliverPresence(ctx context.Context, n *registry.Network, d bson.M) error {
+func (s OperatorRegistry) deliverPresence(ctx context.Context, n operatorNetwork, d bson.M) error {
 	q, err := presenceRequest(d)
 	if err != nil {
 		return err
 	}
 	hashes, err := presenceHashes(d, q)
-	if err != nil || len(hashes) >= maxPresenceAttempts {
+	if err != nil || len(hashes) >= maxPresenceAttempts || reportLong(d, "attemptCount") >= math.MaxInt32 {
 		return registry.ErrState
 	}
 	n.SignPresence(&q)
@@ -367,7 +375,7 @@ func (s OperatorRegistry) deliverPresence(ctx context.Context, n *registry.Netwo
 	return s.saveReport(ctx, presenceCollection, d)
 }
 
-func (s OperatorRegistry) presenceFailure(ctx context.Context, n *registry.Network, item bson.M, reason error) error {
+func (s OperatorRegistry) presenceFailure(ctx context.Context, n operatorNetwork, item bson.M, reason error) error {
 	var d bson.M
 	if err := s.DB.Collection(presenceCollection).FindOne(ctx, bson.M{"_id": item["_id"], "deploymentId": n.DeploymentID()}).Decode(&d); err != nil {
 		return err
@@ -400,7 +408,7 @@ func (s OperatorRegistry) presenceFailure(ctx context.Context, n *registry.Netwo
 
 // Keep at most one month's private evidence in memory. Join against the already
 // verified QMAU rows rather than reading the same source for every chunk.
-func (s OperatorRegistry) synchronizePresence(ctx context.Context, n *registry.Network, force bool) error {
+func (s OperatorRegistry) synchronizePresence(ctx context.Context, n operatorNetwork, force bool) error {
 	key, err := n.CurrentIdentityKey(ctx)
 	if err != nil {
 		return err
@@ -459,7 +467,7 @@ func (s OperatorRegistry) synchronizePresence(ctx context.Context, n *registry.N
 	}
 	return nil
 }
-func (s OperatorRegistry) presencePeriod(ctx context.Context, n *registry.Network, key *registry.IdentityKey, sources []bson.M, groups map[int64][]bson.M, force bool, budget *int) error {
+func (s OperatorRegistry) presencePeriod(ctx context.Context, n operatorNetwork, key *registry.IdentityKey, sources []bson.M, groups map[int64][]bson.M, force bool, budget *int) error {
 	revisions := make(map[int64]*presenceRevision, len(groups))
 	var latest *presenceRevision
 	var finalized int64

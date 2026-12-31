@@ -7,6 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
+	"github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	"github.com/fssrepository/myscoutee-base/server/go/common/redis"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
@@ -14,9 +17,6 @@ import (
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
-	content "github.com/fssrepository/myscoutee-backend/go/domain/content/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/groups/dto"
-	"github.com/fssrepository/myscoutee-backend/go/domain/groups/service"
 )
 
 func Register(mux *http.ServeMux, a *auth.Auth, client redis.Client) {
@@ -49,7 +49,7 @@ func read(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account
 				w.WriteHeader(400)
 				return
 			}
-			q = dto.Query{Bucket: cmp.Or(params.Get("bucket"), "explore"), Sort: params.Get("sort"), Category: params.Get("category"), Limit: int32(n), Cursor: params.Get("cursor")}
+			q = dto.Query{GroupType: params.Get("groupType"), Bucket: cmp.Or(params.Get("bucket"), "explore"), Sort: params.Get("sort"), Category: params.Get("category"), Limit: int32(n), Cursor: params.Get("cursor")}
 		}
 	}
 	result, status := service.Read(r.Context(), a.DB, p.User, q, r.PathValue("id"), sync)
@@ -81,9 +81,14 @@ func workspaces(w http.ResponseWriter, r *http.Request, a account.Accounts, p *a
 		w.WriteHeader(400)
 		return
 	}
-	result, status := service.Workspaces(r.Context(), a.DB, p.User)
+	kind := r.URL.Query().Get("groupType")
+	result, status := service.Workspaces(r.Context(), a.DB, p.User, kind)
 	if status != 200 {
 		w.WriteHeader(status)
+		return
+	}
+	if kind == "" {
+		bootstrap.JSON(w, 200, result["workspaces"])
 		return
 	}
 	bootstrap.JSON(w, 200, result)

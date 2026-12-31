@@ -100,11 +100,30 @@ func feedDetails(ctx context.Context, db *mongo.Database, user bson.M, req dto.F
 		d.Event, d.Location = linked, linked.Location
 		details[url] = d
 	}
+	return imageDetailFields(details)
+}
+
+func imageDetailFields(details map[string]media.ImageDetailsDTO) (bson.M, int) {
 	fields, err := shared.Document(details)
 	if err != nil {
 		return nil, 400
 	}
 	return fields, 200
+}
+
+func firstFeedImage(value any) string {
+	var first string
+	switch urls := value.(type) {
+	case []string:
+		if len(urls) > 0 {
+			first = urls[0]
+		}
+	case bson.A:
+		if len(urls) > 0 {
+			first, _ = urls[0].(string)
+		}
+	}
+	return first
 }
 
 func CreateFeedPost(ctx context.Context, db *mongo.Database, user bson.M, req dto.FeedCreate) (bson.M, int) {
@@ -138,17 +157,7 @@ func CreateFeedPost(ctx context.Context, db *mongo.Database, user bson.M, req dt
 	if post["creatorUserId"] != user["userId"] {
 		return nil, 409
 	}
-	var first string
-	switch urls := post["imageUrls"].(type) {
-	case []string:
-		if len(urls) > 0 {
-			first = urls[0]
-		}
-	case bson.A:
-		if len(urls) > 0 {
-			first, _ = urls[0].(string)
-		}
-	}
+	first := firstFeedImage(post["imageUrls"])
 	if first == "" {
 		return nil, 503
 	}

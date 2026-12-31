@@ -32,7 +32,7 @@ func (l Landing) sitemap(db *mongo.Database) http.HandlerFunc {
 				languages = append(languages, lang)
 			}
 		}
-		for _, mode := range groups.EnabledTypes(db) {
+		for _, mode := range groups.AllTypes {
 			id := groups.BaseID(mode)
 			if id != "" {
 				if !slices.Contains(l.Documents.Groups, id) {

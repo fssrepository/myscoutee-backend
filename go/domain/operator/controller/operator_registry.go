@@ -10,15 +10,19 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
+	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/operator/service"
-	"github.com/fssrepository/myscoutee-backend/go/domain/registry/config"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
-func RegisterRegistry(mux *http.ServeMux, a *auth.Auth, labels map[*mongo.Database]*localization.Cache) {
+type operatorAuth interface {
+	RequireOperator(auth.AuthHandler) http.HandlerFunc
+}
+
+func RegisterRegistry(mux *http.ServeMux, a operatorAuth, labels map[*mongo.Database]*localization.Cache) {
 	configs := map[bool]config.Registry{true: config.Load(true), false: config.Load(false)}
 	registerReports(mux, a, labels, configs)
 	locks := map[bool]*sync.Mutex{true: {}, false: {}}
@@ -45,6 +49,10 @@ func RegisterRegistry(mux *http.ServeMux, a *auth.Auth, labels map[*mongo.Databa
 				data, code = handleNetwork(s, r)
 			case "/operator/registry":
 				data, code = s.Status(r.Context())
+				if r.URL.Query().Get("view") == "workspace" && code == 200 && data["enabled"] == true && data["lifecycle"] == "REGISTERED" {
+					// Keep the registration screen usable during a registry outage.
+					data["claimOverview"], _ = s.ClaimOverview(r.Context())
+				}
 			case "/operator/registry/inspect":
 				data, code = s.Inspect(r.Context(), q)
 			case "/operator/registry/register":

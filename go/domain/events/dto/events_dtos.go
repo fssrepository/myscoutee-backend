@@ -1,8 +1,8 @@
 package dto
 
 import (
-	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 	shared "github.com/fssrepository/myscoutee-backend/go/common/dto"
+	media "github.com/fssrepository/myscoutee-base/server/go/domain/media/dto"
 )
 
 type PricingSummaryRow struct {
@@ -312,20 +312,22 @@ type EventsFilterRequest struct {
 }
 
 type EventsExploreQuery struct {
-	UserID            *string   `json:"userId" bson:"userId"`
-	Order             *string   `json:"order" bson:"order"`
-	View              *string   `json:"view" bson:"view"`
-	FriendsOnly       *bool     `json:"friendsOnly" bson:"friendsOnly"`
-	OpenSpotsOnly     *bool     `json:"openSpotsOnly" bson:"openSpotsOnly"`
-	Topic             *string   `json:"topic" bson:"topic"`
-	Limit             *int32    `json:"limit" bson:"limit"`
-	Cursor            *string   `json:"cursor" bson:"cursor"`
-	ExcludedSourceIDs *[]string `json:"excludedSourceIds" bson:"excludedSourceIds"`
-	Mode              *string   `json:"mode" bson:"mode"`
-	FollowedOnly      *bool     `json:"followedOnly" bson:"followedOnly"`
+	UserID               *string   `json:"userId" bson:"userId"`
+	Order                *string   `json:"order" bson:"order"`
+	View                 *string   `json:"view" bson:"view"`
+	FriendsOnly          *bool     `json:"friendsOnly" bson:"friendsOnly"`
+	OpenSpotsOnly        *bool     `json:"openSpotsOnly" bson:"openSpotsOnly"`
+	Topic                *string   `json:"topic" bson:"topic"`
+	Limit                *int32    `json:"limit" bson:"limit"`
+	Cursor               *string   `json:"cursor" bson:"cursor"`
+	ExcludedSourceIDs    *[]string `json:"excludedSourceIds" bson:"excludedSourceIds"`
+	Mode                 *string   `json:"mode" bson:"mode"`
+	FollowedOrganizerIDs []string  `json:"followedOrganizerIds,omitempty" bson:"followedOrganizerIds,omitempty"`
+	FollowedOnly         *bool     `json:"followedOnly" bson:"followedOnly"`
 }
 
 type Event struct {
+	CheckoutBasket              *CheckoutBasket                `json:"checkoutBasket,omitempty"`
 	ID                          *string                        `json:"id"`
 	UserID                      *string                        `json:"userId"`
 	Status                      string                         `json:"status"`

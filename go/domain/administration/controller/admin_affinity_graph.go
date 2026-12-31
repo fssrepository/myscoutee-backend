@@ -1,17 +1,16 @@
 package controller
 
 import (
-	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
-	auth "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
-	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	admin "github.com/fssrepository/myscoutee-backend/go/domain/administration/service"
 	affinity "github.com/fssrepository/myscoutee-backend/go/domain/affinity/service"
+	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
+	account "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/service"
 	"net/http"
 	"strconv"
 	"strings"
 )
 
-func RegisterAffinityGraph(mux *http.ServeMux, authn *auth.Auth) {
+func RegisterAffinityGraph(mux *http.ServeMux, authn adminAuth) {
 	handle := authn.Require(func(w http.ResponseWriter, r *http.Request, a account.Accounts, p *account.Principal) {
 		v := r.URL.Query()
 		q := affinity.GraphQuery{LayoutVersion: v.Get("layoutVersion"), ComponentID: v.Get("componentId"), UserID: r.PathValue("userId")}
@@ -46,6 +45,9 @@ func RegisterAffinityGraph(mux *http.ServeMux, authn *auth.Auth) {
 			return
 		}
 		view := r.URL.Path[strings.LastIndexByte(r.URL.Path, '/')+1:]
+		if view == "meta" && v.Get("view") == "initial" {
+			view = "initial"
+		}
 		out, err := affinity.QueryGraph(ctx, a.DB, actor.Group, view, q)
 		if err != nil {
 			w.WriteHeader(500)

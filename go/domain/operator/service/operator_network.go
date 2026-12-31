@@ -2,11 +2,38 @@ package service
 
 import (
 	"context"
-	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
-	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
 	"github.com/fssrepository/myscoutee-backend/go/domain/registry"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/chat/mapper"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/platform/dto"
+	p "github.com/fssrepository/myscoutee-registry/registry/protocol"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
+
+type operatorNetwork interface {
+	Close()
+	Scope() string
+	DeploymentID() string
+	ClaimStatus(context.Context) (*registry.ClaimStatus, error)
+	ClaimedRows(context.Context, string, string) (*p.LeaderboardRowDto, *p.LeaderboardRowDto, error)
+	Leaderboard(context.Context, registry.LeaderboardQuery) (*registry.LeaderboardPage, error)
+	Apply(context.Context, p.OperatorActionRequest) (*registry.ActionOutcome, error)
+	Archive(p.OperatorActionReceipt, string, string) (*registry.BindingArchive, error)
+	Announcements(context.Context, registry.AnnouncementQuery) (*dto.OperatorAnnouncementPageDTO, error)
+	Settlements(context.Context, p.SettlementQueryRequest) (p.SettlementQueryResponse, error)
+	VerifyReporting(string, string, string, string) error
+	SignMAU(*p.BatchRequest)
+	SubmitMAU(context.Context, p.BatchRequest) (p.BatchResponse, error)
+	VerifyMAU(p.BatchRequest, p.BatchResponse) error
+	SignRevenue(*p.RevenueBatchRequest)
+	SubmitRevenue(context.Context, p.RevenueBatchRequest) (p.RevenueBatchResponse, error)
+	CurrentIdentityKey(context.Context) (*registry.IdentityKey, error)
+	EvaluateIdentity(context.Context, *registry.IdentityKey, string) (string, error)
+	MutateIdentity(context.Context, string, p.GlobalIdentityLinkRequest, p.GlobalIdentityLinkActionRequest) (p.GlobalIdentityMutationResponse, error)
+	VerifyIdentityReceipt(p.GlobalIdentityMutationResponse, string) error
+	SignPresence(*p.GlobalIdentityPresenceBatchRequest)
+	SubmitPresence(context.Context, p.GlobalIdentityPresenceBatchRequest) (p.GlobalIdentityPresenceBatchResponse, error)
+	VerifyPresence(p.GlobalIdentityPresenceBatchRequest, []string, p.GlobalIdentityPresenceBatchResponse) error
+}
 
 func networkStatus(err error) int {
 	switch err {
@@ -25,7 +52,7 @@ func networkStatus(err error) int {
 	}
 	return 502
 }
-func (s OperatorRegistry) networkFor(row bson.M, disconnect bool) (*registry.Network, int) {
+func (s OperatorRegistry) networkFor(row bson.M, disconnect bool) (operatorNetwork, int) {
 	selected := nested(row, "selection")
 	deployment := mapper.Text(nested(row, "enrollment"), "deploymentCode")
 	if !disconnect && (row["enabled"] != true || row["lifecycle"] != "REGISTERED") || selected == nil || deployment == "" || !s.Config.OutboundAllowed {
@@ -36,13 +63,19 @@ func (s OperatorRegistry) networkFor(row bson.M, disconnect bool) (*registry.Net
 		return nil, 409
 	}
 	c := s.runtime(base, scope, mapper.Text(selected, "registryPublicKeyFingerprint"), false)
-	n, err := registry.OpenNetwork(c, deployment)
+	var n operatorNetwork
+	var err error
+	if s.openNetwork != nil {
+		n, err = s.openNetwork(c, deployment)
+	} else {
+		n, err = registry.OpenNetwork(c, deployment)
+	}
 	if err != nil {
 		return nil, 500
 	}
 	return n, 200
 }
-func (s OperatorRegistry) network(ctx context.Context) (*registry.Network, int) {
+func (s OperatorRegistry) network(ctx context.Context) (operatorNetwork, int) {
 	row, code := s.load(ctx)
 	if code != 200 {
 		return nil, code
