@@ -27,13 +27,18 @@ func TestScheduledRandomRooms(t *testing.T) {
 		return map[string]jobs.Workspace{"office": {BaseID: "work"}}, nil
 	}
 	scheduler := Scheduler()
+	eligible := []string{"a", "b"}
 	scheduler.Graph = func(_ context.Context, _ *mongo.Database, ids []string) (*affinity.GraphSnapshot, error) {
 		ids = slices.Clone(ids)
 		slices.Sort(ids)
-		if !slices.Equal(ids, []string{"a", "b"}) {
+		if !slices.Equal(ids, eligible) {
 			t.Fatalf("ineligible participants: %v", ids)
 		}
-		return &affinity.GraphSnapshot{Users: ids, Edges: []affinity.Edge{{Left: "a", Right: "b", Weight: 1}}}, nil
+		graph := &affinity.GraphSnapshot{Users: ids, Edges: []affinity.Edge{{Left: "a", Right: "b", Weight: 1}}}
+		if slices.Contains(ids, "waiting") {
+			graph.Edges = append(graph.Edges, affinity.Edge{Left: "a", Right: "waiting", Weight: 2})
+		}
+		return graph, nil
 	}
 	var profiles, events, roster []bson.M
 	for _, id := range []string{"a", "b", "hidden", "waiting"} {
@@ -96,8 +101,10 @@ func TestScheduledRandomRooms(t *testing.T) {
 			case "activitySubEventStageRuntime", "activityEventRuntimeItems":
 				return testdb.Rows(coll)
 			case "activityMembers":
-				if f["ownerId"] == room {
-					return testdb.Rows(coll, bson.M{"userId": "a", "status": "accepted"}, bson.M{"userId": "b", "status": "accepted"})
+				filter, _ := f["ownerId"].(bson.M)
+				owners, _ := filter["$in"].(bson.A)
+				if f["ownerId"] == room || slices.Contains(owners, room) {
+					return testdb.Rows(coll, bson.M{"ownerId": room, "userId": "a", "status": "accepted"}, bson.M{"ownerId": room, "userId": "b", "status": "accepted"})
 				}
 				return testdb.Rows(coll, roster...)
 			case "schedulerPlanMarkers":
@@ -120,20 +127,36 @@ func TestScheduledRandomRooms(t *testing.T) {
 		t.Fatalf("unexpected %s on %s", name, coll)
 		return testdb.Failure()
 	}
+	capacity := 2
 	syncChat := func(_ context.Context, a service.RoomAssignment, body, kind string) int {
-		if a.Changed || a.Room["sourceId"] != room || a.Room["visibility"] != "Invitation only" || a.Room["full"] != true || !slices.Equal(a.Members, members) || body == "" || kind != "random-room-welcome" {
+		if a.Changed || a.Room["sourceId"] != room || a.Room["visibility"] != "Invitation only" || a.Room["full"] != (capacity == 2) || !slices.Equal(a.Members, members) || body == "" || kind != "random-room-welcome" {
 			t.Fatalf("wrong room: %+v", a)
+		}
+		if a.Room["capacityMin"] != 2 || a.Room["capacityMax"] != capacity {
+			t.Fatalf("wrong capacity: %+v", a.Room)
 		}
 		syncs++
 		return 200
 	}
-	for range 2 {
+	for i := range 3 {
+		if i == 2 {
+			// A third eligible member must not turn a balanced pair into a 2+1 room.
+			eligible = append(eligible, "waiting")
+			capacity = 4
+			existing["full"] = false
+			events[0]["subEvents"].(bson.A)[0].(bson.M)["tournamentGroupCapacityMax"] = capacity
+			for _, row := range roster {
+				if row["ownerId"] == "selected" && row["userId"] == "waiting" {
+					row["status"] = "accepted"
+				}
+			}
+		}
 		plans, affected, err := scheduler.AssignRandomGroups(ctx, box, run, syncChat)
 		if err != nil || plans != 1 || affected != 2 {
 			t.Fatalf("repeat: rooms=%d users=%d err=%v", plans, affected, err)
 		}
 	}
-	if syncs != 2 || writes != 1 || marker["ownerId"] != room {
+	if syncs != 3 || writes != 1 || marker["ownerId"] != room {
 		t.Fatalf("syncs=%d markers=%d %v", syncs, writes, marker)
 	}
 }

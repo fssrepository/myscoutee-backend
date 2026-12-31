@@ -80,7 +80,7 @@ func TestPlanGroupsRechecksQuotasAfterRoomSplit(t *testing.T) {
 	}}
 	p := NewPlanner(graph)
 	p.Genders = map[string]string{"a": "man", "b": "man", "c": "woman", "d": "woman"}
-	if got := p.PlanGroups(graph.Users, []GroupRange{{2, 3}, {2, 2}}, nil); !reflect.DeepEqual(got, [][]string{{"a", "b", "c"}}) {
+	if got := p.PlanGroups(graph.Users, []GroupRange{{2, 3}, {2, 2}}, nil); !reflect.DeepEqual(got, [][]string{{"a", "c"}}) {
 		t.Fatal(got)
 	}
 	if p.swapPair([]string{"a"}, []string{"d"}, nil) || p.swapPair([]string{"a"}, []string{"b"}, map[string]string{"a": "locked"}) {
@@ -88,14 +88,14 @@ func TestPlanGroupsRechecksQuotasAfterRoomSplit(t *testing.T) {
 	}
 }
 
-func TestPlanGroupsRetriesEvenQuotaWhenOddRoomStrandsMembers(t *testing.T) {
-	// The first three picks are a,b,c. Shrinking to a,b violates the pair quota.
+func TestPlanGroupsUsesPairsUnderOddMaximum(t *testing.T) {
+	// The strongest edge joins two men. Each pair must still have one of each.
 	for _, tc := range []struct {
 		name, partner string
 		want          [][]string
 	}{
 		{"another partner", "a", [][]string{{"a", "c"}, {"b", "d"}}},
-		{"no eligible partner", "b", [][]string{{"a", "b", "c"}}},
+		{"no eligible partner", "b", [][]string{{"b", "c"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshot := &api.GraphSnapshot{Users: []string{"a", "b", "c", "d", "spare"}, Edges: []api.Edge{

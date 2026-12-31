@@ -25,7 +25,7 @@ func fallbackMembers(p algorithm.StableGroupPlanner, candidates, locked []string
 	selected := slices.Clone(locked)
 	seats := map[string]int{}
 	if p.Genders != nil {
-		seats["man"] = algorithm.GenderQuota(size, true)
+		seats["man"] = algorithm.GenderQuota(size, false)
 		seats["woman"] = seats["man"]
 		for _, id := range locked {
 			seats[p.Genders[id]]--
@@ -120,23 +120,35 @@ func GenerateTargets(p algorithm.StableGroupPlanner, users []string, targets []G
 			ranges = append(ranges, t.Range)
 			continue
 		}
-		lower, upper := max(0, t.Range.Min-count), t.Range.Max-count
-		var fill []string
-		if upper > 0 {
-			fill = p.PlanInviteBatch(remaining, t.Locked, upper)
+		ids := slices.Clone(t.Locked)
+		valid := false
+		for size := t.Range.Max; ; {
+			if size > count {
+				fill := p.PlanInviteBatch(remaining, t.Locked, size-count)
+				ids = append(ids[:count], fill...)
+			} else {
+				ids = ids[:count]
+			}
+			valid = len(ids) >= t.Range.Min && p.Valid(ids)
+			if valid || p.Genders == nil || len(ids) <= max(count, t.Range.Min) {
+				break
+			}
+			// Retry a smaller even room without dropping locked members.
+			size = len(ids) - 1
+			size -= size % 2
 		}
-		ids := append(slices.Clone(t.Locked), fill...)
-		if exact && (len(fill) < lower || !p.Valid(ids)) {
+		if exact && !valid {
 			sorted := slices.Clone(remaining)
 			slices.SortFunc(sorted, algorithm.CompareIDs)
-			fill = fallbackMembers(p, sorted, t.Locked, t.Range.Max)
-			ids = append(slices.Clone(t.Locked), fill...)
+			fill := fallbackMembers(p, sorted, t.Locked, t.Range.Max)
+			ids = append(ids[:count], fill...)
+			valid = len(ids) >= t.Range.Min && p.Valid(ids)
 		}
-		if len(fill) < lower || !p.Valid(ids) {
+		if !valid {
 			continue
 		}
 		used := map[string]bool{}
-		for _, id := range fill {
+		for _, id := range ids[count:] {
 			used[id] = true
 		}
 		remaining = slices.DeleteFunc(remaining, func(id string) bool { return used[id] })

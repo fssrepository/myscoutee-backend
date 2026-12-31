@@ -99,7 +99,7 @@ func (p StableGroupPlanner) Valid(group []string) bool {
 			return false
 		}
 	}
-	return min(men, women) >= GenderQuota(len(group), false)
+	return men == women
 }
 
 func NewPlanner(snapshot *api.GraphSnapshot) StableGroupPlanner {
@@ -175,7 +175,7 @@ func (p StableGroupPlanner) PlanInviteBatch(candidates, locked []string, limit i
 	var seats map[string]int
 	if p.Genders != nil {
 		size := limit + len(locked)
-		quota := GenderQuota(size, true)
+		quota := GenderQuota(size, false)
 		seats = map[string]int{"man": quota, "woman": quota}
 		for _, id := range locked {
 			seats[p.Genders[id]]--
@@ -356,6 +356,9 @@ func (p StableGroupPlanner) targetRooms(parts []component, available int, ranges
 		// Smaller rooms can reuse the prefix unless a quota changes.
 		selected := p.PlanInviteBatch(c.ids, nil, limit)
 		for size := len(selected); size >= lower; size-- {
+			if p.Genders != nil && size%2 != 0 {
+				continue
+			}
 			if p.Genders != nil && !p.Valid(selected[:size]) {
 				smaller := p.PlanInviteBatch(c.ids, nil, size)
 				if len(smaller) < size || !p.Valid(smaller) {
