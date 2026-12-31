@@ -89,7 +89,7 @@ func TestManualNotificationWorkers(t *testing.T) {
 		{"exchange unavailable", payments.RateRule, []bson.D{fail, saved}, false, "failed"},
 		{"claim failed", events.RandomRule, []bson.D{fail, w, saved}, false, "failed"},
 		{"progress failed", events.MetRule, []bson.D{saved, fail, w, saved}, false, "failed"},
-		{"no stages", events.RandomRule, []bson.D{saved, saved, testdb.Rows("events"), saved}, false, "completed"},
+		{"no players", events.RandomRule, []bson.D{saved, saved, testdb.Rows("users"), saved}, false, "completed"},
 		{"cancelled", payments.RateRule, []bson.D{fail, saved}, true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,6 +99,9 @@ func TestManualNotificationWorkers(t *testing.T) {
 				db := testdb.Offline(t, steps...)
 				registry := &jobs.NotificationRuleRegistry{DB: db.DB}
 				center := notify.AdminNotifications{Registry: registry, Group: new("workspace")}
+				if tc.key == events.RandomRule || tc.key == events.MetRule {
+					center.Group = nil
+				}
 				box := jobs.Outbox{DB: db.DB, Routing: jobs.Routing{Workspaces: func(context.Context, *mongo.Database, []string) (map[string]jobs.Workspace, error) { return nil, nil }}}
 				parent, cancel := context.WithCancel(t.Context())
 				defer cancel()

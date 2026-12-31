@@ -168,6 +168,12 @@ func addProfileBlocks(pairs algorithm.Pairs, uid string, user bson.M) {
 	}
 }
 
+func meetingHistory(ctx context.Context, db *mongo.Database, required []string) ([]accountdoc.UserFriendship, error) {
+	ids := bson.M{"$in": required}
+	return store.Find[accountdoc.UserFriendship](ctx, db.Collection(accountdoc.UserFriendshipCollection),
+		bson.M{"leftUserId": ids, "rightUserId": ids}, options.Find().SetProjection(bson.M{"leftUserId": 1, "rightUserId": 1, "firstEventId": 1, "lastEventId": 1}))
+}
+
 func previousPairs(rows []accountdoc.UserFriendship, excludeRepeat bool, onceOnly map[string]bool) algorithm.Pairs {
 	met := algorithm.Pairs{}
 	for _, row := range rows {
@@ -290,9 +296,7 @@ func (s EventScheduler) loadStages(ctx context.Context, outbox jobs.Outbox, user
 	}
 	var met algorithm.Pairs
 	if round.met {
-		ids := bson.M{"$in": required}
-		rows, err := store.Find[accountdoc.UserFriendship](ctx, db.Collection(accountdoc.UserFriendshipCollection),
-			bson.M{"leftUserId": ids, "rightUserId": ids}, options.Find().SetProjection(bson.M{"leftUserId": 1, "rightUserId": 1, "firstEventId": 1, "lastEventId": 1}))
+		rows, err := meetingHistory(ctx, db, required)
 		if err != nil {
 			return batch, err
 		}
@@ -339,9 +343,16 @@ func (a RoomAssignment) notification(parent bson.M, scope string) notify.Notific
 	}
 	ids := slices.Clone(a.Members)
 	slices.SortFunc(ids, algorithm.CompareIDs)
-	return notify.NotificationIntent{Type: "event-random-groups", EntityType: "event", EntityID: id, RecipientScope: "random-room-participants", RecipientUserIDs: ids,
+	notice := notify.NotificationIntent{Type: "event-random-groups", EntityType: "event", EntityID: id, RecipientScope: "random-room-participants", RecipientUserIDs: ids,
 		Title: title + " is ready", Body: prefix + parentTitle + " is ready.", ClickURL: "/game", IconURL: memberText(a.Room, "imageUrl"), Tag: "event-random-room-" + id,
-		Payload: map[string]string{"eventId": id, "eventTitle": title, "eventScope": kind, "parentEventId": memberText(parent, "sourceId"), "parentEventTitle": parentTitle, "assignmentScope": scope, "assignmentFingerprint": userFingerprint(ids), "senderName": roomSender}, CreatedUser: "scheduler"}
+		Payload: map[string]string{"eventId": id, "eventTitle": title, "eventScope": kind, "assignmentScope": scope, "assignmentFingerprint": userFingerprint(ids), "senderName": roomSender}, CreatedUser: "scheduler"}
+	if parent == nil {
+		notice.Body = "Your weekly room is ready."
+	} else {
+		notice.Payload["parentEventId"] = memberText(parent, "sourceId")
+		notice.Payload["parentEventTitle"] = parentTitle
+	}
+	return notice
 }
 
 type RoomChatSync func(context.Context, RoomAssignment, string, string) int
@@ -353,6 +364,7 @@ func (s EventScheduler) GenerateRandomPlans(ctx context.Context, outbox jobs.Out
 }
 
 type roomRound struct {
+	start                       time.Time
 	suffix                      string
 	met, excludeRepeat, balance bool
 }
@@ -377,6 +389,7 @@ func scheduledRoomRound(run *jobs.JobRun) roomRound {
 			latest = at
 		}
 	}
+	r.start = latest
 	if !latest.IsZero() {
 		r.suffix = ":" + run.Key + ":" + strconv.FormatInt(latest.Unix(), 10)
 	} else if r.met {
@@ -441,15 +454,11 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 			}
 			scope := "random:" + memberText(p.event, "sourceId") + ":" + sub + round.suffix
 			for _, plan := range plans {
-				a, code := s.MaterializeRoom(ctx, db, p.event, plan, tournament)
+				a, code := s.publishRoom(ctx, db, p.event, plan, tournament, syncChat)
 				if code != 200 {
 					return nil, code
 				}
-				body, kind := a.Welcome(p.event)
-				if code = syncChat(ctx, a, body, kind); code != 200 {
-					return nil, code
-				}
-				if err = recordPlanMarker(ctx, db, "random", "random-room-members", plan.Target.OwnerID, scope, a.Members); err != nil {
+				if err := recordPlanMarker(ctx, db, "random", "random-room-members", plan.Target.OwnerID, scope, a.Members); err != nil {
 					return nil, 503
 				}
 				if totals != nil {
@@ -465,6 +474,15 @@ func (s EventScheduler) generateRandomPlans(ctx context.Context, outbox jobs.Out
 		}
 	}
 	return notices, 200
+}
+
+func (s EventScheduler) publishRoom(ctx context.Context, db *mongo.Database, source bson.M, plan gen.GroupPlan, tournament bool, syncChat RoomChatSync) (RoomAssignment, int) {
+	a, code := s.MaterializeRoom(ctx, db, source, plan, tournament)
+	if code != 200 {
+		return a, code
+	}
+	body, kind := a.Welcome(source)
+	return a, syncChat(ctx, a, body, kind)
 }
 
 func advancementStage(current, next bson.M) bool {

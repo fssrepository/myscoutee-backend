@@ -28,6 +28,9 @@ func eventRouting(fail bool) jobs.Routing {
 }
 func eventRule(key string) (bson.D, bson.D) {
 	cfg := bson.M{"ruleKey": key, "baseGroupId": groups.BaseIDs[1], "enabled": true, "triggerKind": "timed", "timing": bson.M{"mode": "interval", "time": "00:00", "timezone": "UTC", "intervalAmount": 1, "intervalUnit": "minutes"}}
+	if key == RandomRule || key == MetRule {
+		delete(cfg, "baseGroupId")
+	}
 	return eventRows(cfg), eventValue(cfg)
 }
 

@@ -113,6 +113,26 @@ func TestStagePoolEligibility(t *testing.T) {
 		}
 	}
 }
+func TestEventStageKeepsOwnRoomLimits(t *testing.T) {
+	for _, limits := range []algorithm.GroupRange{{Min: 3, Max: 3}, {Min: 2, Max: 4}} {
+		stage := scheduledStage("s")
+		stage["capacityMax"] = 6
+		stage["tournamentGroupCapacityMin"] = limits.Min
+		stage["tournamentGroupCapacityMax"] = limits.Max
+		event := scheduledEvent(stage)
+		event["capacityMin"], event["capacityMax"] = 6, 6
+		targets, err := assignmentTargets(t.Context(), nil, event, stage, true, false, "")
+		if err != nil || len(targets) != 2 {
+			t.Fatal(limits, targets, err)
+		}
+		for _, target := range targets {
+			if target.Range != limits {
+				t.Fatal(limits, target)
+			}
+		}
+	}
+}
+
 func TestGroupTargets(t *testing.T) {
 	ctx := t.Context()
 	stage := scheduledStage("s")
@@ -257,10 +277,15 @@ func TestRoomPlans(t *testing.T) {
 		})
 	}
 }
-func TestScheduledRoomPlans(t *testing.T) {
+func TestEventScopedRoomPlans(t *testing.T) {
 	none, fail, ok := eventRows(), testdb.Failure(), testdb.Written(1)
 	roster, profiles := scheduledRoster("e", "u", "v"), scheduledProfiles()
-	run := &jobs.JobRun{Config: &rules.NotificationRuleConfig{}}
+	// An explicit event uses the stage capacity even if the weekly job seats six.
+	run := &jobs.JobRun{Config: &rules.NotificationRuleConfig{Parameters: []rules.ParameterField{
+		{Key: "jobs.process.randomGroups.sourceEventIds", TextValue: "e"},
+		{Key: "jobs.process.randomGroups.minRoomSize", NumberValue: new(6.)},
+		{Key: "jobs.process.randomGroups.maxRoomSize", NumberValue: new(6.)},
+	}}}
 	sync := func(_ context.Context, a RoomAssignment, body, kind string) int {
 		if kind != "random-room-welcome" || body == "" {
 			t.Fatal(a, kind)
@@ -401,5 +426,69 @@ func TestMissingCampaignGraphUsesParticipants(t *testing.T) {
 	batch, err := schedulerFixture("").loadStages(t.Context(), jobs.Outbox{DB: db.DB, Routing: eventRouting(false)}, nil, bson.M{}, tournamentGroupMode, roomRound{})
 	if err != nil || len(batch.planners["missing"].Weights) != 2 {
 		t.Fatal(err, batch)
+	}
+}
+
+func TestWeeklyGameRooms(t *testing.T) {
+	for _, tc := range []struct {
+		name, rule, last string
+		raw, want        bool
+	}{
+		{"new without an event", RandomRule, "", false, true},
+		{"not new after meeting", RandomRule, "first", false, false},
+		{"unprojected meeting", RandomRule, "", true, false},
+		{"no repeat without history", MetRule, "", false, false},
+		{"second chance", MetRule, "first", false, true},
+		{"only met once", MetRule, "second", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testdb.Offline(t)
+			db.Respond = func(cmd string, body bson.M) bson.D {
+				if cmd != "find" {
+					return testdb.Written(1)
+				}
+				coll := body["find"].(string)
+				filter := body["filter"].(bson.M)
+				switch coll {
+				case "users":
+					if filter["profileStatus"] == "public" {
+						if filter["workspaceGroupId"] == nil || filter["gameSettings.enabled"] == nil {
+							t.Fatal(filter)
+						}
+						return scheduledProfiles()
+					}
+					return testdb.Rows(coll, bson.M{"userId": "u", "blockedUserIds": bson.A{"scheduler"}}, bson.M{"userId": "v", "blockedUserIds": bson.A{"scheduler"}})
+				case "events":
+					if filter["syncKey"] == nil && filter["friendshipsProjected"] == nil {
+						t.Fatalf("unexpected source event lookup: %v", filter)
+					}
+				case "userFriendships":
+					if tc.last != "" {
+						return testdb.Rows(coll, bson.M{"leftUserId": "u", "rightUserId": "v", "firstEventId": "first", "lastEventId": tc.last})
+					}
+				case "userRates":
+					if tc.raw {
+						return testdb.Rows(coll, bson.M{"ownerUserId": "v", "relatedUserId": "u"})
+					}
+				}
+				return testdb.Rows(coll)
+			}
+			chats := 0
+			sync := func(_ context.Context, a RoomAssignment, body, kind string) int {
+				if kind != "random-room-welcome" || !slices.Equal(a.Members, []string{"u", "v"}) || a.Room["parentEventId"] != nil {
+					t.Fatal(a, kind)
+				}
+				chats++
+				return 200
+			}
+			run := &jobs.JobRun{Started: time.Date(2026, 12, 30, 3, 0, 0, 0, time.UTC), Config: &rules.NotificationRuleConfig{Parameters: []rules.ParameterField{
+				{Key: "jobs.process.randomGroups.minRoomSize", NumberValue: new(2.)}, {Key: "jobs.process.randomGroups.maxRoomSize", NumberValue: new(2.)},
+			}}}
+			run.Key = tc.rule
+			n, u, err := schedulerFixture("", "u", "v").AssignRandomGroups(t.Context(), jobs.Outbox{DB: db.DB, Routing: eventRouting(false)}, run, sync)
+			if err != nil || chats != n || u != 2*n || (n == 1) != tc.want || n > 1 {
+				t.Fatal(n, u, chats, err)
+			}
+		})
 	}
 }

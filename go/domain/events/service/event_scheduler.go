@@ -366,9 +366,11 @@ func (s EventScheduler) AssignRandomGroups(ctx context.Context, box jobs.Outbox,
 			sources = append(sources, strings.FieldsFunc(p.TextValue, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) })...)
 		}
 	}
-	if ids := util.DistinctIDs(sources); len(ids) > 0 {
-		filter["sourceId"] = bson.M{"$in": ids}
+	// Only explicit event-scoped runs (including admin fixtures) use a roster.
+	if len(sources) == 0 {
+		return s.assignWeeklyRooms(ctx, box, run, scope, syncChat)
 	}
+	filter["sourceId"] = bson.M{"$in": util.DistinctIDs(sources)}
 	totals := groupTotals{users: map[string]bool{}, round: scheduledRoomRound(run)}
 	notices, code := s.generateRandomPlans(ctx, box, nil, filter, false, syncChat, &totals)
 	if code != 200 {

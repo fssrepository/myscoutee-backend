@@ -38,3 +38,11 @@ func SingleMeetings(ctx context.Context, db *mongo.Database, uid string) ([]Sing
 	filter := bson.M{"aggregated": bson.M{"$ne": true}, "mode": "single", "met": true, "$or": bson.A{bson.M{"ownerUserId": uid}, bson.M{"relatedUserId": uid}}}
 	return store.Find[SingleMeeting](ctx, db.Collection("userRates"), filter, options.Find().SetProjection(bson.M{"ownerUserId": 1, "relatedUserId": 1, "createdDate": 1, "updatedDate": 1, "eventName": 1, "affinityScore": 1}))
 }
+
+// MeetingsBetween includes recorded meetings before both people have rated
+// each other (and thus before a friendship projection necessarily exists).
+func MeetingsBetween(ctx context.Context, db *mongo.Database, ids []string) ([]SingleMeeting, error) {
+	participants := bson.M{"$in": ids}
+	filter := bson.M{"aggregated": bson.M{"$ne": true}, "met": true, "mode": "single", "ownerUserId": participants, "relatedUserId": participants}
+	return store.Find[SingleMeeting](ctx, db.Collection("userRates"), filter, options.Find().SetProjection(bson.M{"ownerUserId": 1, "relatedUserId": 1}))
+}

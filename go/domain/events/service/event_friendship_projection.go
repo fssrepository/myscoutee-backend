@@ -14,8 +14,14 @@ func (s EventScheduler) projectCompletedEvents(ctx context.Context, db *mongo.Da
 	if err != nil {
 		return 0, err
 	}
+	n, err := s.projectEndedEvents(ctx, db, scope, now, limit, bson.M{"$exists": true, "$nin": bson.A{"", nil}})
+	return projected + n, err
+}
+
+func (s EventScheduler) projectEndedEvents(ctx context.Context, db *mongo.Database, scope bson.M, now string, limit int64, sources bson.M) (int, error) {
+	projected := 0
 	events := db.Collection("events")
-	due := bson.M{"workspaceGroupId": scope, "mode": bson.M{"$ne": "Mingle"}, "friendshipsProjected": bson.M{"$ne": true}, "published": bson.M{"$ne": false}, "status": "A", "sourceId": bson.M{"$exists": true, "$nin": bson.A{"", nil}}, "endAtIso": bson.M{"$exists": true, "$nin": bson.A{"", nil}, "$lte": now}}
+	due := bson.M{"workspaceGroupId": scope, "mode": bson.M{"$ne": "Mingle"}, "friendshipsProjected": bson.M{"$ne": true}, "published": bson.M{"$ne": false}, "status": "A", "sourceId": sources, "endAtIso": bson.M{"$exists": true, "$nin": bson.A{"", nil}, "$lte": now}}
 	rows, err := store.Find[bson.M](ctx, events, due, options.Find().SetSort(bson.D{{Key: "endAtIso", Value: 1}, {Key: "sourceId", Value: 1}}).SetLimit(limit).SetProjection(bson.M{"sourceId": 1, "title": 1, "endAtIso": 1}))
 	if err != nil || len(rows) == 0 {
 		return projected, err

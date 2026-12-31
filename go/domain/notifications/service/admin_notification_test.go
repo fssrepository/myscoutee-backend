@@ -25,3 +25,26 @@ func TestProcessRules(t *testing.T) {
 		t.Fatal("missing event rule")
 	}
 }
+
+func TestWeeklyRoomSize(t *testing.T) {
+	admin := AdminNotifications{}
+	for _, key := range []string{"event-random-groups", "event-met-groups"} {
+		rule := document.NotificationRuleConfig{RuleKey: key, Parameters: []document.ParameterField{{Key: "jobs.process.randomGroups.minRoomSize", NumberValue: new(2.)}, {Key: "jobs.process.randomGroups.maxRoomSize", NumberValue: new(4.)}, {Key: "jobs.process.randomGroups.requireGenderBalance", TextValue: "false"}}}
+		view, err := admin.view(t.Context(), &rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fields := view["parameters"].([]document.ParameterField)
+		if len(fields) != 3 || *fields[0].NumberValue != 6 || *fields[1].NumberValue != 6 || fields[2].TextValue != "true" || !*fields[2].ReadOnly {
+			t.Fatal(fields)
+		}
+		for _, limits := range [][2]float64{{0, 0}, {-2, -2}, {5, 5}, {6.5, 6.5}, {6, 8}, {2, 4}} {
+			fields[0].NumberValue = &limits[0]
+			fields[1].NumberValue = &limits[1]
+			rule.Parameters = fields
+			if _, status := admin.Save(t.Context(), "owner", "", []document.NotificationRuleConfig{rule}); status != 400 {
+				t.Fatal(status)
+			}
+		}
+	}
+}

@@ -195,3 +195,34 @@ func TestPlanIndexPreservesFriendshipNames(t *testing.T) {
 		}
 	}
 }
+
+func TestWeeklySixSeatBalance(t *testing.T) {
+	graph := &api.GraphSnapshot{Users: []string{"a", "b", "c", "d", "e", "f"}}
+	met := algorithm.Pairs{}
+	for i, a := range graph.Users {
+		for _, b := range graph.Users[:i] {
+			graph.Edges = append(graph.Edges, api.Edge{Left: a, Right: b, Weight: 1})
+			met.Add(a, b)
+		}
+	}
+	for _, key := range []string{RandomRule, MetRule} {
+		run := &jobs.JobRun{Config: &document.NotificationRuleConfig{}}
+		run.Key = key
+		round := scheduledRoomRound(run)
+		planner := algorithm.NewPlanner(graph)
+		if round.met {
+			planner.Restrict(nil, met)
+		}
+		genders := map[string]string{"a": "man", "b": "man", "c": "man", "d": "woman", "e": "woman", "f": "woman"}
+		if rooms := weeklyPlans(planner, graph.Users[:5], genders, 6, "weekly:", nil); len(rooms) != 0 {
+			t.Fatal(rooms)
+		}
+		if rooms := weeklyPlans(planner, graph.Users, genders, 6, "weekly:", nil); len(rooms) != 1 || !slices.Equal(rooms[0].Members, graph.Users) {
+			t.Fatalf("%s 3+3: %v", key, rooms)
+		}
+		genders["d"] = "man"
+		if rooms := weeklyPlans(planner, graph.Users, genders, 6, "weekly:", nil); len(rooms) != 0 {
+			t.Fatalf("%s 4+2: %v", key, rooms)
+		}
+	}
+}

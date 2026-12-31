@@ -8,6 +8,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	catalog "github.com/fssrepository/myscoutee-backend/go/domain/email/service"
+	config "github.com/fssrepository/myscoutee-backend/go/domain/notifications/api"
 	"github.com/fssrepository/myscoutee-base/server/go/common/util"
 	"github.com/fssrepository/myscoutee-base/server/go/domain/administration/api"
 	telemetry "github.com/fssrepository/myscoutee-base/server/go/domain/administration/service"
@@ -29,6 +30,13 @@ func scheduledEventRule(key string) bool {
 }
 
 func (a AdminNotifications) Save(ctx context.Context, actor, filter string, rules []document.NotificationRuleConfig) (bson.M, int) {
+	for _, rule := range rules {
+		if rule.RuleKey == "event-random-groups" || rule.RuleKey == "event-met-groups" {
+			if _, ok := config.WeeklyRoomSize(rule.Parameters, false); !ok {
+				return nil, 400
+			}
+		}
+	}
 	accepted, err := a.Registry.SaveRules(ctx, a.Group, rules, actor, scheduledEventRule)
 	if err != nil {
 		return nil, 503
@@ -141,6 +149,21 @@ func (a AdminNotifications) view(ctx context.Context, rule *document.Notificatio
 		}
 	}
 	manageable := rule.RuleKey == "event-random-groups" || rule.RuleKey == "event-met-groups"
+	if manageable {
+		size, valid := config.WeeklyRoomSize(rule.Parameters, true)
+		for i := range rule.Parameters {
+			field := &rule.Parameters[i]
+			switch field.Key {
+			case "jobs.process.randomGroups.minRoomSize", "jobs.process.randomGroups.maxRoomSize":
+				if valid {
+					field.NumberValue = new(float64(size))
+				}
+			case "jobs.process.randomGroups.requireGenderBalance":
+				field.TextValue = "true"
+				field.ReadOnly = new(true)
+			}
+		}
+	}
 	if rule.AdminManageable != nil {
 		manageable = *rule.AdminManageable
 	}
