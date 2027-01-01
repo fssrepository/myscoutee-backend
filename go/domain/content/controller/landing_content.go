@@ -5,11 +5,13 @@ import (
 	"context"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/repository"
 	"github.com/fssrepository/myscoutee-backend/go/domain/content/service"
+	groups "github.com/fssrepository/myscoutee-backend/go/domain/groups/api"
 	platform "github.com/fssrepository/myscoutee-backend/go/domain/platform/service"
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	accounts "github.com/fssrepository/myscoutee-base/server/go/domain/accounts/controller"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/platform/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"math"
@@ -37,11 +39,17 @@ func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Da
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
 			var group *string
-			if id := q.Get("groupId"); strings.TrimSpace(id) != "" {
-				if !slices.Contains(l.Documents.Groups, id) {
-					w.WriteHeader(404)
-					return
+			id := q.Get("groupId")
+			if strings.TrimSpace(id) != "" && !slices.Contains(l.Documents.Groups, id) {
+				w.WriteHeader(404)
+				return
+			}
+			if path == "/landing/content" {
+				if entry, ok := api.LandingConfiguration(w, r); ok {
+					id = landingGroupID(entry, id, q.Has("groupId"))
 				}
+			}
+			if strings.TrimSpace(id) != "" {
 				group = &id
 			}
 			lang := l.Documents.Language(q.Get("lang"), r.Header.Get("Accept-Language"))
@@ -79,6 +87,14 @@ func (l Landing) Register(_ context.Context, mux *http.ServeMux, db bootstrap.Da
 		})
 	}
 	return nil
+}
+
+func landingGroupID(entry api.LandingEntry, id string, explicit bool) string {
+	// An explicit empty groupId selects Dating, even when the app defaults to Work.
+	if explicit && slices.ContainsFunc(entry.Available, func(kind string) bool { return groups.BaseID(kind) == id }) {
+		return id
+	}
+	return groups.BaseID(entry.Default)
 }
 
 func (l Landing) content(ctx context.Context, ideas service.IdeaPosts, lang, accept, latitude, longitude string) (bson.M, int) {

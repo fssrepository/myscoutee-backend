@@ -15,6 +15,7 @@ import (
 	"github.com/fssrepository/myscoutee-base/server/go/common/bootstrap"
 	help "github.com/fssrepository/myscoutee-base/server/go/domain/help/controller"
 	localization "github.com/fssrepository/myscoutee-base/server/go/domain/localization/service"
+	"github.com/fssrepository/myscoutee-base/server/go/domain/platform/api"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
@@ -32,6 +33,24 @@ func landingRequest(t *testing.T, path string, transport http.RoundTripper, step
 	r.Header.Set("Authorization", "private")
 	mux.ServeHTTP(out, r)
 	return out
+}
+
+func TestLandingGroupID(t *testing.T) {
+	entry := api.LandingEntry{Default: "work", Available: []string{"dating", "work"}}
+	for _, tc := range []struct {
+		id       string
+		explicit bool
+		want     string
+	}{
+		{"", false, "myscoutee-work"},
+		{"", true, ""},
+		{"myscoutee-work", true, "myscoutee-work"},
+		{"myscoutee-community", true, "myscoutee-work"},
+	} {
+		if got := landingGroupID(entry, tc.id, tc.explicit); got != tc.want {
+			t.Errorf("landingGroupID(%q, %t) = %q, want %q", tc.id, tc.explicit, got, tc.want)
+		}
+	}
 }
 
 func TestLandingContent(t *testing.T) {
